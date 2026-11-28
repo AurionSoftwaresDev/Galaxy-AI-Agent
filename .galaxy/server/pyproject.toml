@@ -1,6 +1,8 @@
 [tool.ruff.lint]
 ignore = [
-    "BLE001"
+    "BLE001",
+    "PLW0602",
+    "N99"
 ]
 extend-select = [
     "I"

@@ -18,10 +18,11 @@ warnings.filterwarnings(
 class llmProviders:
 
     # Gemini Provider IMPORTANT NOTE: Please Add Your "GOOGLE_API_KEY" In Enviorment
-    def createGeminiLLMProvider(self, temperature : float = llmTemperature):
+    @staticmethod
+    def createGeminiLLMProvider(temperature : float = llmTemperature, model_name : str = "gemini-3.6-flash"):
 
         geminiLLMProvider = ChatGoogleGenerativeAI(
-            model = models[0],
+            model = model_name,
             api_key = getGeminiAPIKey(),
             temperature = temperature
         )
@@ -29,19 +30,21 @@ class llmProviders:
         return geminiLLMProvider
         
     # Ollama Provider
-    def createOllamaLLMProvider(self, temperature : float = llmTemperature):
+    @staticmethod
+    def createOllamaLLMProvider(temperature : float = llmTemperature, model_name : str = "qwen4:8b"):
 
         ollamaLLMProvider = ChatOllama(
-            model = models[1],
+            model = model_name,
             temperature = temperature
         )  
 
         return ollamaLLMProvider
 
     # Mistral Provider IMPORTANT NOTE: Please Add Your "MISTRAL_API_KEY" In Enviorment
-    def createMistralLLMProvider(self, temperature : float = llmTemperature):
+    @staticmethod
+    def createMistralLLMProvider(temperature : float = llmTemperature, model_name : str = "mistral-small-latest"):
         mistralLLMProvider = ChatMistralAI(
-            name = models[2],
+            name = model_name,
             api_key = getMistralAPIKey(),
             temperature = temperature
         )
@@ -70,21 +73,21 @@ class llmProviders:
     class TemplateLLMs:
         
         geminiLLMProvider = ChatGoogleGenerativeAI(
-            model = models[0],
+            model = models["Gemini"][1],
             api_key = getGeminiAPIKey(),
             temperature = llmTemperature
         )
                 
         # Ollama Provider
         ollamaLLMProvider = ChatOllama(
-            model = models[1],
+            model = models["Ollama"][0],
             temperature = llmTemperature
         )  
     
         # Mistral Provider IMPORTANT NOTE: Please Add Your "MISTRAL_API_KEY" In Enviorment
         
         mistralLLMProvider = ChatMistralAI(
-            name = models[2],
+            name = models["Mistral"][0],
             api_key = getMistralAPIKey(),
             temperature = llmTemperature
         )

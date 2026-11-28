@@ -1,9 +1,11 @@
 import os
+import time
 
-from source.agent.runAgent import startAgentAsChatMode, startAgentAsSpeakMode
+from source.agent.runAgent import startAgent
 from source.constants.keyboardShortcuts import KEY_MODIFIER
 from source.utils.agentUtils.startupUtils.typingAnimation import typingTextOnTerminal
 from source.utils.logger import logger
+from source.utils.Terminal.TerminalContextShared import terminalUI
 
 
 def handleAgentShortcuts(shortcut):
@@ -17,14 +19,17 @@ def handleAgentShortcuts(shortcut):
 
         os._exit(0)
 
-    if shortcut == f"{KEY_MODIFIER}+alt+shift+c":
+    if shortcut == f"{KEY_MODIFIER}+shift+c": 
 
-        startAgentAsChatMode()
+        terminalUI.loading(loading_message = "Agent Shoutdowing....")
 
-    if shortcut == f"{KEY_MODIFIER}+alt+r":
-        
-        startAgentAsSpeakMode()
+        time.sleep(2)
 
+        os._exit(0)
+
+    if shortcut == f"{KEY_MODIFIER}+alt+shift+c": startAgent(mode = "chatMode")
+
+    if shortcut == f"{KEY_MODIFIER}+alt+r": startAgent(mode = "speakMode")
     
 
         

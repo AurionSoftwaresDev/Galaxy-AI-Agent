@@ -11,9 +11,9 @@ from PyQt6.QtCore import (
 )
 from PyQt6.QtGui import QColor, QMouseEvent, QPainter, QPaintEvent, QPen
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit
-from source.utils.browserUtils import makeIcon, mix
 
 from source.config.browerConfigurations import ACCENT
+from source.utils.browserUtils import makeIcon, mix
 
 
 class UrlPill(QFrame):

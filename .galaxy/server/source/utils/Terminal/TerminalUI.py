@@ -8,15 +8,16 @@ class TerminalUI:
 
     def __init__(self) -> None:
 
-        self.console : Console = Console()
+        self.console            :   Console       = Console()
 
-        self.currentState     =     "idle"
-        self.currentTool      =     None
-        self.currentMessage   =     ""
-        self.responseStarted  =     False
+        self.currentState       :   str           =     "idle"
+        self.currentMessage     :   str           =     ""
 
-        self.live             =     None
-        self.spinner          =     None
+        self.currentTool        :   str | None    =     None
+        self.responseStarted    :   bool          =     False
+
+        self.live               :   Live          =     None
+        self.spinner            :   Spinner       =     None
 
     # Internal Rendering
     def _buildStatus(self) -> Text:
@@ -47,6 +48,13 @@ class TerminalUI:
             return Text(
                 text  = "Something went wrong",
                 style = "red"
+            )
+
+        if self.currentState == "loading":
+
+            return Text(
+                text = self.currentMessage,
+                style = "yellow"
             )
 
         return Text(text = "")
@@ -133,6 +141,16 @@ class TerminalUI:
 
         self._refresh()
 
+    def loading(self, loading_message) -> None:
+
+        self.currentState = "loading"
+
+        self.currentMessage = loading_message
+        
+        self.currentTool = None
+
+        self._refresh()
+
     # Permission
     def pauseForPermission(self) -> None:
 
@@ -190,4 +208,3 @@ class TerminalUI:
         self.stop()
         
         self.currentState = "idle"
-

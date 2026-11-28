@@ -49,6 +49,9 @@ from PyQt6.QtWidgets import (
         QVBoxLayout,
         QWidget,
 )
+
+from source.applicationInstance import application_main_instance
+from source.config.browerConfigurations import APP_NAME, ICON_PATH, STYLE
 from source.tools.features.browser.browserProgressiveLine import ProgressLine
 from source.tools.features.browser.browserTabBar import TabBar
 from source.tools.features.browser.browserToast import Toast
@@ -59,9 +62,6 @@ from source.utils.browserUtils import (
         makeIcon,
         resolveInput,
 )
-
-from source.applicationInstance import application_main_instance
-from source.config.browerConfigurations import APP_NAME, ICON_PATH, STYLE
 
 LOGO = findAsset(ICON_PATH)
 

@@ -1,9 +1,9 @@
 from langchain_core.tools import BaseTool, StructuredTool
 
 from source.tools.BrowserTool import (
-    close_own_galaxy_custom_browser,
-    open_own_galaxy_custom_browser,
-    openDefaultBrower,
+    close_own_galaxy_custom_browser_tool,
+    open_own_galaxy_custom_browser_tool,
+    openDefaultBrowserTool,
 )
 from source.tools.commandsExecutorTool import commandsExecutorTool
 from source.tools.datetimeFetchingTool import fetchCurrentDateTimeTool
@@ -51,7 +51,7 @@ AGENT_TOOLS : list[BaseTool | StructuredTool] = [
     addMarkerOnCoordinateTool,
     calculateCoordinateDistanceTool,
 
-    open_own_galaxy_custom_browser,
-    close_own_galaxy_custom_browser,
-    openDefaultBrower
+    open_own_galaxy_custom_browser_tool,
+    close_own_galaxy_custom_browser_tool,
+    openDefaultBrowserTool
 ]

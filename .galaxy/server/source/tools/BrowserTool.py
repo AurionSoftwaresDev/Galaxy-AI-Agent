@@ -39,7 +39,7 @@ def openDefaultBrowserTool(url : str):
 
     logger.info(f"AI Agent Opening In Browser : { url }")
 
-open_own_galaxy_custom_browser : StructuredTool = StructuredTool.from_function(
+open_own_galaxy_custom_browser_tool : StructuredTool = StructuredTool.from_function(
     func = start_browser,
     name = "open_own_galaxy_custom_browser",
     description = """
@@ -66,7 +66,7 @@ open_own_galaxy_custom_browser : StructuredTool = StructuredTool.from_function(
     """
 )
 
-close_own_galaxy_custom_browser : StructuredTool = StructuredTool.from_function(
+close_own_galaxy_custom_browser_tool : StructuredTool = StructuredTool.from_function(
     func = stop_browser,
     name = "close_own_galaxy_custom_browser",
     description = """

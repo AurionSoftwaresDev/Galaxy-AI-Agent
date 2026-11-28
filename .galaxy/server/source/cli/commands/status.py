@@ -59,7 +59,8 @@ def status() -> Table:
     except (
         requests.Timeout, 
         requests.ConnectTimeout, 
-        requests.TooManyRedirects
+        requests.TooManyRedirects,
+        Exception
     ):
         
         isServerActive = False

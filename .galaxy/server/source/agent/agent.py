@@ -19,4 +19,6 @@ def setNewAgentProvider(newAgentProvider) -> None:
 
     global llmProviderModel
 
-    llmProviderModel = newAgentProvider
+    new_agent = createNewAgent(llmProviderModel = newAgentProvider)
+
+    setNewAgent(newAgent = new_agent)

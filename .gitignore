@@ -2,8 +2,8 @@
 .env
 .Enviroment
 /.env
-/.env*
-.env*
+/.env
+.env
 .env.local
 .env.production
 
@@ -39,6 +39,7 @@ build.*
 logs
 /logs
 logs/
+.ruff_cache
 
 ### AI Agent Memory ###
 memory.db

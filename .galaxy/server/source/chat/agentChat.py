@@ -1,21 +1,23 @@
 import os
 import warnings
 
-import google.api_core.exceptions as google_exceptions
-import ollama
 from langchain.messages import AIMessageChunk, HumanMessage, ToolMessage
-from langchain_core.exceptions import OutputParserException
 from rich.console import Console
+from rich.prompt import Prompt
+from rich.table import Table
 
-from source.agent.agent import agent
+from source.agent.agent import agent, setNewAgentProvider
 from source.cli.cli import CLI
 from source.memory.agentMemory import (
     loadMessagesFromAgentMemory,
     saveMessagesInAgentMemory,
 )
+from source.provider.llmProviders import llmProviders
+from source.provider.models import models
 from source.utils.agentUtils.startupUtils.typingAnimation import typingTextOnTerminal
 from source.utils.logger import logger
 from source.utils.Terminal.TerminalContextShared import terminalUI
+from source.chat.textExtractor import extractTextFromContent
 
 warnings.filterwarnings(
     action = "ignore",
@@ -26,57 +28,6 @@ warnings.filterwarnings(
 console : Console           =   Console()
 cli : CLI                   =   CLI()
 
-def extractTextFromContent(content) -> str:
-
-    """
-        Extracts readable text from LangChain message content.
-
-        LangChain can return AIMessageChunk.content as either:
-
-            str
-                "Hello, how are you?"
-
-        or:
-
-            list[dict]
-                [
-                    {
-                        "type": "text",
-                        "text": "Hello, how are you?",
-                        "index": 0
-                    }
-                ]
-
-        This function normalizes both formats into a plain string.
-    """
-
-    if isinstance(content, str):
-
-        return content
-
-    if isinstance(content, list):
-
-        textParts: list[str] = []
-
-        for block in content:
-
-            if not isinstance(block, dict):
-
-                continue
-
-            if block.get("type") != "text":
-
-                continue
-
-            text = block.get("text", "")
-
-            if isinstance(text, str) and text:
-
-                textParts.append(text)
-
-        return "".join(textParts)
-
-    return ""
 
 async def chat() -> bool:
 
@@ -98,9 +49,7 @@ async def chat() -> bool:
 
         except KeyboardInterrupt:
 
-            typingTextOnTerminal("[+] Agent Shutdown...", speed = 0.03)
-
-            os._exit(0)
+            continue 
 
         break
 
@@ -188,24 +137,169 @@ async def chat() -> bool:
 
             terminalUI.finishResponse()
 
-    
+        except RuntimeError: pass
 
-        except (
-            OutputParserException,
-            google_exceptions.ResourceExhausted,
-            google_exceptions.GoogleAPICallError,
-            ollama.ResponseError,
-            ConnectionError,
-            Exception
-        ) as Error:
+        except Exception as error:
 
-            terminalUI.error()
+            terminalUI.finish()
 
-            logger.exception(f"AI Agent Streaming Failed. Exception : { Error }")
+            errorMessage : str = str(error)
+            errorType : str = type(error).__name__
 
-            console.print(f"Error: { Error !s}")
+            logger.error(
+                f"AI Agent Streaming Failed. "
+                f"Exception: {errorType}: {errorMessage}"
+            )
 
-            return False
+            isModelLimitError : bool = any(
+                keyword in errorMessage.lower()
+                for keyword in (
+                    "quota",
+                    "resource_exhausted",
+                    "insufficient_quota",
+                    "quota exceeded",
+                    "billing",
+                    "model capacity",
+                    "high demand",
+                    "rate limit",
+                    "rate_limit_exceeded",
+                )
+            )
+
+            if isModelLimitError:
+
+                console.print(
+                    "\n[bold yellow]AI Agent: Model Limit Reached![/bold yellow]"
+                )
+            
+                if models:
+
+                    modelOptions: list[tuple[str, str]] = [
+                        (providerName, modelName)
+                        for providerName, providerModels in models.items()
+                        for modelName in providerModels
+                    ]
+
+                    if modelOptions:
+
+                        modelTable: Table = Table(
+                            title = "Available Models",
+                            show_header = True,
+                            header_style = "bold cyan",
+                        )
+
+                        modelTable.add_column(
+                            header = "No.",
+                            style = "bold yellow",
+                            justify = "center"
+                        )
+
+                        modelTable.add_column(
+                            header = "Provider",
+                            style = "magenta"
+                        )
+
+                        modelTable.add_column(
+                            header = "Model",
+                            style = "green"
+                        )
+
+                        for index, (providerName, modelName) in enumerate(
+                            modelOptions,
+                            start = 1
+                        ):
+
+                            modelTable.add_row(
+                                str(index),
+                                providerName,
+                                modelName
+                            )
+
+                        console.print(modelTable)
+
+                        selectedIndex : str = Prompt.ask(
+                            prompt = "[bold cyan]Select another model[/bold cyan]",
+                            choices = [
+                                str(index)
+                                for index in range(1, len(modelOptions) + 1)
+                            ],
+                            default = "1",
+                        )
+
+                        selectedProvider, selectedModel = modelOptions[
+                            int(selectedIndex) - 1
+                        ]
+
+                        console.print(
+                            f"\n[bold green]Selected Provider:[/bold green] "
+                            f"{ selectedProvider }"
+                        )
+
+                        console.print(
+                            f"[bold green]Selected Model:[/bold green] "
+                            f"{ selectedModel }"
+                        )
+
+                        if selectedProvider == "Gemini":
+
+                            newProvider = llmProviders.createGeminiLLMProvider(
+                                model_name = selectedModel
+                            )
+
+                            setNewAgentProvider(newAgentProvider = newProvider)
+
+                        elif selectedProvider == "Mistral":
+
+                            newProvider = llmProviders.createMistralLLMProvider(
+                                model_name = selectedModel
+                            )
+
+                            setNewAgentProvider(newAgentProvider = newProvider)
+
+                        elif selectedProvider == "Ollama":
+
+                            newProvider = llmProviders.createOllamaLLMProvider(
+                                model_name = selectedModel
+                            )
+
+                            setNewAgentProvider(newAgentProvider = newProvider)
+                
+                        else:
+
+                            console.print(
+                                f"[bold red]Unsupported Provider : { selectedProvider }[/bold red]"
+                            )
+
+                            return False
+
+                        console.print(
+                            "[bold green]Changing Provider....[/bold green]"
+                        )
+
+                        terminalUI.start()
+                        
+                        terminalUI.loading(loading_message = "Changing Provider....")
+
+                        terminalUI.completed()
+
+                        return False
+
+                    else:
+
+                        console.print(
+                            "[bold red]No alternative models available![/bold red]"
+                        )
+
+                else:
+
+                    console.print(
+                        "[bold red]No alternative models available![/bold red]"
+                    )
+
+            else:
+                console.print(
+                    f"\n[bold red]AI Agent Error:[/bold red] { errorMessage }"
+                )
 
         finally:
 
@@ -215,10 +309,10 @@ async def chat() -> bool:
 
         print()
 
-        saveMessagesInAgentMemory(role = "user", content = userPrompt)
+        if len(finalAgentResponse) > 1:
 
-        saveMessagesInAgentMemory(role = "assistant", content = finalAgentResponse)
+            saveMessagesInAgentMemory(role = "user", content = userPrompt)
+
+            saveMessagesInAgentMemory(role = "assistant", content = finalAgentResponse)
 
         return True
-
-    
