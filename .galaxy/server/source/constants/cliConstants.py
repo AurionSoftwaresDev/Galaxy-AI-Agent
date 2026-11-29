@@ -26,6 +26,12 @@ COMMANDS_LIST : list[tuple[str, str, str, str]] = [
         "/providers"
     ),
     (
+        "/change-model",
+        "Configuration",
+        "Open interactive dialog to switch active LLM provider and model",
+        "/change-model"
+    ),
+    (
         "/version",
         "General",
         "Display current release version tag and build details of the AI agent",

@@ -1,5 +1,6 @@
 from collections.abc import Callable
 
+from source.cli.commands.changeModel import changeModel
 from source.cli.commands.cleanUpLogs import cleanUpLogs
 from source.cli.commands.clear import clear
 from source.cli.commands.exit import exit
@@ -19,6 +20,8 @@ COMMAND_REGISTRY : dict[str, Callable] = {
     "/exit": exit,
     "/clear": clear,
     "/providers": provider,
+    "/change-model": changeModel,
+    "/model": changeModel,
     "/terminate-server": terminateServer,
     "/start-server": startAgentServer,
     "/cleanup-logs": cleanUpLogs

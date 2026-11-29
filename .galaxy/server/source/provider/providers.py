@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-from source.agent.agent import agent
+from source.agent.agent import getAgent
 from source.provider.llmProviders import llmProviders
 from source.utils.extractProvider import extractProvider
 
@@ -10,14 +10,52 @@ functionsProvider = llmProviders()
 
 providerFunctions : dict[str, Callable] = {}
 
-provider, _ = extractProvider(agent = agent, llmProviderModel = llmProviders.TemplateLLMs.geminiLLMProvider)
-providers.append(provider)
-providerFunctions[provider] = functionsProvider.createGeminiLLMProvider
+PROVIDER_CLASS_TO_FRIENDLY : dict[str, str] = {
+    "ChatGoogleGenerativeAI": "Gemini",
+    "ChatOllama": "Ollama",
+    "ChatMistralAI": "Mistral",
+}
 
-provider, _ = extractProvider(agent = agent, llmProviderModel = llmProviders.TemplateLLMs.ollamaLLMProvider)
-providers.append(provider)
-providerFunctions[provider] = functionsProvider.createOllamaLLMProvider
+FRIENDLY_TO_PROVIDER_CLASS : dict[str, str] = {
+    "Gemini": "ChatGoogleGenerativeAI",
+    "Ollama": "ChatOllama",
+    "Mistral": "ChatMistralAI",
+}
 
-provider, _ = extractProvider(agent = agent, llmProviderModel = llmProviders.TemplateLLMs.mistralLLMProvider)
-providers.append(provider)
-providerFunctions[provider] = functionsProvider.createMistralLLMProvider
+_providerDefinitions : list[tuple[str, str, object, Callable]] = [
+    (
+        "Gemini",
+        "ChatGoogleGenerativeAI",
+        llmProviders.TemplateLLMs.geminiLLMProvider,
+        functionsProvider.createGeminiLLMProvider,
+    ),
+    (
+        "Ollama",
+        "ChatOllama",
+        llmProviders.TemplateLLMs.ollamaLLMProvider,
+        functionsProvider.createOllamaLLMProvider,
+    ),
+    (
+        "Mistral",
+        "ChatMistralAI",
+        llmProviders.TemplateLLMs.mistralLLMProvider,
+        functionsProvider.createMistralLLMProvider,
+    ),
+]
+
+for friendlyName, fallbackClassName, templateLLM, creatorFn in _providerDefinitions:
+
+    if templateLLM is not None:
+
+        providerClass, _ = extractProvider(
+            agent = getAgent(),
+            llmProviderModel = templateLLM
+        )
+
+    else:
+
+        providerClass = fallbackClassName
+
+    providers.append(providerClass)
+    providerFunctions[providerClass] = creatorFn
+    providerFunctions[friendlyName] = creatorFn

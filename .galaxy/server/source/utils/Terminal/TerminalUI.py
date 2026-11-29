@@ -66,6 +66,8 @@ class TerminalUI:
 
             return
 
+        self.responseStarted = False
+
         self.live = Live(
             renderable = Spinner(
                 name = "dots",
@@ -165,6 +167,8 @@ class TerminalUI:
 
         self.stop()
 
+        self.responseStarted = True
+
         self.console.print(
             "\nAI Agent : ",
             end = "",
@@ -192,6 +196,8 @@ class TerminalUI:
 
     def finishResponse(self) -> None:
 
+        self.responseStarted = False
+
         self.console.print()
 
     def pause(self) -> None:
@@ -206,5 +212,7 @@ class TerminalUI:
     def finish(self) -> None:
 
         self.stop()
+
+        self.responseStarted = False
         
         self.currentState = "idle"

@@ -5,12 +5,13 @@ from langchain.messages import AIMessageChunk, ToolMessage
 from langchain_core.exceptions import OutputParserException
 from mistralai.models.exceptions import MistralAPIException
 
-from source.agent.agent import agent
+from source.agent.agent import getAgent
 from source.memory.agentMemory import (
     loadMessagesFromAgentMemory,
     saveMessagesInAgentMemory,
 )
 from source.utils.logger import logger
+from source.utils.Terminal.modelChangeDialog import isModelLimitError
 
 
 async def agentWebSocketController(webSocket : WebSocket) -> None:
@@ -63,7 +64,7 @@ async def agentWebSocketController(webSocket : WebSocket) -> None:
 
             try:
                 
-                async for token, metadata in agent.astream({ "messages" : messages }, stream_mode = "messages"):
+                async for token, metadata in getAgent().astream({ "messages" : messages }, stream_mode = "messages"):
 
                     if isinstance(token, ToolMessage):
 
@@ -142,16 +143,23 @@ async def agentWebSocketController(webSocket : WebSocket) -> None:
                 logger.exception(f"AI Agent Streaming Failed. Exception : { exception }")
 
                 await webSocket.send_json({
-                    "type": "change_state",
+                    "type": "state_change",
                     "payload": {
                         "state": "error"
                     }
                 })
 
+                limitReached = isModelLimitError(exception)
+
                 await webSocket.send_json({
                     "type": "error",
                     "payload": {
-                        "message": "AI Agent Failed To Generate A Response."
+                        "code": "MODEL_LIMIT_REACHED" if limitReached else "AGENT_ERROR",
+                        "message": (
+                            "Model limit reached. Please switch to another model."
+                            if limitReached
+                            else "AI Agent Failed To Generate A Response."
+                        )
                     }
                 })
             

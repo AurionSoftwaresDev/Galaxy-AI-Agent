@@ -6,11 +6,11 @@ models = {
         "gemini-3.8-flash",  # Just Testing Speed
     ],
     "Mistral": [
-        # Ollama Model
-        "qwen3:8b"
-    ],
-    "Ollama": [
         # Mistral Model
         "mistral-small-latest"
+    ],
+    "Ollama": [
+        # Ollama Model
+        "qwen3:8b"
     ],
 }

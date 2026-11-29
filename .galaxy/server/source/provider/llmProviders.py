@@ -31,7 +31,7 @@ class llmProviders:
         
     # Ollama Provider
     @staticmethod
-    def createOllamaLLMProvider(temperature : float = llmTemperature, model_name : str = "qwen4:8b"):
+    def createOllamaLLMProvider(temperature : float = llmTemperature, model_name : str = "qwen3:8b"):
 
         ollamaLLMProvider = ChatOllama(
             model = model_name,
@@ -44,12 +44,50 @@ class llmProviders:
     @staticmethod
     def createMistralLLMProvider(temperature : float = llmTemperature, model_name : str = "mistral-small-latest"):
         mistralLLMProvider = ChatMistralAI(
-            name = model_name,
+            model = model_name,
             api_key = getMistralAPIKey(),
             temperature = temperature
         )
 
         return mistralLLMProvider
+
+    @staticmethod
+    def createLLMProvider(
+        provider_name : str,
+        model_name : str | None = None,
+        temperature : float = llmTemperature
+    ):
+
+        normalizedProvider = provider_name.strip().lower()
+
+        if normalizedProvider in ("gemini", "chatgooglegenerativeai"):
+
+            selectedModel = model_name or models["Gemini"][0]
+
+            return llmProviders.createGeminiLLMProvider(
+                temperature = temperature,
+                model_name = selectedModel
+            )
+
+        if normalizedProvider in ("ollama", "chatollama"):
+
+            selectedModel = model_name or models["Ollama"][0]
+
+            return llmProviders.createOllamaLLMProvider(
+                temperature = temperature,
+                model_name = selectedModel
+            )
+
+        if normalizedProvider in ("mistral", "chatmistralai"):
+
+            selectedModel = model_name or models["Mistral"][0]
+
+            return llmProviders.createMistralLLMProvider(
+                temperature = temperature,
+                model_name = selectedModel
+            )
+
+        raise ValueError(f"Unsupported LLM provider: {provider_name}")
 
     def updateLLMProviderTemperature(self, llmProvider, newTemperature : float = llmTemperature) -> dict[str, str | bool]:
 
@@ -71,23 +109,39 @@ class llmProviders:
             }
 
     class TemplateLLMs:
-        
-        geminiLLMProvider = ChatGoogleGenerativeAI(
-            model = models["Gemini"][1],
-            api_key = getGeminiAPIKey(),
-            temperature = llmTemperature
-        )
-                
-        # Ollama Provider
-        ollamaLLMProvider = ChatOllama(
-            model = models["Ollama"][0],
-            temperature = llmTemperature
-        )  
-    
+
+        try:
+            geminiLLMProvider = (
+                ChatGoogleGenerativeAI(
+                    model = models["Gemini"][1],
+                    api_key = getGeminiAPIKey(),
+                    temperature = llmTemperature
+                )
+                if getGeminiAPIKey()
+                else None
+            )
+        except Exception:
+            geminiLLMProvider = None
+
+        try:
+            # Ollama Provider
+            ollamaLLMProvider = ChatOllama(
+                model = models["Ollama"][0],
+                temperature = llmTemperature
+            )
+        except Exception:
+            ollamaLLMProvider = None
+
         # Mistral Provider IMPORTANT NOTE: Please Add Your "MISTRAL_API_KEY" In Enviorment
-        
-        mistralLLMProvider = ChatMistralAI(
-            name = models["Mistral"][0],
-            api_key = getMistralAPIKey(),
-            temperature = llmTemperature
-        )
+        try:
+            mistralLLMProvider = (
+                ChatMistralAI(
+                    model = models["Mistral"][0],
+                    api_key = getMistralAPIKey(),
+                    temperature = llmTemperature
+                )
+                if getMistralAPIKey()
+                else None
+            )
+        except Exception:
+            mistralLLMProvider = None

@@ -1,6 +1,6 @@
 from fastapi import Response, status
 
-from source.agent.agent import createNewAgent, llmProviderModel, setNewAgent
+from source.agent.agent import getLLMProviderModel, setNewAgentProvider
 from source.models.serverModels.Settings.changeAgentTemperatureModel import (
     ChangeAgentTemperatureRequestModel,
 )
@@ -12,15 +12,15 @@ def changeAgentTemperature(request : ChangeAgentTemperatureRequestModel, respons
 
     newTemperature : float = request.temperature
 
-    oldTemperature : float = llmTemperature
+    currentModel = getLLMProviderModel()
 
-    llmProvider : llmProviders = llmProviders()    
+    oldTemperature : float = getattr(currentModel, "temperature", llmTemperature)
 
-    llmProvider.updateLLMProviderTemperature(llmProvider = llmProviderModel, newTemperature = newTemperature)
+    llmProvider : llmProviders = llmProviders()
 
-    newAgent = createNewAgent(llmProviderModel = llmProviderModel)
+    llmProvider.updateLLMProviderTemperature(llmProvider = currentModel, newTemperature = newTemperature)
 
-    setNewAgent(newAgent = newAgent)
+    setNewAgentProvider(newAgentProvider = currentModel)
 
     response.status_code = status.HTTP_201_CREATED
 

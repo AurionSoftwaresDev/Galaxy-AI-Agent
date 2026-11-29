@@ -1,23 +1,23 @@
-import os
+import asyncio
 import warnings
 
 from langchain.messages import AIMessageChunk, HumanMessage, ToolMessage
 from rich.console import Console
-from rich.prompt import Prompt
-from rich.table import Table
 
-from source.agent.agent import agent, setNewAgentProvider
+from source.agent.agent import getAgent, getCurrentProviderAndModel
+from source.chat.textExtractor import extractTextFromContent
 from source.cli.cli import CLI
 from source.memory.agentMemory import (
     loadMessagesFromAgentMemory,
     saveMessagesInAgentMemory,
 )
-from source.provider.llmProviders import llmProviders
-from source.provider.models import models
 from source.utils.agentUtils.startupUtils.typingAnimation import typingTextOnTerminal
 from source.utils.logger import logger
+from source.utils.Terminal.modelChangeDialog import (
+    isModelLimitError,
+    showModelChangeDialogAsync,
+)
 from source.utils.Terminal.TerminalContextShared import terminalUI
-from source.chat.textExtractor import extractTextFromContent
 
 warnings.filterwarnings(
     action = "ignore",
@@ -28,6 +28,8 @@ warnings.filterwarnings(
 console : Console           =   Console()
 cli : CLI                   =   CLI()
 
+exhaustedModels : set[tuple[str, str]] = set()
+
 
 async def chat() -> bool:
 
@@ -35,7 +37,7 @@ async def chat() -> bool:
 
     while True:
 
-        console.print(f"{"__" * 65}", style = "dim")
+        console.print(f"{'__' * 65}", style = "dim")
 
         console.print("User : ", end = "", style = "bold cyan")
 
@@ -57,7 +59,23 @@ async def chat() -> bool:
 
     if userCommands:
 
-        cli.executeCLICommands(commands = userCommands)
+        normalizedCommands : list[str] = [cmd.lower().strip() for cmd in userCommands]
+
+        otherCommands : list[str] = [
+            cmd for cmd in userCommands
+            if cmd.lower().strip() not in ("/change-model", "/model")
+        ]
+
+        if otherCommands:
+
+            cli.executeCLICommands(commands = otherCommands)
+
+        if "/change-model" in normalizedCommands or "/model" in normalizedCommands:
+
+            await showModelChangeDialogAsync(
+                reason = "manual",
+                exhausted_models = exhaustedModels
+            )
 
         return True
 
@@ -93,223 +111,124 @@ async def chat() -> bool:
 
         try:
 
-            terminalUI.start()
-            terminalUI.thinking()
+            while True:
 
-            async for token, metadata in agent.astream(
-                {
-                    "messages": messages
-                },
-                stream_mode = "messages"
-            ):
+                finalAgentResponse = ""
 
-                if isinstance(token, ToolMessage):
+                activeAgent = getAgent()
+                activeProvider, _, activeModel = getCurrentProviderAndModel()
 
-                    logger.debug(f"TOOL MESSAGE : { token }")
+                try:
 
-                    terminalUI.toolCompleted()
+                    terminalUI.start()
+                    terminalUI.thinking()
 
-                if isinstance(token, AIMessageChunk):
+                    async for token, metadata in activeAgent.astream(
+                        {
+                            "messages": messages
+                        },
+                        stream_mode = "messages"
+                    ):
 
-                    logger.debug(f"AI Chunk Message : { token }")
+                        if isinstance(token, ToolMessage):
 
-                    logger.info(f"AI Response Metadata : { metadata } ")
+                            logger.debug(f"TOOL MESSAGE : { token }")
 
-                    toolCallChunks = token.tool_call_chunks
+                            terminalUI.toolCompleted()
 
-                    if toolCallChunks:
+                        if isinstance(token, AIMessageChunk):
 
-                        toolName = toolCallChunks[0]["name"]
+                            logger.debug(f"AI Chunk Message : { token }")
 
-                        if toolName:
+                            logger.info(f"AI Response Metadata : { metadata } ")
 
-                            terminalUI.toolStarted(toolName = toolName)
+                            toolCallChunks = token.tool_call_chunks
 
-                    text = extractTextFromContent(content = token.content)
+                            if toolCallChunks:
 
-                    if text:
+                                toolName = toolCallChunks[0]["name"]
 
-                        terminalUI.printResponseChunk(
-                            text = text
+                                if toolName:
+
+                                    terminalUI.toolStarted(toolName = toolName)
+
+                            text = extractTextFromContent(content = token.content)
+
+                            if text:
+
+                                terminalUI.printResponseChunk(
+                                    text = text
+                                )
+
+                                finalAgentResponse += text
+
+                    exhaustedModels.discard((activeProvider, activeModel))
+
+                    terminalUI.finishResponse()
+
+                    break
+
+                except asyncio.CancelledError:
+
+                    raise
+
+                except Exception as error:
+
+                    terminalUI.finish()
+
+                    errorMessage : str = str(error)
+                    errorType : str = type(error).__name__
+
+                    logger.error(
+                        f"AI Agent Streaming Failed. "
+                        f"Exception: {errorType}: {errorMessage}"
+                    )
+
+                    if isModelLimitError(error):
+
+                        if activeModel != "Unknown Model":
+
+                            exhaustedModels.add((activeProvider, activeModel))
+
+                        selectedModelInfo = await showModelChangeDialogAsync(
+                            reason = "limit_reached",
+                            error_message = errorMessage,
+                            exhausted_models = exhaustedModels
                         )
 
-                        finalAgentResponse += text
+                        if selectedModelInfo is not None:
 
-            terminalUI.finishResponse()
-
-        except RuntimeError: pass
-
-        except Exception as error:
-
-            terminalUI.finish()
-
-            errorMessage : str = str(error)
-            errorType : str = type(error).__name__
-
-            logger.error(
-                f"AI Agent Streaming Failed. "
-                f"Exception: {errorType}: {errorMessage}"
-            )
-
-            isModelLimitError : bool = any(
-                keyword in errorMessage.lower()
-                for keyword in (
-                    "quota",
-                    "resource_exhausted",
-                    "insufficient_quota",
-                    "quota exceeded",
-                    "billing",
-                    "model capacity",
-                    "high demand",
-                    "rate limit",
-                    "rate_limit_exceeded",
-                )
-            )
-
-            if isModelLimitError:
-
-                console.print(
-                    "\n[bold yellow]AI Agent: Model Limit Reached![/bold yellow]"
-                )
-            
-                if models:
-
-                    modelOptions: list[tuple[str, str]] = [
-                        (providerName, modelName)
-                        for providerName, providerModels in models.items()
-                        for modelName in providerModels
-                    ]
-
-                    if modelOptions:
-
-                        modelTable: Table = Table(
-                            title = "Available Models",
-                            show_header = True,
-                            header_style = "bold cyan",
-                        )
-
-                        modelTable.add_column(
-                            header = "No.",
-                            style = "bold yellow",
-                            justify = "center"
-                        )
-
-                        modelTable.add_column(
-                            header = "Provider",
-                            style = "magenta"
-                        )
-
-                        modelTable.add_column(
-                            header = "Model",
-                            style = "green"
-                        )
-
-                        for index, (providerName, modelName) in enumerate(
-                            modelOptions,
-                            start = 1
-                        ):
-
-                            modelTable.add_row(
-                                str(index),
-                                providerName,
-                                modelName
-                            )
-
-                        console.print(modelTable)
-
-                        selectedIndex : str = Prompt.ask(
-                            prompt = "[bold cyan]Select another model[/bold cyan]",
-                            choices = [
-                                str(index)
-                                for index in range(1, len(modelOptions) + 1)
-                            ],
-                            default = "1",
-                        )
-
-                        selectedProvider, selectedModel = modelOptions[
-                            int(selectedIndex) - 1
-                        ]
-
-                        console.print(
-                            f"\n[bold green]Selected Provider:[/bold green] "
-                            f"{ selectedProvider }"
-                        )
-
-                        console.print(
-                            f"[bold green]Selected Model:[/bold green] "
-                            f"{ selectedModel }"
-                        )
-
-                        if selectedProvider == "Gemini":
-
-                            newProvider = llmProviders.createGeminiLLMProvider(
-                                model_name = selectedModel
-                            )
-
-                            setNewAgentProvider(newAgentProvider = newProvider)
-
-                        elif selectedProvider == "Mistral":
-
-                            newProvider = llmProviders.createMistralLLMProvider(
-                                model_name = selectedModel
-                            )
-
-                            setNewAgentProvider(newAgentProvider = newProvider)
-
-                        elif selectedProvider == "Ollama":
-
-                            newProvider = llmProviders.createOllamaLLMProvider(
-                                model_name = selectedModel
-                            )
-
-                            setNewAgentProvider(newAgentProvider = newProvider)
-                
-                        else:
+                            newProvider, newModel = selectedModelInfo
 
                             console.print(
-                                f"[bold red]Unsupported Provider : { selectedProvider }[/bold red]"
+                                f"\n[bold cyan]Retrying your request with {newProvider}: {newModel}...[/bold cyan]"
                             )
 
-                            return False
+                            continue
 
                         console.print(
-                            "[bold green]Changing Provider....[/bold green]"
+                            "\n[bold yellow]Model change cancelled. You can type /change-model anytime to switch models.[/bold yellow]"
                         )
 
-                        terminalUI.start()
-                        
-                        terminalUI.loading(loading_message = "Changing Provider....")
-
-                        terminalUI.completed()
-
-                        return False
+                        break
 
                     else:
 
                         console.print(
-                            "[bold red]No alternative models available![/bold red]"
+                            f"\n[bold red]AI Agent Error:[/bold red] { errorMessage }"
                         )
 
-                else:
-
-                    console.print(
-                        "[bold red]No alternative models available![/bold red]"
-                    )
-
-            else:
-                console.print(
-                    f"\n[bold red]AI Agent Error:[/bold red] { errorMessage }"
-                )
+                        break
 
         finally:
 
             terminalUI.finish()
 
-            console.print(f"{"__" * 65}", style = "dim")
+            console.print(f"{'__' * 65}", style = "dim")
 
         print()
 
-        if len(finalAgentResponse) > 1:
+        if len(finalAgentResponse.strip()) > 0:
 
             saveMessagesInAgentMemory(role = "user", content = userPrompt)
 

@@ -34,3 +34,8 @@ agentSettingsRouter.patch(path = "/change-agent-provider") (
 
     changeAgentProvider
 )
+
+agentSettingsRouter.patch(path = "/change-agent-model") (
+
+    changeAgentProvider
+)

@@ -1,7 +1,7 @@
 from fastapi import Response, status
 from langchain.messages import HumanMessage
 
-from source.agent.agent import agent
+from source.agent.agent import getAgent
 from source.memory.agentMemory import (
     loadMessagesFromAgentMemory,
     saveMessagesInAgentMemory,
@@ -38,7 +38,7 @@ async def agentRequestResponse(userRequest : AgentRequestModel, response : Respo
         )
     )
         
-    agentResponse = await agent.ainvoke({
+    agentResponse = await getAgent().ainvoke({
         "messages" : messages
     })
     

@@ -1,37 +1,75 @@
 from fastapi import Response, status
 
-from source.agent.agent import agent, llmProviderModel, setNewAgentProvider
+from source.agent.agent import getCurrentProviderAndModel, switchAgentModel
 from source.models.serverModels.Settings.changeAgentProviderModel import (
     ChangeAgentProviderModel,
 )
-from source.provider.providers import providerFunctions, providers
-from source.utils.extractProvider import extractProvider
+from source.provider.models import models
+from source.provider.providers import PROVIDER_CLASS_TO_FRIENDLY, providers
 
 
-def changeAgentProvider(request : ChangeAgentProviderModel, response : Response) -> dict[str, str | int | list[str]]:
+def changeAgentProvider(request : ChangeAgentProviderModel, response : Response) -> dict[str, object]:
 
-    oldProvider, _ = extractProvider(agent = agent, llmProviderModel = llmProviderModel)
+    oldProvider, oldProviderClass, oldModel = getCurrentProviderAndModel()
 
-    newProvider = request.provider
+    requestedProvider = request.provider.strip()
+    requestedModel = request.model.strip() if request.model else None
 
-    if newProvider not in providers:
+    friendlyProvider = PROVIDER_CLASS_TO_FRIENDLY.get(
+        requestedProvider,
+        requestedProvider
+    )
+
+    matchedFriendlyProvider = next(
+        (name for name in models if name.lower() == friendlyProvider.lower()),
+        None
+    )
+
+    if matchedFriendlyProvider is None:
 
         response.status_code = status.HTTP_404_NOT_FOUND
 
         return {
             "Success": False,
-            "Error": f"Your '{ newProvider }' Provider Does Not Supported",
-            "Supported Providers": providers
+            "Error": f"Your '{ request.provider }' Provider Does Not Supported",
+            "Supported Providers": list(models.keys()) + providers
         }
 
-    newCreatedProvider : object = providerFunctions[newProvider]()
+    supportedModelsForProvider = models.get(matchedFriendlyProvider, [])
 
-    setNewAgentProvider(newAgentProvider = newCreatedProvider)
+    if requestedModel is not None and requestedModel not in supportedModelsForProvider:
+
+        response.status_code = status.HTTP_404_NOT_FOUND
+
+        return {
+            "Success": False,
+            "Error": f"Model '{ requestedModel }' is not supported for '{ matchedFriendlyProvider }'",
+            "Supported Models": supportedModelsForProvider
+        }
+
+    try:
+
+        newProvider, newModel = switchAgentModel(
+            provider_name = matchedFriendlyProvider,
+            model_name = requestedModel
+        )
+
+    except Exception as error:
+
+        response.status_code = status.HTTP_400_BAD_REQUEST
+
+        return {
+            "Success": False,
+            "Error": f"Failed to switch model: { error }"
+        }
 
     response.status_code = status.HTTP_200_OK
 
     return {
         "Success": True,
-        "Old Provider" : oldProvider,
-        "New Provider": newProvider
+        "Old Provider": oldProvider,
+        "Old Provider Class": oldProviderClass,
+        "Old Model": oldModel,
+        "New Provider": newProvider,
+        "New Model": newModel
     }

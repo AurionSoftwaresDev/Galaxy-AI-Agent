@@ -6,7 +6,7 @@ from rich.console import Console
 from rich.live import Live
 from rich.table import Table
 
-from source.agent.agent import agent, llmProviderModel
+from source.agent.agent import getAgent, getLLMProviderModel
 from source.provider.models import models
 from source.provider.providers import providers
 from source.utils.extractProvider import extractProvider
@@ -15,8 +15,8 @@ from source.utils.extractProvider import extractProvider
 def provider() -> Align:
 
     currentProvider, currentModelName = extractProvider(
-        agent = agent,
-        llmProviderModel = llmProviderModel
+        agent = getAgent(),
+        llmProviderModel = getLLMProviderModel()
     )
 
     providerEntries : list[str] = list(providers)
