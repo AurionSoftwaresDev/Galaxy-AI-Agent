@@ -79,7 +79,7 @@ def isModelLimitError(error : BaseException) -> bool:
 
             return True
 
-        combinedText = f"{str(current)} {repr(current)}".lower()
+        combinedText = f"{current!s} {current!r}".lower()
 
         if any(keyword in combinedText for keyword in MODEL_LIMIT_KEYWORDS):
 
@@ -268,7 +268,7 @@ def _buildQuestionaryChoices(
 
 def _promptFallbackSelection(model_options : list[tuple[str, str]]) -> tuple[str, str] | None:
 
-    validChoices : list[str] = [str(i) for i in range(0, len(model_options) + 1)]
+    validChoices : list[str] = [str(i) for i in range(len(model_options) + 1)]
 
     defaultChoice = "1" if model_options else "0"
 
@@ -371,7 +371,7 @@ async def showModelChangeDialogAsync(
 
             else:
 
-                selectedChoice = _promptFallbackSelection(model_options)
+                selectedChoice = _promptFallbackSelection(modelOptions)
 
         except Exception as promptError:
 
@@ -379,7 +379,7 @@ async def showModelChangeDialogAsync(
                 f"Interactive arrow-key dialog fallback triggered: {promptError}"
             )
 
-            selectedChoice = _promptFallbackSelection(model_options)
+            selectedChoice = _promptFallbackSelection(modelOptions)
 
         if selectedChoice is None:
 
@@ -480,7 +480,7 @@ def showModelChangeDialogSync(
 
             else:
 
-                selectedChoice = _promptFallbackSelection(model_options)
+                selectedChoice = _promptFallbackSelection(modelOptions)
 
         except Exception as promptError:
 
@@ -488,7 +488,7 @@ def showModelChangeDialogSync(
                 f"Interactive arrow-key dialog fallback triggered: {promptError}"
             )
 
-            selectedChoice = _promptFallbackSelection(model_options)
+            selectedChoice = _promptFallbackSelection(modelOptions)
 
         if selectedChoice is None:
 
