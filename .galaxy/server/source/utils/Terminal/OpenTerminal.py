@@ -154,6 +154,23 @@ def startLinuxTerminal(command, title):
     raise RuntimeError("No Supported Linux Terminal Emulator Was Found.")
 
 
+def startMacOSTerminal(command, title):
+
+    command = [str(part) for part in command]
+
+    command_string = " ".join(
+        shlex.quote(part)
+        for part in command
+    )
+
+    apple_script = (
+        f'tell application "Terminal" to do script '
+        f'"cd {shlex.quote(str(BACKEND_PATH))} && {command_string}"'
+    )
+
+    subprocess.Popen(["osascript", "-e", apple_script])
+
+
 def startNewTerminal(command, title):
 
     if sys.platform.startswith("win"):
@@ -168,6 +185,15 @@ def startNewTerminal(command, title):
     if sys.platform.startswith("linux"):
 
         startLinuxTerminal(
+            command,
+            title
+        )
+
+        return
+
+    if sys.platform == "darwin":
+
+        startMacOSTerminal(
             command,
             title
         )

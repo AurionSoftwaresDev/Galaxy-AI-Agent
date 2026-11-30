@@ -1,5 +1,9 @@
+import subprocess
 import sys
 
+from rich.console import Console
+
+from source.config.RootPaths import BACKEND_PATH
 from source.memory.agentMemory import initializeAgentMemory
 from source.memory.chatHistoryMemory import initializeChatAgentMemory
 from source.utils.helper import (
@@ -11,6 +15,8 @@ from source.utils.logger import logger
 from source.utils.Terminal.OpenTerminal import startNewTerminal
 
 serverPID : int
+console : Console = Console()
+
 
 def mainHandler(arguments : dict[str, bool]):
 
@@ -28,19 +34,39 @@ def mainHandler(arguments : dict[str, bool]):
 
     if arguments["server"]:
 
+        console.print("[bold cyan]•[/bold cyan] Starting background FastAPI server...")
+
         startServer()
 
     if arguments["agent"]:
 
         logger.info("Starting Interactive AI Agent...")
 
-        startNewTerminal(
-            command = [
-                sys.executable,
-                "main.py"
-            ],
-            title = "Galaxy AI - Agent"
-        )
+        console.print("[bold green]•[/bold green] Launching Galaxy AI Agent CLI...")
+
+        try:
+
+            startNewTerminal(
+                command = [
+                    sys.executable,
+                    "main.py"
+                ],
+                title = "Galaxy AI - Agent"
+            )
+
+        except (RuntimeError, OSError) as terminalError:
+
+            logger.warning(
+                f"Could not open separate terminal window ({terminalError}); "
+                "starting interactive agent in current terminal."
+            )
+
+            subprocess.run(
+                args = [sys.executable, "main.py"],
+                cwd = BACKEND_PATH,
+                check = False
+            )
+
 
 if __name__ == "__main__":
 

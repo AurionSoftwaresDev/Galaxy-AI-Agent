@@ -21,7 +21,7 @@ def changeAgentProvider(request : ChangeAgentProviderModel, response : Response)
     )
 
     matchedFriendlyProvider = next(
-        (name for name in models if name.lower() == friendlyProvider.lower()),
+        (name for name in models.keys() if name.lower() == friendlyProvider.lower()),
         None
     )
 

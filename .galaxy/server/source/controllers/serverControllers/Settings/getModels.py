@@ -9,7 +9,7 @@ def getAvaliableLLMModels(response : Response) -> dict[str, object]:
 
     avaliable_models : list[str] = []
 
-    for _provider_name_, provider_models in models.values():
+    for _provider_name_, provider_models in models.items():
 
         avaliable_models.extend(provider_models)
 

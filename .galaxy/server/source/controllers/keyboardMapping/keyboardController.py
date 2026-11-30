@@ -1,4 +1,3 @@
-import os
 import platform
 import threading
 
@@ -13,33 +12,48 @@ from source.utils.logger import logger
 def handleAllShortcutsAndKeyBinds():
 
     stopSignal = threading.Event()
-    
+
     currentOperatingSystem : str = platform.system()
 
-    keyboard.add_hotkey(hotkey = clearScreenShortCut, callback = clearTerminalScreen, args=(currentOperatingSystem,))
-    
-    for agentShortcut in agentShortCuts:
+    try:
 
-        keyboard.add_hotkey(hotkey = agentShortcut, callback = handleAgentShortcuts, args=(agentShortcut,))
+        keyboard.add_hotkey(
+            hotkey = clearScreenShortCut,
+            callback = clearTerminalScreen,
+            args = (currentOperatingSystem,)
+        )
 
-    while True:    
-        
-        while not stopSignal.is_set():
+        for agentShortcut in agentShortCuts:
 
-            try:
-                
-                keyboard.wait()
-                
-            except (
-                KeyboardInterrupt,
-                OSError,
-                AttributeError
-            ) as exception:
-                
-                logger.exception(f"AI Agent Failed To Perform Keyboard Shortcut. Exception: { exception }")
+            keyboard.add_hotkey(
+                hotkey = agentShortcut,
+                callback = handleAgentShortcuts,
+                args = (agentShortcut,)
+            )
 
-                stopSignal.set()
-                
-                os._exit(1)
+    except Exception as exception:
 
-        
+        logger.warning(
+            f"Global keyboard shortcuts disabled in this environment: { exception }"
+        )
+
+        return
+
+    while not stopSignal.is_set():
+
+        try:
+
+            keyboard.wait()
+
+        except (
+            KeyboardInterrupt,
+            OSError,
+            AttributeError,
+            ImportError,
+        ) as exception:
+
+            logger.warning(
+                f"Global keyboard listener stopped: { exception }"
+            )
+
+            stopSignal.set()

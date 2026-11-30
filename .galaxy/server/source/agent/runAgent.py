@@ -5,8 +5,6 @@ from typing import Literal
 from rich.console import Console
 
 from source.chat.agentChat import chat
-from source.constants.styles.richFontColors import RICH_COLORS
-from source.utils.agentUtils.startupUtils.typingAnimation import typingTextOnTerminal
 from source.utils.logger import logger
 
 ModeType = Literal["chatMode", "speakMode"]
@@ -32,15 +30,10 @@ async def main(mode : ModeType) -> None:
 
             logger.info("User Choose Chat Message Mode!")
 
-            with console.capture() as capture:
-
-                console.print(
-                    f"[{RICH_COLORS['bright'][2] }][Success][/{RICH_COLORS['bright'][2]}]"
-                )
-
-            successMessage = capture.get().replace("\n", "")
-            
-            typingTextOnTerminal(text = f"{ successMessage } You Are Switch To Chat Mode!\n", speed = 0.03)
+            console.print(
+                "[bold green]● Interactive Chat Mode Ready[/bold green] "
+                "[dim]— Type your prompt or /help for commands[/dim]\n"
+            )
 
             while agent_running:
 
@@ -53,15 +46,9 @@ async def main(mode : ModeType) -> None:
 
             logger.info("User Choose Speak Mode!")
 
-            with console.capture() as capture:
-
-                console.print(
-                    f"[{RICH_COLORS['bright'][3]}][Unregistered Request][/{RICH_COLORS['bright'][3]}]"
-                )
-
-            warningMessage = capture.get().replace("\n", "")
-
-            typingTextOnTerminal(text = f"\n{ warningMessage } This Is Not Implement!\n")
+            console.print(
+                "\n[bold yellow][Unregistered Request][/bold yellow] Speak Mode is not implemented yet.\n"
+            )
 
     except asyncio.CancelledError:
 
@@ -104,6 +91,10 @@ def _threadWorker(mode : ModeType) -> None:
 def startAgent(mode : ModeType) -> bool:
 
     global currentThread, activeMode, isAppClosing
+
+    if currentThread is not None and currentThread.is_alive() and activeMode == mode:
+
+        return True
 
     isAppClosing = False
     activeMode   = mode

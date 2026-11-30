@@ -52,7 +52,7 @@ def getLLMProviderModel():
         return llmProviderModel
 
 
-def getCurrentProviderAndModel() -> tuple[str | None, str, str]:
+def getCurrentProviderAndModel() -> tuple[str, str, str]:
 
     with _agentLock:
 
@@ -95,7 +95,7 @@ def switchAgentModel(
     provider_name : str,
     model_name : str | None = None,
     temperature : float | None = None
-) -> tuple[str | None, str]:
+) -> tuple[str, str]:
 
     with _agentLock:
 

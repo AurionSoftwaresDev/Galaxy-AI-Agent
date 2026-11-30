@@ -1,6 +1,7 @@
 import time
 
 import requests
+from rich import box
 from rich.align import Align
 from rich.console import Console
 from rich.live import Live
@@ -24,31 +25,29 @@ def terminateServer() -> Table:
     terminalConsole : Console = Console()
 
     serverStatusGridTable : Table = Table(
-        show_header = False, 
-        padding = (
-            0, 
-            1
-        ), 
+        show_header = False,
+        padding = (0, 1),
         expand = True
     )
 
     serverStatusGridTable.add_column(
-        header = "Property", 
-        justify = "left", 
+        header = "Property",
+        justify = "left",
         style = "cyan"
     )
 
     serverStatusGridTable.add_column(
-        header = "Status", 
+        header = "Status",
         justify = "right"
     )
 
     terminationStatusPanel = Panel(
         renderable = Align.center(
             renderable = serverStatusGridTable
-        ), 
-        title = "[bold red]⚠️ System Deactivation sequence[/bold red]", 
+        ),
+        title = "[bold red]⚠️ System Deactivation Sequence[/bold red]",
         border_style = "red",
+        box = box.ROUNDED,
         width = 55
     )
 
@@ -59,25 +58,39 @@ def terminateServer() -> Table:
     except requests.ConnectionError:
 
         terminalConsole.print("")
-        
-        with Live(
-            renderable = Align.center(
-                renderable = terminationStatusPanel
-            ), 
-            console = terminalConsole, 
-            refresh_per_second = 10
-        ) as liveRenderer:
-            
-            for systemPropertyLabel, executionStatusText in ANIMATION_STEPS_QUEUE:
-
-                time.sleep(0.40) 
-                
-                serverStatusGridTable.add_row(systemPropertyLabel, executionStatusText)
-                
-                liveRenderer.update(Align.center(terminationStatusPanel))
-                
+        terminalConsole.print(
+            Align.center(
+                Panel(
+                    renderable = f"[bold yellow]Server is already offline at[/bold yellow] [dim]{serverBaseURL}[/dim]",
+                    title = "[bold yellow]Server Status[/bold yellow]",
+                    border_style = "yellow",
+                    box = box.ROUNDED,
+                    padding = (0, 2)
+                )
+            )
+        )
         terminalConsole.print("")
 
         return serverStatusGridTable
-    
+
+    terminalConsole.print("")
+
+    with Live(
+        renderable = Align.center(
+            renderable = terminationStatusPanel
+        ),
+        console = terminalConsole,
+        refresh_per_second = 10
+    ) as liveRenderer:
+
+        for systemPropertyLabel, executionStatusText in ANIMATION_STEPS_QUEUE:
+
+            time.sleep(0.3)
+
+            serverStatusGridTable.add_row(systemPropertyLabel, executionStatusText)
+
+            liveRenderer.update(Align.center(terminationStatusPanel))
+
+    terminalConsole.print("")
+
     return serverStatusGridTable

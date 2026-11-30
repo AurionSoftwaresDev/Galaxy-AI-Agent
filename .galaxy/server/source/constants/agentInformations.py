@@ -6,10 +6,10 @@ Name: { agentName }
 Version: { agentVersion }
 Description:
 
-    An evloving intelligent system build to understand, reason, and act on bahalf of its user.
+    An evolving intelligent system built to understand, reason, and act on behalf of its user.
 
-    Aurion is desgined as a continuously evolving agent rather than a fixed set of capabilities. Its 
-    architecture tools, and intelligence can grow over time.
+    Aurion is designed as a continuously evolving agent rather than a fixed set of capabilities. Its
+    architecture, tools, and intelligence can grow over time.
 """
 
 agentTerminalModeShorcuts = """
@@ -17,13 +17,12 @@ AI Agent Shortcuts:
 
     Modes:
 
-       - CTRL/CMD + ALT + R For Recognization System
-       - CTRL/CMD + ALT + S For Stop Recognization System
-       - CTRL/CMD + ALT + SHIFT + C For Chat Message System
-    
-    Optional:
+       - CTRL/CMD + ALT + R         : Start Voice Recognition System
+       - CTRL/CMD + ALT + S         : Stop Voice Recognition System
+       - CTRL/CMD + ALT + SHIFT + C : Switch to Interactive Chat Mode
 
-       - CTRL/CMD + ALT + Q For Stopped AI Agent
-       - CTRL/CMD + SHIFT + L For Clear Screen
-    
+    System:
+
+       - CTRL/CMD + ALT + Q         : Stop AI Agent
+       - CTRL/CMD + SHIFT + L       : Clear Terminal Screen
 """

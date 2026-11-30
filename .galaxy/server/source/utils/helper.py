@@ -56,50 +56,50 @@ def clearTerminalScreen(operatingSystem : str):
 
 def validateUserEnviromentVariables():
 
-    QLoggingCategory.setFilterRules("*debug=false\n*.info=false\n*.warning=false")
-
-    QApplication(sys.argv)
-
     logger.info("AI Agent Checking Enviroment Variables Key...")
 
-    foundedEmptyKeys : dict[str, bool] = {}  
+    foundedEmptyKeys : dict[str, bool] = {}
     avaliableAPIKeys : dict[str, bool] = {}
 
     for key, keyValue in ENVRIOMENTAL_KEYS.items():
 
-        if keyValue == "" or keyValue == None:
+        if not keyValue:
 
             foundedEmptyKeys[key] = True
 
-        if keyValue != "" and keyValue != None:
+        else:
 
             avaliableAPIKeys[key] = True
 
-    try:
-    
-        if foundedEmptyKeys["geminiAPIKey"] and foundedEmptyKeys["mistralAPIKey"]:
+    if foundedEmptyKeys.get("geminiAPIKey") and foundedEmptyKeys.get("mistralAPIKey"):
 
-            logger.exception("AI Agent Provider Keys Not Found 1 Key Is IMPORTANT Your Choose In This Keys \"GOOGLE_API_KEY\" OR \"MISTRAL_API_KEY\" ") 
+        logger.exception("AI Agent Provider Keys Not Found 1 Key Is IMPORTANT Your Choose In This Keys \"GOOGLE_API_KEY\" OR \"MISTRAL_API_KEY\" ")
 
-            print("[Exception] Providers Keys Not Found Check Logs.")
+        print("[Exception] Providers Keys Not Found Check Logs.")
+
+        try:
+
+            QLoggingCategory.setFilterRules("*debug=false\n*.info=false\n*.warning=false")
+
+            QApplication(sys.argv)
 
             dialog = NeonPremiumDialog(
-                title_text = "CRTICAL AI Agent Error", 
+                title_text = "CRTICAL AI Agent Error",
                 error_text = "Your Environment Variables Are Missing Both \"GOOGLE_API_KEY\" And \"MISTRAL_API_KEY\". At Least One Of These API Keys Must Be Configured To Continue"
             )
 
             dialog.show()
-            
+
             dialog.exec()
 
-            os._exit(404)
+        except Exception as guiError:
 
-    except KeyError:
+            logger.warning(f"Could not display GUI error dialog: {guiError}")
 
-        clearTerminalScreen(operatingSystem = platform.system())
+        os._exit(404)
 
-        logger.info(f"Empty OR Not Added API Keys : { foundedEmptyKeys } ")
-        logger.info(f"Avaliable API Keys : { avaliableAPIKeys } ")
+    logger.info(f"Empty OR Not Added API Keys : { foundedEmptyKeys } ")
+    logger.info(f"Avaliable API Keys : { avaliableAPIKeys } ")
 
 
 def getArguments():
@@ -185,6 +185,17 @@ def startServer():
 
     SERVER_LOGS_PATH.mkdir(parents = True, exist_ok = True)
 
+    popenKwargs : dict[str, Any] = {
+        "cwd": BACKEND_PATH,
+        "stdin": subprocess.DEVNULL,
+        "stdout": subprocess.DEVNULL,
+        "stderr": subprocess.DEVNULL,
+    }
+
+    if sys.platform == "win32" and hasattr(subprocess, "CREATE_NO_WINDOW"):
+
+        popenKwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
+
     agentServerProcess = subprocess.Popen(
         args = [
             sys.executable,
@@ -198,11 +209,7 @@ def startServer():
             "--log-level",
             "info"
         ],
-        cwd = BACKEND_PATH,
-        stdin = subprocess.DEVNULL,
-        stdout = subprocess.DEVNULL,
-        stderr = subprocess.DEVNULL,
-        creationflags = subprocess.CREATE_NO_WINDOW
+        **popenKwargs
     )
 
     serverPID = agentServerProcess.pid

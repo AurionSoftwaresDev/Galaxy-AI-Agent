@@ -3,7 +3,7 @@ from source.config.configs import getServerURL
 ANIMATION_STEPS_QUEUE = [
     (
         "Target Host Base", 
-        f"[white]{ getServerURL }[/white]"
+        f"[white]{ getServerURL() }[/white]"
     ),
     (
         "Termination Request", 

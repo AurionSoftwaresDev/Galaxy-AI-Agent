@@ -1,17 +1,19 @@
 import asyncio
+import sys
 import warnings
 
 from langchain.messages import AIMessageChunk, HumanMessage, ToolMessage
 from rich.console import Console
+from rich.rule import Rule
 
 from source.agent.agent import getAgent, getCurrentProviderAndModel
 from source.chat.textExtractor import extractTextFromContent
 from source.cli.cli import CLI
+from source.cli.commandRegistry import COMMAND_REGISTRY
 from source.memory.agentMemory import (
     loadMessagesFromAgentMemory,
     saveMessagesInAgentMemory,
 )
-from source.utils.agentUtils.startupUtils.typingAnimation import typingTextOnTerminal
 from source.utils.logger import logger
 from source.utils.Terminal.modelChangeDialog import (
     isModelLimitError,
@@ -30,30 +32,96 @@ cli : CLI                   =   CLI()
 
 exhaustedModels : set[tuple[str, str]] = set()
 
+_promptSession = None
 
-async def chat() -> bool:
 
-    userPrompt : str
+def _getPromptSession():
+
+    global _promptSession
+
+    if _promptSession is not None:
+
+        return _promptSession
+
+    try:
+
+        from prompt_toolkit import PromptSession
+        from prompt_toolkit.completion import WordCompleter
+        from prompt_toolkit.history import InMemoryHistory
+
+        commandWords = sorted(set(COMMAND_REGISTRY.keys()) | {"quit-agent"})
+        completer = WordCompleter(commandWords, ignore_case = True, sentence = True)
+
+        _promptSession = PromptSession(
+            history = InMemoryHistory(),
+            completer = completer,
+            complete_while_typing = False
+        )
+
+        return _promptSession
+
+    except Exception:
+
+        return None
+
+
+async def _readUserPromptAsync() -> str:
+
+    activeProvider, _, activeModel = getCurrentProviderAndModel()
 
     while True:
 
-        console.print(f"{'__' * 65}", style = "dim")
-
-        console.print("User : ", end = "", style = "bold cyan")
+        console.print(Rule(style = "dim cyan"))
+        console.print(
+            f"[dim cyan]╭─[/dim cyan] [bold cyan]Galaxy[/bold cyan] "
+            f"[dim]•[/dim] [magenta]{activeProvider}[/magenta][dim]:[/dim][green]{activeModel}[/green] "
+            f"[dim]• /help • /change-model[/dim]"
+        )
 
         try:
 
-            userPrompt = input()
+            useInteractiveSession = (
+                sys.stdin is not None
+                and sys.stdin.isatty()
+            )
+
+            if useInteractiveSession:
+
+                session = _getPromptSession()
+
+                if session is not None:
+
+                    userPrompt = await session.prompt_async("╰─❯ ")
+
+                else:
+
+                    console.print("[bold cyan]╰─❯ [/bold cyan]", end = "")
+                    userPrompt = input()
+
+            else:
+
+                console.print("[bold cyan]╰─❯ [/bold cyan]", end = "")
+                userPrompt = input()
 
             if userPrompt.strip() == "":
 
                 continue
 
+            return userPrompt
+
         except KeyboardInterrupt:
 
-            continue 
+            console.print("[dim]Input cleared. Type /exit or quit-agent to close.[/dim]")
+            continue
 
-        break
+        except EOFError:
+
+            return "quit-agent"
+
+
+async def chat() -> bool:
+
+    userPrompt : str = await _readUserPromptAsync()
 
     userCommands : list[str] = cli.extractCommandFromUserPrompt(userPrompt)
 
@@ -81,9 +149,9 @@ async def chat() -> bool:
 
     else:
 
-        if userPrompt.strip() == "quit-agent":
+        if userPrompt.strip().lower() in ("quit-agent", "exit", "quit"):
 
-            typingTextOnTerminal("[+] Agent Shutdown...", speed = 0.03)
+            console.print("[bold green]✔ Agent shutdown complete. Goodbye![/bold green]")
 
             logger.info("User Shutdown The AI Agent")
 
@@ -117,6 +185,11 @@ async def chat() -> bool:
 
                 activeAgent = getAgent()
                 activeProvider, _, activeModel = getCurrentProviderAndModel()
+
+                terminalUI.setModelContext(
+                    provider_name = activeProvider,
+                    model_name = activeModel
+                )
 
                 try:
 
@@ -172,6 +245,14 @@ async def chat() -> bool:
 
                     raise
 
+                except KeyboardInterrupt:
+
+                    terminalUI.finish()
+
+                    console.print("\n[bold yellow]Generation interrupted by user.[/bold yellow]")
+
+                    break
+
                 except Exception as error:
 
                     terminalUI.finish()
@@ -223,10 +304,6 @@ async def chat() -> bool:
         finally:
 
             terminalUI.finish()
-
-            console.print(f"{'__' * 65}", style = "dim")
-
-        print()
 
         if len(finalAgentResponse.strip()) > 0:
 

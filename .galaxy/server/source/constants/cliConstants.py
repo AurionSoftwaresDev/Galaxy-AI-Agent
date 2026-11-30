@@ -28,13 +28,13 @@ COMMANDS_LIST : list[tuple[str, str, str, str]] = [
     (
         "/change-model",
         "Configuration",
-        "Open interactive dialog to switch active LLM provider and model",
+        "Open interactive dialog to switch active LLM provider and model (alias: /model)",
         "/change-model"
     ),
     (
         "/version",
         "General",
-        "Display current release version tag and build details of the AI agent",
+        "Display release version, active model, and runtime environment details",
         "/version"
     ),
     (
@@ -42,6 +42,12 @@ COMMANDS_LIST : list[tuple[str, str, str, str]] = [
         "Utility",
         "Clear all previous content from the active terminal display screen",
         "/clear"
+    ),
+    (
+        "/cleanup-logs",
+        "Maintenance",
+        "Safely clear old agent and server log files and reinitialize logging",
+        "/cleanup-logs"
     ),
     (
         "/terminate-server",
@@ -52,7 +58,7 @@ COMMANDS_LIST : list[tuple[str, str, str, str]] = [
     (
         "/start-server",
         "Server",
-        "Send start squence to start background FastAPI deamon Agent Server",
+        "Send start sequence to start background FastAPI daemon Agent Server",
         "/start-server"
     ),
     (
@@ -95,6 +101,7 @@ COMMANDS_LIST_TABLE : str = _commandsListDataFrame.to_markdown(
     colalign = (
         "center",
         "center",
+        "left",
         "center"
     )
 )
@@ -103,7 +110,6 @@ SHORTCUTS_LIST_TABLE : str = _shortCutListsDataFrame.to_markdown(
     tablefmt = "grid",
     colalign = (
         "center",
-        "center",
-        "center"
+        "left"
     )
 )
