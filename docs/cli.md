@@ -6,13 +6,13 @@ Galaxy AI Agent includes a terminal-based interactive agent runtime powered by `
 
 ---
 
-## 1. Startup Arguments (`startGalaxy`)
+## 1. Startup Arguments (`startGalaxy` / `server_cli_launcher`)
 
-The launcher binary (generated automatically by compiling `build.cpp` into `build/startGalaxy`) or the python script accepts flags to toggle between the server daemon and the interactive agent:
+The launcher binary (generated automatically by compiling `build.cpp` via Nuitka into `build/server_cli_launcher`) or the Python script accepts flags to toggle between the server daemon and the interactive agent:
 
 ```bash
-# Running compiled binary:
-./build/startGalaxy [OPTIONS]
+# Running compiled Nuitka binary:
+./build/server_cli_launcher [OPTIONS]
 
 # Or via Python runtime:
 python startGalaxy.py [OPTIONS]
@@ -22,12 +22,12 @@ python startGalaxy.py [OPTIONS]
 
 | Command | Effect |
 |---|---|
-| `./build/startGalaxy` (or `python startGalaxy.py`) | Starts **both** the FastAPI server (background) and the interactive terminal agent. |
-| `./build/startGalaxy server=true` | Starts only the background FastAPI server. |
-| `./build/startGalaxy agent=true` | Starts only the interactive terminal agent. |
-| `./build/startGalaxy server=true agent=false` | Starts only the server; omits the agent terminal. |
-| `./build/startGalaxy server=false agent=true` | Starts only the agent; omits starting the server. |
-| `./build/startGalaxy -h` or `--help` | Prints the launcher help menu and exits immediately. |
+| `./build/server_cli_launcher` (or `python startGalaxy.py`) | Starts **both** the FastAPI server (background) and the interactive terminal agent. |
+| `./build/server_cli_launcher server=true` | Starts only the background FastAPI server. |
+| `./build/server_cli_launcher agent=true` | Starts only the interactive terminal agent. |
+| `./build/server_cli_launcher server=true agent=false` | Starts only the server; omits the agent terminal. |
+| `./build/server_cli_launcher server=false agent=true` | Starts only the agent; omits starting the server. |
+| `./build/server_cli_launcher -h` or `--help` | Prints the launcher help menu and exits immediately. |
 
 ---
 

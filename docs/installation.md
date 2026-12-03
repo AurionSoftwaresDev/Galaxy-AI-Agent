@@ -95,8 +95,8 @@ cd tools/builder
 1. Calls `scripts/server/buildServer.[sh|bat]`:
    - Checks Python 3.10+ installation.
    - Automatically provisions `.galaxy/server/.venv`.
-   - Upgrades `pip` and installs all packages from `requirements.txt`.
-   - Compiles standalone server executable into `build/startGalaxy`.
+   - Upgrades `pip` and installs all packages from `requirements.txt` (including `nuitka==4.3.4`).
+   - Compiles standalone server executable via Nuitka into `build/server_cli_launcher`.
 2. Calls `scripts/client/buildAgent.[sh|bat]`:
    - Checks Flutter SDK installation and desktop engine support.
    - Runs `flutter pub get`.
@@ -112,8 +112,8 @@ Once the one-command build finishes, your production-ready binaries are waiting 
 
 ### Linux / macOS:
 ```bash
-# 1. Run backend server & interactive terminal agent:
-./build/startGalaxy
+# 1. Run backend server & interactive terminal agent (Nuitka binary):
+./build/server_cli_launcher
 
 # 2. Or launch the Flutter desktop client:
 ./build/galaxy
@@ -121,8 +121,8 @@ Once the one-command build finishes, your production-ready binaries are waiting 
 
 ### Windows:
 ```cmd
-:: 1. Run backend server & interactive terminal agent:
-build\startGalaxy.exe
+:: 1. Run backend server & interactive terminal agent (Nuitka binary):
+build\server_cli_launcher.exe
 
 :: 2. Or launch the Flutter desktop client:
 build\galaxy.exe

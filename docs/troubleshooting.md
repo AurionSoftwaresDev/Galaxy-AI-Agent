@@ -16,7 +16,7 @@ This guide addresses common setup errors, runtime exceptions, quota limits, and 
      ```dotenv
      GOOGLE_API_KEY="AIzaSy..."
      ```
-  3. Restart the server binary: `./build/startGalaxy` (or `python startGalaxy.py`).
+  3. Restart the server binary: `./build/server_cli_launcher` (or `python startGalaxy.py`).
 
 ---
 

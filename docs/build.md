@@ -15,8 +15,8 @@ graph TD
     subgraph ServerBuild["Server Build Pipeline"]
         ServerScript["scripts/server/buildServer.[sh|bat]"]
         PyEnv["Create/Verify .venv<br/>Install requirements.txt"]
-        PyInstaller["PyInstaller Packaging<br/>--onefile startGalaxy.py"]
-        ServerBin["Standalone Server Binary<br/>(build/startGalaxy)"]
+        Nuitka["Nuitka Compiler<br/>--mode=onefile startGalaxy.py"]
+        ServerBin["Standalone Server Binary<br/>(build/server_cli_launcher)"]
     end
 
     subgraph ClientBuild["Client Build Pipeline"]
@@ -28,7 +28,7 @@ graph TD
 
     Builder --> ServerScript
     Builder --> ClientScript
-    ServerScript --> PyEnv --> PyInstaller --> ServerBin
+    ServerScript --> PyEnv --> Nuitka --> ServerBin
     ClientScript --> FlutterPub --> FlutterBuild --> ClientBundle
 ```
 
@@ -76,11 +76,23 @@ Located at `scripts/server/`:
    - On Linux systems with missing Python, attempts automatic installation via apt, dnf, or pacman.
 2. **Virtual Environment**:
    - Provisions `.galaxy/server/.venv` if not already present.
-   - Upgrades `pip` and installs all packages from `.galaxy/server/requirements.txt`.
-3. **PyInstaller Execution**:
-   - Packages `.galaxy/server/startGalaxy.py` into a single standalone binary.
-   - Bundles icons from `scripts/icons/`.
-   - Moves the compiled binary into the project root `build/` directory (`build/startGalaxy` or `build/startGalaxy.exe`).
+   - Upgrades `pip` and installs all packages from `.galaxy/server/requirements.txt` (including `nuitka==4.3.4`).
+3. **Nuitka Compilation**:
+   - Compiles `.galaxy/server/startGalaxy.py` into a highly optimized, C-level standalone binary using Nuitka:
+     ```bash
+     python -m nuitka --mode=onefile \
+       --follow-imports \
+       --include-package="$BACKEND/source" \
+       --include-package=fastapi \
+       --include-package=uvicorn \
+       --include-package=cryptography \
+       --include-package=langchain \
+       --output-dir="$BACKEND_BUILD" \
+       --output-filename=server_cli_launcher \
+       "$BACKEND/startGalaxy.py"
+     ```
+   - Bundles icons (`--windows-icon-from-icon` on Windows, `--macos-create-app-bundle` on macOS, and automated `.desktop` entry registration on Linux).
+   - Moves the compiled binary into the project root `build/` directory (`build/server_cli_launcher` or `build\server_cli_launcher.exe`).
 
 ---
 
@@ -105,8 +117,8 @@ Execute the built applications directly from `build/`:
 
 **Linux / macOS:**
 ```bash
-# 1. Run the backend server & interactive terminal CLI:
-./build/startGalaxy
+# 1. Run the backend server & interactive terminal CLI (Nuitka binary):
+./build/server_cli_launcher
 
 # 2. Or launch the native Flutter desktop client:
 ./build/galaxy
@@ -114,8 +126,8 @@ Execute the built applications directly from `build/`:
 
 **Windows:**
 ```cmd
-:: 1. Run the backend server & interactive terminal CLI:
-build\startGalaxy.exe
+:: 1. Run the backend server & interactive terminal CLI (Nuitka binary):
+build\server_cli_launcher.exe
 
 :: 2. Or launch the native Flutter desktop client:
 build\galaxy.exe
@@ -126,4 +138,4 @@ build\galaxy.exe
 ## 🔗 Cross-Document Reference
 - [Installation Guide](installation.md) — System requirements and compiler setup
 - [CLI Reference](cli.md) — Runtime arguments for `startGalaxy`
-- [Troubleshooting](troubleshooting.md) — Compiler or PyInstaller errors
+- [Troubleshooting](troubleshooting.md) — Compiler or Nuitka build diagnostics
