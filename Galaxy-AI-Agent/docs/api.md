@@ -1,0 +1,377 @@
+# REST & WebSocket API Reference
+
+> **Galaxy AI Documentation Hub**: [🏠 Root README / Master Index](../README.md) • [📂 Docs Directory](./)
+
+The Galaxy AI Agent server exposes both HTTP REST endpoints and a real-time streaming WebSocket connection on port `8000` (or the port defined by `AGENT_SERVER_RUNNING_PORT`).
+
+---
+
+## 1. Base URL & Network Routing
+
+- **HTTP REST Base**: `http://127.0.0.1:8000`
+- **WebSocket Base**: `ws://127.0.0.1:8000`
+
+All route namespaces are aggregated in `source/routers/allRoutes.py` and served by the FastAPI application instance (`source/server.py`).
+
+---
+
+## 2. Health & Status
+
+### `GET /health`
+Verifies that the FastAPI server daemon and agent runtime are active and healthy.
+
+- **Request Headers**: None
+- **Response**: `200 OK`
+```json
+{
+  "Status": 200,
+  "Message": "AI Agent Server Health Is Good."
+}
+```
+
+---
+
+## 3. Agent Execution Endpoints
+
+### `POST /agent/generate`
+Synchronous single-turn agent execution. Takes a user prompt, processes historical memory, executes relevant tools, and returns the response.
+
+- **Path**: `/agent/generate`
+- **Method**: `POST`
+- **Request Headers**: `Content-Type: application/json`
+- **Request Body**:
+```json
+{
+  "prompt": "What is the current time and system CPU status?"
+}
+```
+- **Response**: `201 Created`
+```json
+{
+  "status": 201,
+  "response": "The current time is 2026-12-03 04:30:00 and CPU utilization is at 18%."
+}
+```
+- **Error Response**: `400 Bad Request` (when prompt is empty)
+```json
+{
+  "Status": 400,
+  "Error": "Prompt Is Empty"
+}
+```
+
+---
+
+## 4. WebSocket Assistant Controller
+
+### `WebSocket /ws/assistant`
+Real-time streaming bidirectional connection. Powers the Flutter desktop client and streaming frontend integrations.
+
+- **Path**: `/ws/assistant`
+- **Protocol**: `ws://` or `wss://`
+
+#### Incoming Client Frame (Send Prompt)
+```json
+{
+  "content": "Open Galaxy Browser and search for recent quantum computing papers"
+}
+```
+
+#### Outgoing Server Event Pipeline
+The server streams incremental token chunks and lifecycle state changes:
+
+1. **State Change: Thinking**:
+```json
+{
+  "type": "state_change",
+  "payload": {
+    "state": "thinking"
+  }
+}
+```
+
+2. **Token Delta Stream (Multiple Chunks)**:
+```json
+{
+  "type": "text_delta",
+  "payload": {
+    "content": "Opening the custom Galaxy Browser..."
+  }
+}
+```
+
+3. **State Change: Completed**:
+```json
+{
+  "type": "state_change",
+  "payload": {
+    "state": "completed"
+  }
+}
+```
+
+4. **Done Marker**:
+```json
+{
+  "type": "done",
+  "payload": {}
+}
+```
+
+5. **Error & Rate-Limit Event**:
+If the active model exhausts its quota or encounters an error:
+```json
+{
+  "type": "state_change",
+  "payload": {
+    "state": "error"
+  }
+}
+```
+Followed by:
+```json
+{
+  "type": "error",
+  "payload": {
+    "code": "MODEL_LIMIT_REACHED",
+    "message": "Model limit reached. Please switch to another model."
+  }
+}
+```
+
+---
+
+## 5. Chat Session Management (`/chats/*`)
+
+Multi-session conversation store backed by SQLite relational database (`chats.db`).
+
+### `POST /chats/create`
+Creates a new named chat conversation thread.
+
+- **Request Body**:
+```json
+{
+  "title": "Machine Learning Research"
+}
+```
+- **Response**: `201 Created`
+```json
+{
+  "Status": 201,
+  "Message": "Chat Created Successfully",
+  "chat_id": 2
+}
+```
+
+### `GET /chats/load-all`
+Fetches a list of all saved chat conversations with IDs and timestamps.
+
+- **Response**: `200 OK`
+```json
+{
+  "Status": 200,
+  "chats": [
+    {
+      "id": 1,
+      "title": "Default Chat",
+      "created_at": "2026-12-03 04:00:00",
+      "updated_at": "2026-12-03 04:30:00"
+    },
+    {
+      "id": 2,
+      "title": "Machine Learning Research",
+      "created_at": "2026-12-03 04:35:00",
+      "updated_at": "2026-12-03 04:45:00"
+    }
+  ]
+}
+```
+
+### `POST /chats/load-chat`
+Loads all historical messages for a specific chat ID.
+
+- **Request Body**:
+```json
+{
+  "chat_id": 2
+}
+```
+- **Response**: `200 OK`
+```json
+{
+  "Status": 200,
+  "messages": [
+    {
+      "id": 1,
+      "chat_id": 2,
+      "role": "user",
+      "content": "Can you summarize our recent codebase changes?",
+      "created_at": "2026-12-03 04:35:10"
+    },
+    {
+      "id": 2,
+      "chat_id": 2,
+      "role": "assistant",
+      "content": "All 22 agent tools and the custom Galaxy Browser are active.",
+      "created_at": "2026-12-03 04:35:15"
+    }
+  ]
+}
+```
+
+### `POST /chats/save-message`
+Manually persists a message into a designated chat session.
+
+- **Request Body**:
+```json
+{
+  "chat_id": 2,
+  "role": "user",
+  "content": "Calculate the distance between Tokyo and Paris"
+}
+```
+
+### `PATCH /chats/update-title`
+Updates the title of an existing chat session.
+
+- **Request Body**:
+```json
+{
+  "chat_id": 2,
+  "new_title": "Geospatial Distance Calculations"
+}
+```
+
+### `POST /chats/delete`
+Permanently deletes a chat session and all associated messages via cascading foreign keys.
+
+- **Request Body**:
+```json
+{
+  "chat_id": 2
+}
+```
+
+---
+
+## 6. Provider & Settings Endpoints (`/settings/*`)
+
+Endpoints for inspecting and hot-swapping LLM providers and models at runtime.
+
+### `GET /settings/avaliable-providers`
+Returns a list of supported and configured LLM providers.
+
+- **Response**: `200 OK`
+```json
+{
+  "Status": 200,
+  "providers": ["Gemini", "Ollama", "Mistral"]
+}
+```
+
+### `GET /settings/avaliable-models`
+Lists available model names across all providers.
+
+- **Response**: `200 OK`
+```json
+{
+  "Avaliable Models": [
+    "gemini-3.5-flash",
+    "gemini-3.6-flash",
+    "gemini-3.8-flash",
+    "mistral-small-latest",
+    "qwen3:8b"
+  ],
+  "Models By Provider": {
+    "Gemini": ["gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.8-flash"],
+    "Mistral": ["mistral-small-latest"],
+    "Ollama": ["qwen3:8b"]
+  }
+}
+```
+
+### `PATCH /settings/change-agent-provider`
+Dynamically changes the active LLM provider and optional target model.
+
+- **Request Body**:
+```json
+{
+  "provider": "Ollama",
+  "model": "qwen3:8b"
+}
+```
+- **Response**: `200 OK`
+```json
+{
+  "Success": true,
+  "Old Provider": "Gemini",
+  "Old Provider Class": "ChatGoogleGenerativeAI",
+  "Old Model": "gemini-3.6-flash",
+  "New Provider": "Ollama",
+  "New Model": "qwen3:8b"
+}
+```
+
+### `PATCH /settings/change-agent-model`
+Hot-swaps the active model for a provider.
+
+- **Request Body**:
+```json
+{
+  "provider": "Gemini",
+  "model": "gemini-3.8-flash"
+}
+```
+- **Response**: `200 OK`
+```json
+{
+  "Success": true,
+  "Old Provider": "Gemini",
+  "Old Provider Class": "ChatGoogleGenerativeAI",
+  "Old Model": "gemini-3.6-flash",
+  "New Provider": "Gemini",
+  "New Model": "gemini-3.8-flash"
+}
+```
+
+### `PATCH /settings/change-agent-temperature`
+Adjusts the sampling temperature for model responses.
+
+- **Request Body**:
+```json
+{
+  "temperature": 0.3
+}
+```
+- **Response**: `200 OK`
+```json
+{
+  "Success": true,
+  "Message": "Successfully Updated The LLM Provider Temperature"
+}
+```
+
+---
+
+## 7. Server Lifecycle Termination (`/server/*`)
+
+### `GET /server/disconnect`
+Signals the server to cleanly terminate its process tree via PID lookup.
+
+- **Path**: `/server/disconnect`
+- **Method**: `GET`
+- **Response**: `200 OK`
+```json
+{
+  "Status": 200,
+  "Message": "Server disconnect initiated."
+}
+```
+
+---
+
+## 🔗 Cross-Document Reference
+- [Architecture Guide](architecture.md) — FastAPI ASGI and Uvicorn process structure
+- [Configuration Guide](configuration.md) — Configuring server port and base URL
+- [Tools Reference](tools.md) — Catalog of tools invoked through `/agent/generate` and `/ws/assistant`
+- [Custom Browser Guide](browser.md) — Browser automation via agent tools

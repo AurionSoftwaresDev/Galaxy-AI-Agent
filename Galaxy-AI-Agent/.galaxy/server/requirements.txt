@@ -1,0 +1,138 @@
+# ==============================
+# FastAPI Backend / API Server
+# ==============================
+
+# FastAPI web framework for building the AI Agent API
+fastapi==0.141.1
+
+# ASGI server used to run the FastAPI application
+uvicorn==0.52.4
+
+# ==============================
+# Terminal Styling
+# ==============================
+pyfiglet==1.0.4
+rich==15.0.0
+
+# Interactive terminal prompts and arrow-key selection
+questionary==2.1.1
+
+# ==============================
+# Hardware(CPU + GPU) / System Informations/All Users Informations Gathering
+# ==============================
+
+# CPU Informations
+psutil==7.2.2
+
+# GPU Informations
+gputil==1.4.0
+
+# Setup Tools For Fixing Complex OS Compatibility Modules Like gputil
+setuptools==84.0.0
+
+# ==============================
+# Configuration & Environment
+# ==============================
+
+# Loads environment variables from .env files
+python-dotenv==1.2.3
+
+# Data validation and settings management
+pydantic==2.13.5
+
+# ==============================
+# LangChain / AI Models
+# ==============================
+
+# Main LangChain framework
+langchain==1.3.18
+
+# Core LangChain abstractions and interfaces
+langchain-core==1.6.1
+
+# Ollama integration for running local LLMs
+langchain-ollama==1.1.0
+
+# Google Gemini integration for LangChain
+langchain-google-genai==4.4.0
+
+# Mistral AI integration for LangChain
+langchain-mistralai==1.1.6
+
+
+# ==============================
+# Direct AI Model SDKs
+# ==============================
+
+# Official Ollama Python client
+ollama==0.6.2
+
+# Google Gemini / Generative AI SDK
+google-genai==2.22.0
+
+# Official Mistral Python Client
+mistralai==3.4.0
+
+# google-api-core is the exact package that contains the google.api_core.exceptions module for error handle and more.
+google-api-core==2.43.0
+
+
+# ==============================
+# News / Internet Data
+# ==============================
+
+# Google News scraping/search library
+gnews==0.8.2
+
+# ==============================
+# Desktop GUI / Automation
+# ==============================
+
+# Qt6 framework for the desktop GUI
+PyQt6==6.11.0
+
+# Qt6 web-engine for the render web into desktop gui
+PyQt6-WebEngine==6.11.0
+
+# Global keyboard event handling
+keyboard==0.13.5
+
+# HTTP client for making asynchronous/synchronous HTTP requests
+httpx==0.28.1
+
+# Mouse and keyboard automation / desktop control
+pyautogui==0.9.54
+
+# ==============================
+# Compression / Archive Handling
+# ==============================
+
+# Password-protected ZIP archive creation
+pyzipper==0.4.0
+
+# Cryptographic primitives used for archive encryption
+cryptography==50.0.1
+
+# 7-Zip archive creation and extraction
+py7zr==1.1.3
+
+# Rar Archive Extraction
+rarfile==4.5
+
+# ==============================
+# Server Executable Creation
+# ==============================
+# Create A Executable For Server 
+nuitka==4.3.4 # Replaced From PyInstaller To Nutika For Better Executable And Error Free!
+
+# Nuika Dependency
+ordered-set==4.1.0
+
+# ==============================
+# Agent System Prompt Formatting
+# ==============================
+# Create A Clean Table
+pandas==3.0.6
+
+# Pandas External Libary Dependency
+tabulate==0.10.0

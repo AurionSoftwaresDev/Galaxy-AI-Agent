@@ -1,0 +1,53 @@
+### Enviroment Variables/API Keys ###
+.env
+.Enviroment
+/.env
+/.env
+.env
+.env.local
+.env.production
+
+### IDE (Code Editor) Configurations Direcotries ###
+.idea
+.vscode
+/.idea
+/.vscode
+
+### Packages/Modules & Dependencies & Caches & Logs ###
+node_modules
+.next
+/build
+build
+.venv
+venv
+/venv
+/.venv
+__pycache__
+.pycache
+.pycache/*
+/.pycache
+/.pycache/*
+.temp 
+.tmp
+build
+build.*
+.dart_tool
+.flutter-plugins
+.flutter-plugins-dependencies
+*.log
+*.pid
+logs
+/logs
+logs/
+.ruff_cache
+
+### AI Agent Memory ###
+memory.db
+databases
+/databases
+
+### Testing Directories ###
+test
+/test
+test.py
+testing.py

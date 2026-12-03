@@ -1,0 +1,87 @@
+import difflib
+import re
+
+from rich import box
+from rich.console import Console
+from rich.panel import Panel
+
+from source.cli.commandRegistry import COMMAND_REGISTRY
+from source.utils.logger import logger
+
+console : Console = Console()
+
+
+class CLI:
+
+    def __init__(self):
+
+        logger.info("Initialized CLI")
+
+    def extractCommandFromUserPrompt(self, userPrompt : str) -> list[str]:
+
+        strippedPrompt = userPrompt.lstrip()
+
+        if not strippedPrompt.startswith("/"):
+
+            return []
+
+        extractCommandPattern = r"/[\w-]+"
+
+        commands : list[str] = re.findall(pattern = extractCommandPattern, string = strippedPrompt)
+
+        logger.info(f"Extracted CLI COMMANDs From User Prompt : { commands }")
+
+        return commands
+
+    def executeCLICommands(self, commands : list[str]) -> str | dict[str, object]:
+
+        commandsOutput : dict[str, object] = {}
+
+        for command in commands:
+
+            normalizedCommand = command.lower().strip()
+
+            if normalizedCommand in COMMAND_REGISTRY:
+
+                registryCommandExecuteFunction = COMMAND_REGISTRY[normalizedCommand]
+
+                commandResponse = registryCommandExecuteFunction()
+
+                if len(commands) == 1:
+
+                    return commandResponse
+
+                commandsOutput[command] = commandResponse
+
+            else:
+
+                suggestions = difflib.get_close_matches(
+                    word = normalizedCommand,
+                    possibilities = COMMAND_REGISTRY.keys(),
+                    n = 3,
+                    cutoff = 0.4
+                )
+
+                suggestionLine = (
+                    f"\n[cyan]Did you mean:[/cyan] [bold green]{', '.join(suggestions)}[/bold green]"
+                    if suggestions
+                    else ""
+                )
+
+                console.print(
+                    Panel(
+                        renderable = (
+                            f"[bold yellow]Unknown command:[/bold yellow] [bold red]{command}[/bold red]"
+                            f"{suggestionLine}\n"
+                            "[dim]Type [bold green]/help[/bold green] to view all available commands.[/dim]"
+                        ),
+                        title = "[bold yellow]CLI Command Not Found[/bold yellow]",
+                        border_style = "yellow",
+                        box = box.ROUNDED,
+                        padding = (0, 2)
+                    )
+                )
+
+                commandsOutput[command] = None
+
+        return commandsOutput

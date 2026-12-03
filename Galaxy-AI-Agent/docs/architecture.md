@@ -1,0 +1,226 @@
+# Galaxy AI Agent Architecture
+
+> **Galaxy AI Documentation Hub**: [🏠 Root README / Master Index](../README.md) • [📂 Docs Directory](./)
+
+This document provides a comprehensive technical overview of the software architecture of Galaxy AI Agent, including process models, communication boundaries, agent runtime loops, state management, and dedicated GUI subsystems.
+
+---
+
+## 1. System Topology
+
+Galaxy AI Agent is designed as a hybrid client-server desktop system composed of four primary operational tiers:
+
+```mermaid
+graph TB
+    subgraph UI_Layer["User Presentation & GUI Tier"]
+        CLI["Terminal CLI Interface<br/>(prompt_toolkit, Rich, Keyboard Hooks)"]
+        FlutterApp["Flutter Desktop Client<br/>(Linux, macOS, Windows)"]
+        GalaxyBrowser["Galaxy Custom Browser Window<br/>(PyQt6 / QtWebEngine)"]
+        MapWindow["Interactive 3D Map Window<br/>(MapLibre GL JS)"]
+    end
+
+    subgraph Service_Layer["FastAPI Service Layer (:8000)"]
+        FastAPIApp["FastAPI ASGI Application (server.py)"]
+        Router["APIRouter (allRoutes.py)"]
+        WSEndpoint["WebSocket Session Handler (/ws/assistant)"]
+        RESTEndpoints["REST Routers (/agent, /chats, /settings, /server)"]
+    end
+
+    subgraph Agent_Layer["LangChain Agentic Runtime"]
+        AgentCore["Agent Executor (createNewAgent)"]
+        SystemPrompt["System Prompt (prompts/systemPrompt.py)"]
+        LLMProvider["Active LLM Model (Gemini / Ollama / Mistral)"]
+        ModelSwitcher["Model Switcher & Quota Watcher (modelChangeDialog)"]
+        ToolRegistry["Tool Registry (22 Structured Tools)"]
+        SecurityLayer["PermissionManager (Interactive CLI approval)"]
+        BrowserBridge["Browser Feature Controller (browser.py)"]
+        MapBridge["MapLibre GL JS Bridge (mapContextShared)"]
+    end
+
+    subgraph Storage_Layer["Local SQLite Storage"]
+        MemDB[("memory.db<br/>(Flat Continuous Message Log)")]
+        ChatDB[("chats.db<br/>(Relational Multi-Session Store)")]
+    end
+
+    CLI -->|In-Process Async Loop| AgentCore
+    FlutterApp -->|HTTP REST Requests| RESTEndpoints
+    FlutterApp -->|WebSocket Stream| WSEndpoint
+    RESTEndpoints --> Router
+    WSEndpoint --> Router
+    Router --> FastAPIApp
+    FastAPIApp --> AgentCore
+    AgentCore --> SystemPrompt
+    AgentCore --> LLMProvider
+    LLMProvider --> ModelSwitcher
+    AgentCore --> ToolRegistry
+    ToolRegistry --> SecurityLayer
+    ToolRegistry --> BrowserBridge
+    ToolRegistry --> MapBridge
+    BrowserBridge --> GalaxyBrowser
+    MapBridge --> MapWindow
+    AgentCore --> Storage_Layer
+```
+
+---
+
+## 2. Process Architecture
+
+When launched via `startGalaxy` (standalone binary or `python startGalaxy.py`), the system coordinates multi-process lifecycles:
+
+1. **FastAPI Uvicorn Daemon Process**:
+   - Spawned as a background subprocess via `subprocess.Popen([sys.executable, "-m", "uvicorn", "server:agentServer", "--host", "127.0.0.1", "--port", ...])`.
+   - On Windows, uses `creationflags = subprocess.CREATE_NO_WINDOW` to avoid visual console clutter.
+   - Redirects stdout and stderr to rotating daily log files in `source/logs/` (e.g. `Server_YYYY-MM-DD.log`).
+   - Stores the active process ID in `source/logs/server.pid` for graceful shutdown and process lifecycle management.
+
+2. **Interactive Terminal Agent Process**:
+   - Launched in the terminal via `startNewTerminal([sys.executable, "main.py"], "Galaxy AI - Agent")`.
+   - Built on `prompt_toolkit` with full command autocompletion and history preservation.
+   - Spawns background worker threads:
+     - `startKeyboardMappingThread()`: Listens for system-wide hotkeys using the `keyboard` library.
+     - `AgentChatModeThread`: Runs the `asyncio` event loop driving the interactive chat prompt, Rich streaming output, and CLI slash-command executor.
+
+3. **GUI Subsystem Processes (On-Demand)**:
+   - **Galaxy Browser**: Managed via `QApplication` instance (`source/applicationInstance.py`). Launches a native window with tab management, animated progress bar, toasts, and custom Google start page without blocking agent execution.
+   - **MapLibre 3D Map**: Launches web canvas interface via shared bridge context.
+
+4. **Flutter Desktop Process (Optional)**:
+   - An independent native GUI client communicating over local loopback (`http://127.0.0.1:8000` and `ws://127.0.0.1:8000/ws/assistant`).
+
+---
+
+## 3. End-to-End Request & Data Flows
+
+### A. Terminal CLI Chat & Model Limit Recovery Flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant CLI as Terminal (main.py / agentChat.py)
+    participant Memory as SQLite (memory.db)
+    participant Agent as LangChain Agent
+    participant LLM as Active Model Provider
+    participant Tool as Tool Execution
+    participant Security as PermissionManager
+    participant Dialog as Model Switch Dialog
+
+    User->>CLI: Enters prompt or slash command
+    alt Prompt is Slash Command (e.g. /change-model, /tools)
+        CLI->>CLI: Execute registered command function
+        CLI-->>User: Display command output or interactive prompt
+    else Prompt is Agent Message
+        CLI->>Memory: loadMessagesFromAgentMemory()
+        Memory-->>CLI: Return previous message history
+        CLI->>Agent: agent.astream({"messages": [...]}, stream_mode="messages")
+        alt Execution Success
+            loop Token / Tool Streaming
+                alt Token Chunk
+                    Agent-->>CLI: Emits AIMessageChunk
+                    CLI-->>User: Stream token to Rich terminal
+                else Tool Invocation
+                    Agent->>Tool: Request tool execution
+                    opt Tool is commands_executor
+                        Tool->>Security: Request interactive user permission
+                        Security->>User: Prompt [Allow execution? (y/N)]
+                        User-->>Security: Response (y / n)
+                    end
+                    Tool-->>Agent: Return tool execution payload
+                end
+            end
+            CLI->>Memory: saveMessageToAgentMemory(User Prompt & Agent Response)
+        else Rate Limit / Quota Exceeded (isModelLimitError)
+            Agent-->>CLI: Catch ResourceExhausted / 429
+            CLI->>Dialog: showModelChangeDialogAsync()
+            Dialog-->>User: Present provider/model selection menu
+            User->>Dialog: Select alternative model (e.g. Ollama or Mistral)
+            Dialog->>Agent: switchAgentModel(newProvider, newModel)
+            CLI-->>User: Resume conversation with new active model
+        end
+    end
+```
+
+### B. Flutter GUI WebSocket Flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant Flutter as Flutter Desktop Client
+    participant Server as FastAPI WebSocket (/ws/assistant)
+    participant ChatDB as SQLite (chats.db)
+    participant Agent as LangChain Agent
+    participant LLM as Active Model Provider
+
+    User->>Flutter: Types prompt into UI chat bar
+    Flutter->>Server: Send JSON frame {"content": "..."}
+    Server->>Server: Emit state_change: "thinking"
+    Server->>ChatDB: Load previous messages for context
+    Server->>Agent: Stream agent execution
+    loop Incremental Chunks
+        Agent-->>Server: Token / Tool Status
+        Server-->>Flutter: Stream JSON event {"type": "text_delta", "payload": {"content": "..."}}
+        Flutter-->>User: Glow animation & incremental text update
+    end
+    Server->>Server: Emit state_change: "completed" & type: "done"
+    Server->>ChatDB: Persist user & assistant messages
+```
+
+---
+
+## 4. SQLite Database Schemas
+
+Galaxy AI Agent utilizes dual local SQLite databases to balance unpartitioned CLI memory with structured multi-session chat history.
+
+### Database 1: `memory.db` (Flat Continuous Agent Memory)
+Located at: `.galaxy/server/databases/memory/memory.db`
+
+```sql
+CREATE TABLE messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    role TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+### Database 2: `chats.db` (Multi-Session Structured Store)
+Located at: `.galaxy/server/databases/memory/chats.db`
+
+```sql
+CREATE TABLE IF NOT EXISTS chats (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL UNIQUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    chat_id INTEGER NOT NULL,
+    role TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_messages_chat_id ON messages(chat_id);
+```
+
+---
+
+## 5. Process Shutdown & Lifecycle
+
+1. **CLI Termination**: Typing `/exit` or `quit-agent` safely closes open SQLite cursors, shuts down GUI windows, and stops background listener threads.
+2. **Server Termination**:
+   - Calling `GET /server/disconnect` reads `server.pid` from `source/logs/server.pid` and terminates the Uvicorn process.
+   - Slash command `/terminate-server` terminates the background server directly from the terminal.
+
+---
+
+## 🔗 Cross-Document Reference
+- [Configuration Guide](configuration.md) — Database file paths and logging conventions
+- [API Reference](api.md) — REST endpoints and WebSocket protocol
+- [Tools Reference](tools.md) — All 22 native tools and security permissions
+- [Custom Browser Guide](browser.md) — Galaxy Browser architecture
+- [CLI Reference](cli.md) — Command-line interface and keyboard shortcuts

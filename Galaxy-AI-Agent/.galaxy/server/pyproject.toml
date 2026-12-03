@@ -1,0 +1,11 @@
+[tool.ruff.lint]
+ignore = [
+    "BLE001",
+    "PLW0602",
+    "N99",
+    "SIM118",
+    "PERF102"
+]
+extend-select = [
+    "I"
+]

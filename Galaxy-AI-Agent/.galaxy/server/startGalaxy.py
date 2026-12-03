@@ -1,0 +1,77 @@
+import subprocess
+import sys
+
+from rich.console import Console
+
+from source.config.RootPaths import BACKEND_PATH
+from source.memory.agentMemory import initializeAgentMemory
+from source.memory.chatHistoryMemory import initializeChatAgentMemory
+from source.utils.helper import (
+    getArguments,
+    startServer,
+    validateUserEnviromentVariables,
+)
+from source.utils.logger import logger
+from source.utils.Terminal.OpenTerminal import startNewTerminal
+
+serverPID : int
+console : Console = Console()
+
+
+def mainHandler(arguments : dict[str, bool]):
+
+    logger.info("Initializing Agent Memory...")
+
+    initializeAgentMemory()
+
+    logger.info("Memory Initialized Successfully")
+
+    logger.info("Chat Memory Initializing...")
+
+    initializeChatAgentMemory()
+
+    logger.info("Chat Memory Initlized")
+
+    if arguments["server"]:
+
+        console.print("[bold cyan]•[/bold cyan] Starting background FastAPI server...")
+
+        startServer()
+
+    if arguments["agent"]:
+
+        logger.info("Starting Interactive AI Agent...")
+
+        console.print("[bold green]•[/bold green] Launching Galaxy AI Agent CLI...")
+
+        try:
+
+            startNewTerminal(
+                commandArguments = [
+                    sys.executable,
+                    "main.py"
+                ],
+                windowTitle = "Galaxy AI - Agent"
+            )
+
+        except (RuntimeError, OSError) as terminalError:
+
+            logger.warning(
+                f"Could not open separate terminal window ({terminalError}); "
+                "starting interactive agent in current terminal."
+            )
+
+            subprocess.run(
+                args = [sys.executable, "main.py"],
+                cwd = BACKEND_PATH,
+                check = False
+            )
+
+
+if __name__ == "__main__":
+
+    validateUserEnviromentVariables()
+
+    userArguments : dict[str, bool] = getArguments()
+
+    mainHandler(arguments = userArguments)
