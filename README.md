@@ -241,14 +241,3 @@ All 22 tools are registered in `source/agent/agentTools.py` and exposed to the m
 └── tools/
     └── builder/                 # Unified C++ build orchestrator (build.cpp)
 ```
-
----
-
-## 🔄 Two-Way Document Connectivity Guarantee
-
-To guarantee that users and developers never get stranded in subdirectories:
-
-1. **Top-Level Hub (`README.md`)**: Direct links to all 11 documentation guides with anchor tags to specific sections.
-2. **Document-Level Headers**: Every file in `docs/` starts with a top breadcrumb back to `[🏠 Root README / Master Index](../README.md)`.
-3. **Document-Level Footers**: Every file in `docs/` ends with a complete cross-reference matrix to every other guide in the repository.
-4. **Direct Paths**: All relative paths link directly within the repository, ensuring all links work seamlessly across GitHub, markdown viewers, and IDEs.
