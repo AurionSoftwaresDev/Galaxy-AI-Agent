@@ -1,4 +1,4 @@
-agentVersion = "v1.2"
+agentVersion = "v1.3"
 agentName = "Galaxy AI Agent"
 
 agentinformations = f"""

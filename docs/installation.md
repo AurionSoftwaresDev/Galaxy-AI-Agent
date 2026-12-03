@@ -14,10 +14,10 @@ This guide walks you through setting up Galaxy AI Agent on Linux, macOS, and Win
 - **Disk Space**: At least 2 GB for dependencies, virtual environments, and caches.
 
 ### Software Prerequisites
-- **Python**: Version `3.10` or higher (verify via `python3 --version`).
+- **Python**: Version `3.10` or higher (`3.11+` recommended; verify via `python3 --version`).
 - **Git**: Latest stable release.
 - **Flutter SDK** *(Optional, required only if compiling the Flutter desktop client)*: Version `3.19.0` or higher.
-- **C++ Compiler** *(For the one-command builder `tools/builder/build.cpp`)*: `g++` (GCC), `clang++`, or `MSVC`.
+- **C++ Compiler** *(For the one-command builder `tools/builder/build.cpp`)*: `g++` (GCC), `clang++`, or `MSVC` with C++17 support.
 
 ---
 
@@ -27,17 +27,18 @@ This guide walks you through setting up Galaxy AI Agent on Linux, macOS, and Win
 ```bash
 sudo apt update
 sudo apt install -y python3 python3-pip python3-venv build-essential \
-    clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+    clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev \
+    libnss3 libasound2t64 libegl1 libgl1-mesa-glx
 ```
 
 ### Linux (Arch Linux)
 ```bash
-sudo pacman -Syu --needed python python-pip base-devel clang cmake ninja pkgconf gtk3
+sudo pacman -Syu --needed python python-pip base-devel clang cmake ninja pkgconf gtk3 nss alsa-lib
 ```
 
 ### Linux (Fedora / RHEL)
 ```bash
-sudo dnf install -y python3 python3-pip python3-devel gcc-c++ clang cmake ninja-build gtk3-devel
+sudo dnf install -y python3 python3-pip python3-devel gcc-c++ clang cmake ninja-build gtk3-devel nss alsa-lib
 ```
 
 ### macOS

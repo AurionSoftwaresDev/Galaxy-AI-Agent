@@ -2,38 +2,40 @@
 
 > **Galaxy AI Documentation Hub**: [🏠 Root README / Master Index](../README.md) • [📂 Docs Directory](./)
 
-Galaxy AI Agent equips the LLM with **20 native desktop, system, and geospatial tools** registered in `source/agent/agentTools.py`. This document covers tool signatures, execution mechanics, parameters, and security controls.
+Galaxy AI Agent equips the LLM with **22 native desktop, system, geospatial, and browser tools** registered in `source/agent/agentTools.py`. This document covers tool signatures, execution mechanics, parameters, and security controls.
 
 ---
 
 ## 1. Tool Catalog Summary
 
-| Tool Name | Identifier | Category | Permission Required |
-|---|---|---|:---:|
-| Fetch Date & Time | `fetch_current_datetime` | System Info | No |
-| Web Search | `web_search` | Information Retrieval | No |
-| Send Email | `send_email` | Communication | No |
-| Open Web Browser | `open_browser` | System Navigation | No |
-| Typing Simulation | `typing_tool` | Automation | No |
-| Inspect User System | `inspect_user_system` | System Diagnostics | No |
-| Create Folder | `create_folder` | File System | No |
-| Delete Folder | `delete_folder` | File System | No |
-| Create File | `create_file` | File System | No |
-| Read File | `read_file` | File System | No |
-| Delete File | `delete_file` | File System | No |
-| Build File System Tree | `build_file_system_tree` | File System | No |
-| Archive Compressor | `archive_compressor` | Archiving | No |
-| Archive Extractor | `archive_extractor` | Archiving | No |
-| Launch Desktop App | `launch_application` | OS Desktop | No |
-| Commands Executor | `commands_executor` | Shell / Terminal | **Yes (Interactive)** |
-| Open Interactive Map | `open_map` | Geospatial | No |
-| Fly to Location | `fly_to_location_on_map` | Geospatial | No |
-| Add Coordinate Marker | `add_marker_on_coordinate_on_map` | Geospatial | No |
-| Calculate Coordinate Distance | `calculate_coordinate_distance_on_map` | Geospatial | No |
+| # | Tool Name | Identifier | Category | Permission Required |
+|---|---|---|---|:---:|
+| 1 | Fetch Date & Time | `fetch_current_datetime` | System Info | Autonomous |
+| 2 | Web Search | `web_search` | Information Retrieval | Autonomous |
+| 3 | Send Email | `send_email` | Communication | Autonomous |
+| 4 | Typing Simulation | `typing_tool` | Automation | Autonomous |
+| 5 | Inspect User System | `inspect_user_system` | Diagnostics | Autonomous |
+| 6 | Create Folder | `create_folder` | File System | Autonomous |
+| 7 | Delete Folder | `delete_folder` | File System | Autonomous |
+| 8 | Create File | `create_file` | File System | Autonomous |
+| 9 | Read File | `read_file` | File System | Autonomous |
+| 10 | Delete File | `delete_file` | File System | Autonomous |
+| 11 | Build File System Tree | `build_file_system_tree` | File System | Autonomous |
+| 12 | Archive Compressor | `archive_compressor` | Archiving | Autonomous |
+| 13 | Archive Extractor | `archive_extractor` | Archiving | Autonomous |
+| 14 | Launch Desktop App | `launch_application` | OS Desktop | Autonomous |
+| 15 | Commands Executor | `commands_executor` | Shell / Terminal | **Yes (Interactive Guard)** |
+| 16 | Open Interactive Map | `open_map` | Geospatial | Autonomous |
+| 17 | Fly to Map Location | `fly_to_location_on_map` | Geospatial | Autonomous |
+| 18 | Add Coordinate Marker | `add_marker_on_coordinate_on_map` | Geospatial | Autonomous |
+| 19 | Calculate Distance | `calculate_coordinate_distance_on_map` | Geospatial | Autonomous |
+| 20 | Open Galaxy Browser | `open_own_galaxy_custom_browser` | Dedicated Browser | Autonomous |
+| 21 | Close Galaxy Browser | `close_own_galaxy_custom_browser` | Dedicated Browser | Autonomous |
+| 22 | Open Default Browser | `open_default_browser` | System Browser | Autonomous |
 
 ---
 
-## 2. Detailed Tool Documentation
+## 2. Detailed Tool Specifications
 
 ### System & Information Tools
 
@@ -59,7 +61,7 @@ Galaxy AI Agent equips the LLM with **20 native desktop, system, and geospatial 
 
 ---
 
-### Communication & Navigation Tools
+### Communication & Automation Tools
 
 #### 4. `send_email`
 - **File**: `source/tools/sendEmaillTool.py`
@@ -70,13 +72,7 @@ Galaxy AI Agent equips the LLM with **20 native desktop, system, and geospatial 
   - `body` (str): Plain text or HTML email body.
 - **Configuration**: Requires `SMTP_SENDER_EMAIL`, `SMTP_PORT`, `SMTP_SERVER_HOST`, and `SMTP_SENDER_PASSWORD` in `.env`.
 
-#### 5. `open_browser`
-- **File**: `source/tools/openBrowserTool.py`
-- **Purpose**: Opens a web URL in the user's default operating system web browser.
-- **Parameters**:
-  - `url` (str): Valid web address (must include `http://` or `https://`).
-
-#### 6. `typing_tool`
+#### 5. `typing_tool`
 - **File**: `source/tools/TypingTool.py`
 - **Purpose**: Simulates automated keyboard typing directly into the active desktop application or focused input field.
 - **Parameters**:
@@ -88,38 +84,38 @@ Galaxy AI Agent equips the LLM with **20 native desktop, system, and geospatial 
 
 ### File System Tools
 
-#### 7. `create_folder`
+#### 6. `create_folder`
 - **File**: `source/tools/fileSystem/createFolderTool.py`
 - **Purpose**: Creates directory structures recursively (`mkdir -p`).
 - **Parameters**:
   - `folder_path` (str): Absolute or relative filesystem directory path.
 
-#### 8. `delete_folder`
+#### 7. `delete_folder`
 - **File**: `source/tools/fileSystem/deleteFolderTool.py`
 - **Purpose**: Recursively deletes a directory and its contents.
 - **Parameters**:
   - `folder_path` (str): Target directory path.
 
-#### 9. `create_file`
+#### 8. `create_file`
 - **File**: `source/tools/fileSystem/createFileTool.py`
 - **Purpose**: Creates or overwrites a file with UTF-8 text contents, ensuring parent folders exist.
 - **Parameters**:
   - `file_path` (str): Target file path.
   - `content` (str): UTF-8 text string to write.
 
-#### 10. `read_file`
+#### 9. `read_file`
 - **File**: `source/tools/fileSystem/readFileTool.py`
 - **Purpose**: Reads file contents and injects them directly into the reasoning context.
 - **Parameters**:
   - `file_path` (str): Path to file to read.
 
-#### 11. `delete_file`
+#### 10. `delete_file`
 - **File**: `source/tools/fileSystem/deleteFileTool.py`
 - **Purpose**: Deletes an individual file from the filesystem.
 - **Parameters**:
   - `file_path` (str): Target file path.
 
-#### 12. `build_file_system_tree`
+#### 11. `build_file_system_tree`
 - **File**: `source/tools/fileSystem/buildFileSystemTreeTool.py`
 - **Purpose**: Generates an ASCII tree diagram of a directory up to a specified depth limit.
 - **Parameters**:
@@ -130,7 +126,7 @@ Galaxy AI Agent equips the LLM with **20 native desktop, system, and geospatial 
 
 ### Archiving Tools
 
-#### 13. `archive_compressor`
+#### 12. `archive_compressor`
 - **File**: `source/tools/fileSystem/archive/archiveCompressorTool.py`
 - **Purpose**: Compresses a directory into a `.zip`, `.tar`, or `.tar.gz` archive.
 - **Parameters**:
@@ -138,7 +134,7 @@ Galaxy AI Agent equips the LLM with **20 native desktop, system, and geospatial 
   - `output_archive_path` (str): Path of the destination archive.
   - `format` (str, default: `"zip"`): Compression format (`zip`, `tar`, `gztar`).
 
-#### 14. `archive_extractor`
+#### 13. `archive_extractor`
 - **File**: `source/tools/fileSystem/archive/archiveExtractorTool.py`
 - **Purpose**: Unpacks archive files into a destination directory.
 - **Parameters**:
@@ -147,15 +143,15 @@ Galaxy AI Agent equips the LLM with **20 native desktop, system, and geospatial 
 
 ---
 
-### OS & Desktop Automation Tools
+### OS Desktop & Terminal Tools
 
-#### 15. `launch_application`
+#### 14. `launch_application`
 - **File**: `source/tools/launchDesktopApplicationTool.py`
-- **Purpose**: Launches desktop applications cross-platform (`explorer`/`start` on Windows, `open` on macOS, `xdg-open` or executable lookup on Linux).
+- **Purpose**: Searches for registered desktop applications and launches them cross-platform (`WindowsLauncher`, `MacOSLauncher`, `LinuxLauncher` via `source/desktop/core/baseLauncher.py`).
 - **Parameters**:
-  - `app_name` (str): Name or path of the target application (e.g. `code`, `calculator`, `firefox`, `notepad`).
+  - `appName` (str): Application name (e.g. `chrome`, `code`, `calculator`, `notepad`).
 
-#### 16. `commands_executor` *(Protected by PermissionManager)*
+#### 15. `commands_executor` *(Protected by PermissionManager)*
 - **File**: `source/tools/commandsExecutorTool.py`
 - **Purpose**: Executes shell commands in `/bin/bash` or `cmd.exe` and captures standard output and standard error.
 - **Parameters**:
@@ -166,45 +162,66 @@ Galaxy AI Agent equips the LLM with **20 native desktop, system, and geospatial 
 
 ### Map & Geospatial Tools (MapLibre GL JS)
 
-Galaxy AI Agent integrates an interactive 3D map engine built with MapLibre GL JS. Complete details are documented in [**Interactive Map Tools**](map_tools.md).
+Complete architectural details are in [**Interactive Map Tools**](map_tools.md).
 
-#### 17. `open_map`
+#### 16. `open_map`
 - **File**: `source/tools/features/openMap.py` & `source/tools/mapTools.py`
 - **Purpose**: Opens the interactive 3D/2D geographical map window powered by MapLibre GL JS.
 - **Parameters**: None.
-- **Visualization Modes**: Globe (3D), Street, Satellite, Hybrid, Terrain (3D), Buildings (3D).
+- **Modes**: Globe (3D), Street, Satellite, Hybrid, Terrain (3D), Buildings (3D).
 - **Themes**: Stark Blue, Dark Matter, Positron Light, Voyager.
 
-#### 18. `fly_to_location_on_map`
+#### 17. `fly_to_location_on_map`
 - **File**: `source/tools/mapTools.py`
-- **Purpose**: Smoothly animates the map camera to a target latitude and longitude coordinate with custom zoom.
+- **Purpose**: Smoothly navigates the map camera to latitude and longitude coordinates.
 - **Parameters**:
-  - `latitude` (float): Latitude in decimal degrees (-90.0 to 90.0).
-  - `longitude` (float): Longitude in decimal degrees (-180.0 to 180.0).
-  - `zoom` (float): Map zoom level (typically 1.0 to 18.0).
+  - `latitude` (float): Latitude (-90.0 to 90.0).
+  - `longitude` (float): Longitude (-180.0 to 180.0).
+  - `zoom` (float): Camera zoom magnification level.
 
-#### 19. `add_marker_on_coordinate_on_map`
+#### 18. `add_marker_on_coordinate_on_map`
 - **File**: `source/tools/mapTools.py`
 - **Purpose**: Drops a visual marker pin at the specified latitude/longitude coordinate point. Supports simultaneous multiple pins.
 - **Parameters**:
-  - `latitude` (float): Latitude in decimal degrees (-90.0 to 90.0).
-  - `longitude` (float): Longitude in decimal degrees (-180.0 to 180.0).
+  - `latitude` (float): Target latitude.
+  - `longitude` (float): Target longitude.
 
-#### 20. `calculate_coordinate_distance_on_map`
+#### 19. `calculate_coordinate_distance_on_map`
 - **File**: `source/tools/mapTools.py`
-- **Purpose**: Calculates great-circle distance between two geographical points using Haversine formula.
+- **Purpose**: Calculates great-circle distance between two geographical points using the Haversine formula.
 - **Parameters**:
-  - `latitude_a` (float): Latitude of point A.
-  - `longitude_a` (float): Longitude of point A.
-  - `latitude_b` (float): Latitude of point B.
-  - `longitude_b` (float): Longitude of point B.
+  - `latitude_a` (float), `longitude_a` (float): Starting coordinate.
+  - `latitude_b` (float), `longitude_b` (float): Destination coordinate.
 - **Output**: Distance in kilometers (km).
+
+---
+
+### Browser Tools (Galaxy Custom & System)
+
+Complete architectural details are in [**Galaxy Custom Browser**](browser.md).
+
+#### 20. `open_own_galaxy_custom_browser`
+- **File**: `source/tools/BrowserTool.py` -> `source/tools/features/browser/browser.py`
+- **Purpose**: Launches Galaxy AI Agent's dedicated PyQt6 / QtWebEngine browser with multi-tab support, animated progress line, toast notifications, search pill, and Google start page.
+- **Parameters**:
+  - `url` (str, optional): Target website to navigate to. Defaults to New Tab start page.
+
+#### 21. `close_own_galaxy_custom_browser`
+- **File**: `source/tools/BrowserTool.py` -> `source/tools/features/browser/browser.py`
+- **Purpose**: Shuts down the Galaxy AI Browser application cleanly without touching any default system browsers.
+- **Parameters**: None.
+
+#### 22. `open_default_browser`
+- **File**: `source/tools/BrowserTool.py`
+- **Purpose**: Launches the operating system's configured default browser (Chrome, Edge, Firefox, Safari) using `webbrowser.open()`.
+- **Parameters**:
+  - `url` (str): Target web URL.
 
 ---
 
 ## 3. Permission Manager & Interactive Guard
 
-To protect system integrity against unauthorized command execution or destructive scripts, `commands_executor` delegates to `PermissionManager` in `source/security/permissionManager.py`:
+To protect system security against destructive scripts or unintended autonomous executions, `commands_executor` delegates to `PermissionManager` in `source/security/permissionManager.py`:
 
 ```
 +-------------------------------------------------------------+
@@ -231,15 +248,16 @@ To protect system integrity against unauthorized command execution or destructiv
 +------------------------+          +------------------------+
 ```
 
-### Safety Rules
+### Safety Guarantees
 1. Non-interactive environments automatically reject unapproved shell executions.
 2. In the interactive terminal, execution blocks until the operator enters `y` or `yes`.
-3. Rejection returns a message to the model explaining that permission was denied by the user.
+3. Rejection returns an error message to the model explaining that permission was denied by the user.
 
 ---
 
 ## 🔗 Cross-Document Reference
-- [Architecture Guide](architecture.md) — Tool dispatch pipeline within the ReAct loop
+- [Architecture Guide](architecture.md) — Tool execution loop in the ReAct pipeline
+- [Custom Browser Guide](browser.md) — Galaxy Browser architecture and capabilities
 - [Map Tools Guide](map_tools.md) — MapLibre GL JS integration details
 - [API Reference](api.md) — Triggering tool execution over REST and WebSockets
 - [CLI Reference](cli.md) — Shell command approval inside the terminal interface

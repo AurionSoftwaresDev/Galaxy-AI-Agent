@@ -2,7 +2,7 @@
 
 > **Galaxy AI Documentation Hub**: [🏠 Root README / Master Index](../README.md) • [📂 Docs Directory](./)
 
-This guide addresses common setup errors, runtime exceptions, and platform limitations encountered in Galaxy AI Agent.
+This guide addresses common setup errors, runtime exceptions, quota limits, and platform quirks encountered in Galaxy AI Agent.
 
 ---
 
@@ -20,16 +20,27 @@ This guide addresses common setup errors, runtime exceptions, and platform limit
 
 ---
 
-## 2. Platform & OS Quirks
+## 2. Model Quota & Rate-Limit Exhaustion (HTTP 429 / ResourceExhausted)
+
+### Symptom: `Model limit reached. Please switch to another model.`
+- **Cause**: The active LLM (e.g. `gemini-3.6-flash`) has exceeded its free tier requests per minute (RPM) or daily token quota.
+- **Built-in Recovery**:
+  - **In CLI Chat**: The error is automatically caught by `isModelLimitError()`. The interactive model switcher dialog appears automatically on screen. Select **Ollama** (`qwen3:8b`), **Mistral** (`mistral-small-latest`), or an alternate Gemini tier (`gemini-3.8-flash` / `gemini-3.5-flash`) to resume without losing conversational context.
+  - **Manual Model Switch**: You can also manually switch models anytime by entering `/change-model` or `/model`.
+  - **Via REST API**: Send `PATCH /settings/change-agent-model` with your desired provider and model name.
+
+---
+
+## 3. Platform & OS Quirks
 
 ### Symptom: `AttributeError: module 'ctypes' has no attribute 'windll'` on Linux/macOS
-- **Cause**: The module `source/gui/widgets/DialogBox.py` contains a top-level call to `ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(...)`, which is only available on Windows.
-- **Occurrence**: This occurs if `validateUserEnviromentVariables()` triggers the GUI error dialog because API keys are missing on a non-Windows OS.
+- **Cause**: The module `source/gui/widgets/DialogBox.py` contains a Windows-specific taskbar hook.
+- **Occurrence**: Happens only if `validateUserEnviromentVariables()` triggers the GUI error dialog because all API keys are missing on non-Windows systems.
 - **Solution**: Configure your `GOOGLE_API_KEY` in `.env` so that the missing-key dialog is never invoked.
 
 ---
 
-## 3. Network & Port Conflicts
+## 4. Network & Port Conflicts
 
 ### Symptom: `Uvicorn failed to bind to 127.0.0.1:8000: Address already in use`
 - **Cause**: A previous server instance or another local service is using port 8000.
@@ -50,17 +61,6 @@ This guide addresses common setup errors, runtime exceptions, and platform limit
     AGENT_SERVER_RUNNING_PORT=8080
     ```
     Then update the base URL in the Flutter client settings modal to `http://127.0.0.1:8080`.
-
----
-
-## 4. Flutter Desktop Connection Issues
-
-### Symptom: Glowing Orb shows red border with label `Disconnected`
-- **Cause**: The Flutter client cannot connect to `http://127.0.0.1:8000/health` or `ws://127.0.0.1:8000/ws/assistant`.
-- **Checklist**:
-  1. Verify the backend server is running: `curl http://127.0.0.1:8000/health`.
-  2. If using a custom port in `.env`, update the port in Flutter Settings.
-  3. Check `.galaxy/server/source/logs/` for traceback logs.
 
 ---
 
@@ -85,16 +85,22 @@ This guide addresses common setup errors, runtime exceptions, and platform limit
 
 ---
 
-## 7. Map Tools Display Diagnostics
+## 7. Galaxy Browser & Map GUI Display Diagnostics
 
-### Symptom: Map window fails to initialize
-- **Cause**: System lacks a running window manager or display server (e.g. running in a headless SSH session).
-- **Resolution**: Run the agent in a standard desktop session (X11, Wayland, macOS Quartz, or Windows Desktop) to allow WebEngine window rendering.
+### Symptom: Browser window or 3D Map fails to initialize on Linux
+- **Cause**: System lacks a running X11/Wayland display server (e.g. running inside a headless container or SSH session without X11 forwarding) or missing QtWebEngine shared libraries (`libnss3`, `libasound2`, `libegl1`).
+- **Resolution**:
+  1. Install required GUI runtime dependencies:
+     ```bash
+     sudo apt install -y libnss3 libasound2t64 libegl1 libgl1-mesa-glx
+     ```
+  2. Run the agent in a standard desktop session (X11, Wayland, macOS Quartz, or Windows Desktop) to allow WebEngine window rendering.
 
 ---
 
 ## 🔗 Cross-Document Reference
 - [Configuration Guide](configuration.md) — Environment variables and port configurations
+- [Custom Browser Guide](browser.md) — Galaxy Browser architecture & controls
 - [Installation Guide](installation.md) — Dependencies and setup commands
 - [Architecture Guide](architecture.md) — Process model and logging flow
 - [Map Tools Guide](map_tools.md) — Geospatial tool usage

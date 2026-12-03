@@ -2,7 +2,7 @@
 
 > **Galaxy AI Documentation Hub**: [🏠 Root README / Master Index](../README.md) • [📂 Docs Directory](./)
 
-This document explains the internal mechanics of the Galaxy AI agent runtime, prompt orchestration, provider integration, and memory persistence.
+This document explains the internal mechanics of the Galaxy AI agent runtime, prompt orchestration, multi-provider LLM abstraction, dynamic model switching, automatic rate-limit recovery, and dual-database memory persistence.
 
 ---
 
@@ -22,63 +22,114 @@ def createNewAgent(llmProviderModel):
 
 ### Execution Lifecycle
 
-1. **Prompt Ingestion**: A user message arrives via the terminal input or the WebSocket endpoint.
+1. **Prompt Ingestion**: A user message arrives via the terminal input (`main.py` / `agentChat.py`) or the WebSocket endpoint (`/ws/assistant`).
 2. **Context Assembly**: Historic messages are loaded from `memory.db` and converted into LangChain message primitives (`HumanMessage`, `AIMessageChunk`).
 3. **Inference & Reasoning**: The agent invokes `agent.astream({"messages": messages}, stream_mode="messages")`.
-4. **Tool Dispatching**: When the model decides to call any of the **20 registered tools**:
+4. **Tool Dispatching**: When the model decides to call any of the **22 registered tools**:
    - LangChain generates a `ToolMessage` with the tool name and arguments.
    - If the tool requires permission (`commands_executor`), the `PermissionManager` pauses the stream and requests user approval.
    - The tool executes and its return payload is fed back into the reasoning loop.
-5. **Response Streaming & Persistence**: Tokens are emitted chunk by chunk to the user interface, and the full final response is committed back to the SQLite memory store.
+5. **Response Streaming & Persistence**: Tokens are emitted chunk by chunk via `text_delta` frames or terminal streaming, and the full final response is committed back to the SQLite memory store.
 
 ---
 
 ## 2. Multi-Provider LLM System
 
-Galaxy AI implements provider abstraction in `source/provider/llmProviders.py`.
+Galaxy AI implements provider and model abstraction in `source/provider/llmProviders.py` and `source/provider/models.py`.
 
 ```mermaid
 graph LR
     Agent[Galaxy AI Agent Runtime] --> ProviderSwitch[llmProviders]
-    ProviderSwitch --> Gemini[Google Gemini<br/>gemini-3.6-flash]
+    ProviderSwitch --> Gemini[Google Gemini<br/>gemini-3.5-flash / gemini-3.6-flash / gemini-3.8-flash]
     ProviderSwitch --> Ollama[Local Ollama<br/>qwen3:8b]
     ProviderSwitch --> Mistral[Mistral AI<br/>mistral-small-latest]
 ```
 
-### Supported Providers & Models
+### Supported Providers & Models Dictionary
 
-| Provider | Library Class | Default Model | Configuration Required |
+Model definitions in `source/provider/models.py` are structured by provider:
+
+```python
+models = {
+    "Gemini": [
+        "gemini-3.5-flash",
+        "gemini-3.6-flash",
+        "gemini-3.8-flash",
+    ],
+    "Mistral": [
+        "mistral-small-latest"
+    ],
+    "Ollama": [
+        "qwen3:8b"
+    ],
+}
+```
+
+| Provider | Library Class | Supported Models | Configuration Required |
 |---|---|---|---|
-| **Google Gemini** | `ChatGoogleGenerativeAI` | `gemini-3.6-flash` | `GOOGLE_API_KEY` in `.env` |
-| **Ollama** | `ChatOllama` | `qwen3:8b` | Local Ollama daemon running on default port (`11434`) |
+| **Google Gemini** | `ChatGoogleGenerativeAI` | `gemini-3.5-flash`<br/>`gemini-3.6-flash` *(Default)*<br/>`gemini-3.8-flash` | `GOOGLE_API_KEY` in `.env` |
+| **Local Ollama** | `ChatOllama` | `qwen3:8b` | Local Ollama daemon running on default port (`11434`) |
 | **Mistral AI** | `ChatMistralAI` | `mistral-small-latest` | `MISTRAL_API_KEY` in `.env` |
-
-### Dynamic Provider Switching at Runtime
-
-The active model is stored in `source/agent/agent.py`:
-- Calling `PATCH /change-agent-provider` or using terminal command `/providers` constructs a new provider instance via `providerFunctions[newProvider]()`.
-- `setNewAgentProvider()` updates the global reference instantly without requiring server restart.
-
-### Temperature Tuning
-
-- **Default Temperature**: Configured in `source/provider/llmTemperatures.py`.
-- **Runtime Modification**: Calling `PATCH /change-agent-temperature` updates the model's sampling temperature in place.
 
 ---
 
-## 3. Dual Memory System
+## 3. Dynamic Model Switching & Rate-Limit Recovery
+
+Galaxy AI allows switching models and providers on the fly without stopping the agent or server.
+
+### A. Terminal Interactive Model Switcher (`/change-model` or `/model`)
+Users can switch active providers and models at any point in the CLI chat by typing `/change-model` or `/model`. This invokes `showModelChangeDialogSync()` (`source/utils/Terminal/modelChangeDialog.py`):
+1. Displays current active provider and model in a Rich panel.
+2. Prompts user to select from available providers (Gemini, Ollama, Mistral) via `questionary`.
+3. Prompts user to choose from the selected provider's available models.
+4. Hot-swaps the underlying model and updates the prompt status header.
+
+### B. Automatic Quota & Rate-Limit Recovery (`isModelLimitError`)
+If an active model exhausts its API quota (HTTP 429, `ResourceExhausted`, `TooManyRequests`, `quota exceeded`, `model capacity`), `isModelLimitError()` intercepts the exception:
+- **CLI Chat**: Pauses stream, displays a rate-limit alert, and automatically presents the interactive model change dialog so the user can switch to Ollama, Mistral, or a secondary Gemini model without losing conversation context.
+- **WebSocket Streaming**: Transmits a structured error event:
+  ```json
+  {
+    "type": "error",
+    "payload": {
+      "code": "MODEL_LIMIT_REACHED",
+      "message": "Model limit reached. Please switch to another model."
+    }
+  }
+  ```
+
+### C. REST API Dynamic Switching
+- **Switch Provider & Model**: `PATCH /settings/change-agent-provider` or `PATCH /settings/change-agent-model`
+  ```json
+  {
+    "provider": "Gemini",
+    "model": "gemini-3.8-flash"
+  }
+  ```
+- **Tune Temperature**: `PATCH /settings/change-agent-temperature`
+  ```json
+  {
+    "temperature": 0.3
+  }
+  ```
+
+---
+
+## 4. Dual Memory Architecture
 
 1. **Continuous Memory (`memory.db`)**:
+   - Location: `.galaxy/server/databases/memory/memory.db`
    - Managed by `source/memory/agentMemory.py`.
-   - Used primarily by the interactive CLI agent. Automatically loads prior conversation context on startup so you can resume where you left off.
+   - Used by the interactive CLI agent. Automatically loads prior conversation context on startup so you can resume where you left off.
 2. **Session Memory (`chats.db`)**:
+   - Location: `.galaxy/server/databases/memory/chats.db`
    - Managed by `source/memory/chatHistoryMemory.py`.
-   - Used by the REST and WebSocket endpoints for multi-tab conversation threads with titles, message timestamps, and cascading deletion.
+   - Used by REST and WebSocket clients for multi-tab conversation threads with titles, message timestamps, and cascading deletion.
 
 ---
 
 ## 🔗 Cross-Document Reference
 - [Architecture Guide](architecture.md) — System-wide component structure
-- [Tools Reference](tools.md) — Detailed catalog of all 20 agent tools
+- [Tools Reference](tools.md) — Detailed catalog of all 22 agent tools
 - [API Reference](api.md) — Endpoints for model and provider switching
 - [Configuration Guide](configuration.md) — API keys and database parameters

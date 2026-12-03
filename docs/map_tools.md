@@ -107,3 +107,11 @@ The map interface supports six real-time rendering modes and four appearance sty
 
 - **Map window does not appear**: Ensure graphical display server (`X11`, `Wayland`, or Windows desktop) is active. In headless server environments, map launching is ignored gracefully.
 - **Invalid coordinates error**: Coordinates must be in decimal degrees (e.g. `40.7128`, not `40° 42' 46" N`).
+
+---
+
+## 🔗 Cross-Document Reference
+- [Tools Reference](tools.md) — Comprehensive catalog of all 22 agent tools
+- [Custom Browser Guide](browser.md) — Dedicated Galaxy Browser guide
+- [Architecture Guide](architecture.md) — Map subsystem shared context design
+- [API Reference](api.md) — Invoking geospatial tools via HTTP and WebSockets

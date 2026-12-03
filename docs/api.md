@@ -6,17 +6,19 @@ The Galaxy AI Agent server exposes both HTTP REST endpoints and a real-time stre
 
 ---
 
-## 1. Base URL
+## 1. Base URL & Network Routing
 
-- **HTTP**: `http://127.0.0.1:8000`
-- **WebSocket**: `ws://127.0.0.1:8000`
+- **HTTP REST Base**: `http://127.0.0.1:8000`
+- **WebSocket Base**: `ws://127.0.0.1:8000`
+
+All route namespaces are aggregated in `source/routers/allRoutes.py` and served by the FastAPI application instance (`source/server.py`).
 
 ---
 
 ## 2. Health & Status
 
 ### `GET /health`
-Verifies that the FastAPI server and agent runtime are active.
+Verifies that the FastAPI server daemon and agent runtime are active and healthy.
 
 - **Request Headers**: None
 - **Response**: `200 OK`
@@ -31,10 +33,10 @@ Verifies that the FastAPI server and agent runtime are active.
 
 ## 3. Agent Execution Endpoints
 
-### `POST /generate`
+### `POST /agent/generate`
 Synchronous single-turn agent execution. Takes a user prompt, processes historical memory, executes relevant tools, and returns the response.
 
-- **Path**: `/generate`
+- **Path**: `/agent/generate`
 - **Method**: `POST`
 - **Request Headers**: `Content-Type: application/json`
 - **Request Body**:
@@ -47,7 +49,7 @@ Synchronous single-turn agent execution. Takes a user prompt, processes historic
 ```json
 {
   "status": 201,
-  "response": "The current time is 2026-11-06 08:00:00 and CPU utilization is at 18%."
+  "response": "The current time is 2026-12-03 04:30:00 and CPU utilization is at 18%."
 }
 ```
 - **Error Response**: `400 Bad Request` (when prompt is empty)
@@ -71,46 +73,79 @@ Real-time streaming bidirectional connection. Powers the Flutter desktop client 
 #### Incoming Client Frame (Send Prompt)
 ```json
 {
-  "prompt": "Inspect my system hardware and open the 3D globe map",
-  "chat_id": 1
+  "content": "Open Galaxy Browser and search for recent quantum computing papers"
 }
 ```
 
-#### Outgoing Server Events (Streamed)
-The server streams incremental token chunks and tool status events:
+#### Outgoing Server Event Pipeline
+The server streams incremental token chunks and lifecycle state changes:
 
-1. **Status / Tool Execution Event**:
+1. **State Change: Thinking**:
 ```json
 {
-  "type": "tool_call",
-  "tool": "inspect_user_system",
-  "status": "executing"
+  "type": "state_change",
+  "payload": {
+    "state": "thinking"
+  }
 }
 ```
 
-2. **Token Chunk Event**:
+2. **Token Delta Stream (Multiple Chunks)**:
 ```json
 {
-  "type": "token",
-  "content": "Your system is running Linux with 8 CPU cores..."
+  "type": "text_delta",
+  "payload": {
+    "content": "Opening the custom Galaxy Browser..."
+  }
 }
 ```
 
-3. **Stream Completion Event**:
+3. **State Change: Completed**:
+```json
+{
+  "type": "state_change",
+  "payload": {
+    "state": "completed"
+  }
+}
+```
+
+4. **Done Marker**:
 ```json
 {
   "type": "done",
-  "total_tokens": 142
+  "payload": {}
+}
+```
+
+5. **Error & Rate-Limit Event**:
+If the active model exhausts its quota or encounters an error:
+```json
+{
+  "type": "state_change",
+  "payload": {
+    "state": "error"
+  }
+}
+```
+Followed by:
+```json
+{
+  "type": "error",
+  "payload": {
+    "code": "MODEL_LIMIT_REACHED",
+    "message": "Model limit reached. Please switch to another model."
+  }
 }
 ```
 
 ---
 
-## 5. Chat Session Management
+## 5. Chat Session Management (`/chats/*`)
 
-Organized multi-session history management backed by `chats.db`.
+Multi-session conversation store backed by SQLite relational database (`chats.db`).
 
-### `POST /create`
+### `POST /chats/create`
 Creates a new named chat conversation thread.
 
 - **Request Body**:
@@ -128,7 +163,7 @@ Creates a new named chat conversation thread.
 }
 ```
 
-### `GET /load-all`
+### `GET /chats/load-all`
 Fetches a list of all saved chat conversations with IDs and timestamps.
 
 - **Response**: `200 OK`
@@ -139,20 +174,20 @@ Fetches a list of all saved chat conversations with IDs and timestamps.
     {
       "id": 1,
       "title": "Default Chat",
-      "created_at": "2026-11-06 07:00:00",
-      "updated_at": "2026-11-06 07:30:00"
+      "created_at": "2026-12-03 04:00:00",
+      "updated_at": "2026-12-03 04:30:00"
     },
     {
       "id": 2,
       "title": "Machine Learning Research",
-      "created_at": "2026-11-06 07:35:00",
-      "updated_at": "2026-11-06 07:45:00"
+      "created_at": "2026-12-03 04:35:00",
+      "updated_at": "2026-12-03 04:45:00"
     }
   ]
 }
 ```
 
-### `POST /load-chat`
+### `POST /chats/load-chat`
 Loads all historical messages for a specific chat ID.
 
 - **Request Body**:
@@ -171,20 +206,20 @@ Loads all historical messages for a specific chat ID.
       "chat_id": 2,
       "role": "user",
       "content": "Can you summarize our recent codebase changes?",
-      "created_at": "2026-11-06 07:35:10"
+      "created_at": "2026-12-03 04:35:10"
     },
     {
       "id": 2,
       "chat_id": 2,
       "role": "assistant",
-      "content": "All 20 agent tools have been cataloged and tested.",
-      "created_at": "2026-11-06 07:35:15"
+      "content": "All 22 agent tools and the custom Galaxy Browser are active.",
+      "created_at": "2026-12-03 04:35:15"
     }
   ]
 }
 ```
 
-### `POST /save-message`
+### `POST /chats/save-message`
 Manually persists a message into a designated chat session.
 
 - **Request Body**:
@@ -192,11 +227,11 @@ Manually persists a message into a designated chat session.
 {
   "chat_id": 2,
   "role": "user",
-  "content": "Calculate the distance between New York and London"
+  "content": "Calculate the distance between Tokyo and Paris"
 }
 ```
 
-### `PATCH /update-title`
+### `PATCH /chats/update-title`
 Updates the title of an existing chat session.
 
 - **Request Body**:
@@ -207,7 +242,7 @@ Updates the title of an existing chat session.
 }
 ```
 
-### `POST /delete`
+### `POST /chats/delete`
 Permanently deletes a chat session and all associated messages via cascading foreign keys.
 
 - **Request Body**:
@@ -219,60 +254,93 @@ Permanently deletes a chat session and all associated messages via cascading for
 
 ---
 
-## 6. Provider & Settings Endpoints
+## 6. Provider & Settings Endpoints (`/settings/*`)
 
-Endpoints for inspecting and hot-swapping LLM providers at runtime.
+Endpoints for inspecting and hot-swapping LLM providers and models at runtime.
 
-### `GET /avaliable-providers`
+### `GET /settings/avaliable-providers`
 Returns a list of supported and configured LLM providers.
 
 - **Response**: `200 OK`
 ```json
 {
   "Status": 200,
-  "providers": ["gemini", "ollama", "mistral"]
+  "providers": ["Gemini", "Ollama", "Mistral"]
 }
 ```
 
-### `GET /avaliable-models`
-Lists available model names for each provider.
+### `GET /settings/avaliable-models`
+Lists available model names across all providers.
 
 - **Response**: `200 OK`
 ```json
 {
-  "Status": 200,
-  "models": {
-    "gemini": "gemini-3.6-flash",
-    "ollama": "qwen3:8b",
-    "mistral": "mistral-small-latest"
+  "Avaliable Models": [
+    "gemini-3.5-flash",
+    "gemini-3.6-flash",
+    "gemini-3.8-flash",
+    "mistral-small-latest",
+    "qwen3:8b"
+  ],
+  "Models By Provider": {
+    "Gemini": ["gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.8-flash"],
+    "Mistral": ["mistral-small-latest"],
+    "Ollama": ["qwen3:8b"]
   }
 }
 ```
 
-### `PATCH /change-agent-provider`
-Dynamically changes the active LLM provider without server restart.
+### `PATCH /settings/change-agent-provider`
+Dynamically changes the active LLM provider and optional target model.
 
 - **Request Body**:
 ```json
 {
-  "provider": "ollama"
+  "provider": "Ollama",
+  "model": "qwen3:8b"
 }
 ```
 - **Response**: `200 OK`
 ```json
 {
   "Success": true,
-  "Message": "Successfully changed agent provider to ollama"
+  "Old Provider": "Gemini",
+  "Old Provider Class": "ChatGoogleGenerativeAI",
+  "Old Model": "gemini-3.6-flash",
+  "New Provider": "Ollama",
+  "New Model": "qwen3:8b"
 }
 ```
 
-### `PATCH /change-agent-temperature`
+### `PATCH /settings/change-agent-model`
+Hot-swaps the active model for a provider.
+
+- **Request Body**:
+```json
+{
+  "provider": "Gemini",
+  "model": "gemini-3.8-flash"
+}
+```
+- **Response**: `200 OK`
+```json
+{
+  "Success": true,
+  "Old Provider": "Gemini",
+  "Old Provider Class": "ChatGoogleGenerativeAI",
+  "Old Model": "gemini-3.6-flash",
+  "New Provider": "Gemini",
+  "New Model": "gemini-3.8-flash"
+}
+```
+
+### `PATCH /settings/change-agent-temperature`
 Adjusts the sampling temperature for model responses.
 
 - **Request Body**:
 ```json
 {
-  "temperature": 0.4
+  "temperature": 0.3
 }
 ```
 - **Response**: `200 OK`
@@ -285,11 +353,13 @@ Adjusts the sampling temperature for model responses.
 
 ---
 
-## 7. Server Lifecycle Termination
+## 7. Server Lifecycle Termination (`/server/*`)
 
-### `GET /disconnect`
-Gracefully initiates shutdown of the FastAPI Uvicorn process.
+### `GET /server/disconnect`
+Signals the server to cleanly terminate its process tree via PID lookup.
 
+- **Path**: `/server/disconnect`
+- **Method**: `GET`
 - **Response**: `200 OK`
 ```json
 {
@@ -303,5 +373,5 @@ Gracefully initiates shutdown of the FastAPI Uvicorn process.
 ## 🔗 Cross-Document Reference
 - [Architecture Guide](architecture.md) — FastAPI ASGI and Uvicorn process structure
 - [Configuration Guide](configuration.md) — Configuring server port and base URL
-- [Tools Reference](tools.md) — Catalog of tools invoked through `/generate` and `/ws/assistant`
-- [Map Tools Guide](map_tools.md) — Map control via agent tools
+- [Tools Reference](tools.md) — Catalog of tools invoked through `/agent/generate` and `/ws/assistant`
+- [Custom Browser Guide](browser.md) — Browser automation via agent tools

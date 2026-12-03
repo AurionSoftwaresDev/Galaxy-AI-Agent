@@ -2,20 +2,20 @@
 
 > **Galaxy AI Documentation Hub**: [🏠 Root README / Master Index](../README.md) • [📂 Docs Directory](./)
 
-This document details all configuration options, environment variables, database locations, and logging conventions in Galaxy AI Agent.
+This document details all configuration options, environment variables, browser constants, database locations, and logging conventions across Galaxy AI Agent.
 
 ---
 
 ## 1. Environment Variables (`.env`)
 
-Configuration is managed via Python `dotenv` from `.galaxy/server/.env`. A template is provided at `.galaxy/server/.env.example`.
+Configuration is managed via Python `dotenv` loaded from `.galaxy/server/.env`. A template is provided at `.galaxy/server/.env.example`.
 
 ### LLM Provider Credentials
 
 | Variable Name | Type | Required | Description |
 |---|---|---|---|
-| `GOOGLE_API_KEY` | String | Conditional* | Google AI Studio / Gemini API key. Required when using Gemini models (default model: `gemini-3.6-flash`). |
-| `MISTRAL_API_KEY` | String | Conditional* | Mistral AI API key. Required when using Mistral models (default model: `mistral-small-latest`). |
+| `GOOGLE_API_KEY` | String | Conditional* | Google AI Studio API key. Required when using Gemini models (`gemini-3.5-flash`, `gemini-3.6-flash`, `gemini-3.8-flash`). |
+| `MISTRAL_API_KEY` | String | Conditional* | Mistral AI API key. Required when using Mistral models (`mistral-small-latest`). |
 
 *\* At startup, `validateUserEnviromentVariables()` checks that at least one of `GOOGLE_API_KEY` or `MISTRAL_API_KEY` is present in the environment.*
 
@@ -28,7 +28,7 @@ Configuration is managed via Python `dotenv` from `.galaxy/server/.env`. A templ
 
 ### SMTP Email Configuration (Optional for `send_email` Tool)
 
-These settings are used by `source/services/sendEmail.py` when the agent invokes the `send_email` tool.
+These settings are used by `source/services/sendEmail.py` when the agent invokes the `send_email` tool:
 
 | Variable Name | Type | Example | Description |
 |---|---|---|---|
@@ -37,9 +37,30 @@ These settings are used by `source/services/sendEmail.py` when the agent invokes
 | `SMTP_SERVER_HOST` | String | `smtp.gmail.com` | Hostname of the outgoing SMTP mail server. |
 | `SMTP_SENDER_PASSWORD` | String | `your-app-password` | App-specific password or authentication credential. |
 
+### Owner Identity
+```dotenv
+OWNER="Made By Aurion"
+```
+
 ---
 
-## 2. SQLite Database Configuration
+## 2. Browser & GUI Configurations
+
+Browser constants are configured in `source/config/browerConfigurations.py`:
+
+```python
+APP_NAME    : str  = "Galaxy Browser"
+SEARCH_URL  : str  = "https://www.google.com/search?q="
+ACCENT      : str  = "#1a73e8"
+ICON_PATH   : Path = Path("source/assets/app_icon.png")
+```
+
+- **Logging Rules**: `QT_LOGGING_RULES="*.debug=false;js.debug=false;qt.webenginecontext.debug=false"` suppresses verbose Chromium engine terminal logs.
+- **Chromium Flags**: `QTWEBENGINE_CHROMIUM_FLAGS="--log-level=3 --disable-logging"` ensures clean console output.
+
+---
+
+## 3. SQLite Database Configuration
 
 All SQLite storage paths are configured in `source/config/databasePaths.py`:
 
@@ -55,21 +76,22 @@ Both database directories are automatically created if they do not exist.
 
 ---
 
-## 3. Log Files and Process Identification
+## 4. Log Files & Process Identification
 
 Logs and process state files are managed in `source/config/LogPaths.py`:
 
 - **Directory**: `.galaxy/server/source/logs/`
-- **Daily Server Logs**: `Server_YYYY-MM-DD.log`
-- **PID Lockfile**: `server.pid` stores the active Uvicorn process ID. Used by `findServerPID()` and `/disconnect` to manage graceful process lifecycle.
+- **Daily Server Logs**: `Server_YYYY-MM-DD.log` captures all incoming requests, timing (`duration_ms`), and internal traces.
+- **PID Lockfile**: `server.pid` stores the active Uvicorn process ID. Used by `findServerPID()`, `/terminate-server`, and `/server/disconnect` to manage graceful process lifecycle.
 
 ---
 
-## 4. Flutter Desktop Client Configuration
+## 5. Flutter Desktop Client Configuration
 
-The Flutter desktop client (`.galaxy/client/`) connects to the local backend using the base URL:
-- Default: `http://127.0.0.1:8000`
-- Configurable via the in-app settings dialog.
+The Flutter desktop client (`.galaxy/client/lib/api/http_websocket_backend_client.dart`) connects to the local backend using:
+- **Default Base URL**: `http://127.0.0.1:8000`
+- **Default WebSocket Endpoint**: `ws://127.0.0.1:8000/ws/assistant`
+- Both URLs are dynamically configurable via the in-app client settings modal.
 
 ---
 
