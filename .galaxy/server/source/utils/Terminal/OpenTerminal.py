@@ -1,151 +1,291 @@
+import ctypes
+import os
 import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
+import threading
+import time
+from typing import Any
 
-from source.config.RootPaths import BACKEND_PATH
+from source.config.RootPaths import BACKEND_PATH, ICON_PATH
 from source.utils.logger import logger
+from source.utils.Terminal.terminalUtils import (
+    setWindowsTaskbarIcon,
+    registerLinuxDesktopEntry,
+    launchMacOSCustomAppBundle
+)
 
 
-def startWindowsTerminal(command, title):
-
+def startWindowsTerminal(
+    commandArguments    :   list[Any], 
+    windowTitle         :   str
+) -> None:
     """
-    Opens the command inside a new CMD window
-    with a custom window title.
+        Opens the command inside a new CMD window with a custom window title
+        and taskbar icon.
     """
+    stringArguments : list[str] = [
+        str(object = argumentPart) for argumentPart in commandArguments
+    ]
 
-    command = [str(part) for part in command]
+    formattedCommand : str = subprocess.list2cmdline(seq = stringArguments)
 
     subprocess.Popen(
-        [
+        args = [
             "cmd.exe",
             "/c",
             "start",
-            title,
+            windowTitle,
             "cmd.exe",
             "/k",
-            f"title {title} && " +
-            subprocess.list2cmdline(command)
+            f"title {windowTitle} && {formattedCommand}",
         ],
-        cwd = BACKEND_PATH
+        cwd = BACKEND_PATH,
     )
 
-def startLinuxTerminal(command, title):
+    if ICON_PATH:
+        
+        iconThread : threading.Thread = threading.Thread(
+            target = setWindowsTaskbarIcon, 
+            args = (
+                windowTitle,
+            ), 
+            daemon = True
+        )
 
-    command = [str(part) for part in command]
+        iconThread.start()
 
-    command_string = " ".join(
-        shlex.quote(part)
-        for part in command
+
+
+def startLinuxTerminal(
+    commandArguments    :   list[Any], 
+    windowTitle         :   str
+) -> None:
+
+    stringArguments : list[str] = [
+        str(object = argumentPart) for argumentPart in commandArguments
+    ]
+
+    quotedCommandString : str = " ".join(
+        shlex.quote(argumentPart) for argumentPart in stringArguments
     )
 
-    shell_command = (
-        f"cd {shlex.quote(str(BACKEND_PATH))} && "
-        f"printf '\\033]0;{title}\\007' && "
-        f"{command_string}; "
+    quotedBackendPath : str = shlex.quote(s = str(object = BACKEND_PATH))
+
+    shellCommand : str = (
+        f"cd {quotedBackendPath} && "
+        f"printf '\\033]0;{windowTitle}\\007' && "
+        f"{quotedCommandString}; "
         f"echo; "
         f"echo 'Process finished. Press Enter to close...'; "
         f"read"
     )
 
-    # GNOME Terminal
+    windowManagerClass  :   str = "AIAgentTerminal"
+    terminalCommand     :   list[str]
+
+    # GNOME Terminal.
     if shutil.which("gnome-terminal"):
 
-        subprocess.Popen(
-            [
+        if ICON_PATH:
+
+            registerLinuxDesktopEntry(
+
+                windowTitle,
+                windowManagerClass,
+                executableCommand = f"gnome-terminal --class={windowManagerClass}",
+            )
+
+            terminalCommand = [
+                "gnome-terminal",
+                f"--class={windowManagerClass}",
+                "--title",
+                windowTitle,
+                "--",
+                "bash",
+                "-c",
+                shellCommand,
+            ]
+
+        else:
+
+            terminalCommand = [
                 "gnome-terminal",
                 "--title",
-                title,
+                windowTitle,
                 "--",
                 "bash",
                 "-c",
-                shell_command
+                shellCommand,
             ]
-        )
+
+        subprocess.Popen(args = terminalCommand)
 
         return
 
-    # KDE Konsole
-    if shutil.which("konsole"):
+    # KDE Konsole.
+    if shutil.which(cmd = "konsole"):
 
-        subprocess.Popen(
-            [
-                "konsole",
+        if ICON_PATH:
+            registerLinuxDesktopEntry(
+                windowTitle, 
+                windowManagerClass,
+                executableCommand = "konsole"
+            )
+
+        terminalCommand = [
+            "konsole",
+            "--title",
+            windowTitle,
+            "-e",
+            "bash",
+            "-c",
+            shellCommand,
+        ]
+
+        subprocess.Popen(args = terminalCommand)
+
+        return
+
+    # XFCE Terminal.
+    if shutil.which(cmd = "xfce4-terminal"):
+
+        if ICON_PATH:
+
+            registerLinuxDesktopEntry(
+                windowTitle, 
+                windowManagerClass,
+                executableCommand = "xfce4-terminal"
+            )
+
+        terminalCommand = [
+            "xfce4-terminal",
+            "--title",
+            windowTitle,
+            "--",
+            "bash",
+            "-c",
+            shellCommand,
+        ]
+
+        subprocess.Popen(args = terminalCommand)
+
+        return
+
+    # Kitty.
+    if shutil.which(cmd = "kitty"):
+
+        if ICON_PATH:
+
+            registerLinuxDesktopEntry(
+                windowTitle, 
+                windowManagerClass,
+                executableCommand = f"kitty --class {windowManagerClass}"
+            )
+
+            terminalCommand = [
+                "kitty",
+                "--class",
+                windowManagerClass,
                 "--title",
-                title,
-                "-e",
+                windowTitle,
                 "bash",
                 "-c",
-                shell_command
+                shellCommand,
             ]
-        )
 
-        return
+        else:
 
-    # XFCE Terminal
-    if shutil.which("xfce4-terminal"):
-
-        subprocess.Popen(
-            [
-                "xfce4-terminal",
-                "--title",
-                title,
-                "--",
-                "bash",
-                "-c",
-                shell_command
-            ]
-        )
-
-        return
-
-    # Kitty
-    if shutil.which("kitty"):
-
-        subprocess.Popen(
-            [
+            terminalCommand = [
                 "kitty",
                 "--title",
-                title,
+                windowTitle,
                 "bash",
                 "-c",
-                shell_command
+                shellCommand,
             ]
-        )
+
+        subprocess.Popen(args = terminalCommand)
 
         return
 
-    # Alacritty
-    if shutil.which("alacritty"):
+    # Alacritty.
+    if shutil.which(cmd = "alacritty"):
 
-        subprocess.Popen(
-            [
+        if ICON_PATH:
+            
+            registerLinuxDesktopEntry(
+                windowTitle,
+                windowManagerClass,
+                executableCommand = f"alacritty --class {windowManagerClass}",
+            )
+
+            terminalCommand = [
+                "alacritty",
+                "--class",
+                windowManagerClass,
+                "--title",
+                windowTitle,
+                "-e",
+                "bash",
+                "-c",
+                shellCommand,
+            ]
+
+        else:
+
+            terminalCommand = [
                 "alacritty",
                 "--title",
-                title,
+                windowTitle,
                 "-e",
                 "bash",
                 "-c",
-                shell_command
+                shellCommand,
             ]
-        )
+
+        subprocess.Popen(args = terminalCommand)
 
         return
 
-    # xterm
-    if shutil.which("xterm"):
+    # xterm.
+    if shutil.which(cmd = "xterm"):
 
-        subprocess.Popen(
-            [
+        if ICON_PATH:
+
+            registerLinuxDesktopEntry(
+                windowTitle, 
+                windowManagerClass,
+                executableCommand = f"xterm -class {windowManagerClass}"
+            )
+            
+            terminalCommand = [
                 "xterm",
+                "-class",
+                windowManagerClass,
                 "-T",
-                title,
+                windowTitle,
                 "-e",
                 "bash",
                 "-c",
-                shell_command
+                shellCommand,
             ]
-        )
+
+        else:
+            
+            terminalCommand = [
+                "xterm",
+                "-T",
+                windowTitle,
+                "-e",
+                "bash",
+                "-c",
+                shellCommand,
+            ]
+
+        subprocess.Popen(args = terminalCommand)
 
         return
 
@@ -154,52 +294,68 @@ def startLinuxTerminal(command, title):
     raise RuntimeError("No Supported Linux Terminal Emulator Was Found.")
 
 
-def startMacOSTerminal(command, title):
 
-    command = [str(part) for part in command]
 
-    command_string = " ".join(
-        shlex.quote(part)
-        for part in command
+def startMacOSTerminal(
+    commandArguments : list[Any], 
+    windowTitle      : str
+) -> None:
+    
+    stringArguments : list[str] = [
+        str(object = argumentPart) for argumentPart in commandArguments
+    ]
+
+    quotedCommandString : str = " ".join(
+        shlex.quote(s = argumentPart) for argumentPart in stringArguments
     )
 
-    apple_script = (
-        f'tell application "Terminal" to do script '
-        f'"cd {shlex.quote(str(BACKEND_PATH))} && {command_string}"'
+    quotedBackendPath : str = shlex.quote(str(BACKEND_PATH))
+
+    shellCommand : str = (
+        f"cd {quotedBackendPath} && "
+        f"printf '\\033]0;{windowTitle}\\007' && "
+        f"{quotedCommandString}"
     )
 
-    subprocess.Popen(["osascript", "-e", apple_script])
+    if ICON_PATH and os.path.exists(ICON_PATH):
+
+        launchMacOSCustomAppBundle(
+            shellCommand = shellCommand, 
+            windowTitle = windowTitle
+        )
+
+        return
+
+    appleScriptCommand : str = (
+        f'tell application "Terminal" to do script ' f"{shlex.quote(s = shellCommand)}"
+    )
+
+    subprocess.Popen(args = ["osascript", "-e", appleScriptCommand])
 
 
-def startNewTerminal(command, title):
-
+def startNewTerminal(
+    commandArguments    : list[Any], 
+    windowTitle         : str
+) -> None:
+    
     if sys.platform.startswith("win"):
 
-        startWindowsTerminal(
-            command,
-            title
-        )
+        startWindowsTerminal(commandArguments, windowTitle)
 
         return
 
     if sys.platform.startswith("linux"):
 
-        startLinuxTerminal(
-            command,
-            title
-        )
+        startLinuxTerminal(commandArguments, windowTitle)
 
         return
 
     if sys.platform == "darwin":
 
-        startMacOSTerminal(
-            command,
-            title
-        )
+        startMacOSTerminal(commandArguments, windowTitle)
 
         return
 
-    logger.exception("Unsupprted Operating System to Run AI Agent")
-
-    raise OSError(f"Unsupported Operating System : { sys.platform } ")
+    logger.exception("Unsupported Operating System to Run AI Agent")
+    
+    raise OSError(f"Unsupported Operating System : {sys.platform}")

@@ -47,11 +47,11 @@ def mainHandler(arguments : dict[str, bool]):
         try:
 
             startNewTerminal(
-                command = [
+                commandArguments = [
                     sys.executable,
                     "main.py"
                 ],
-                title = "Galaxy AI - Agent"
+                windowTitle = "Galaxy AI - Agent"
             )
 
         except (RuntimeError, OSError) as terminalError:
