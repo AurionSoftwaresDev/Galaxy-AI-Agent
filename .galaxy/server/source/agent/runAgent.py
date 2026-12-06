@@ -14,12 +14,12 @@ currentThread   :     threading.Thread | None                = None
 currentLoop     :     asyncio.AbstractEventLoop | None       = None
 currentTask     :     asyncio.Task | None                    = None
 activeMode      :     ModeType | None                        = None
-isAppClosing    :     bool                                      = False
+isAppClosing    :     bool                                   = False
 
 
 async def main(mode : ModeType) -> None:
 
-    global          currentTask
+    global          currentTask, activeMode
 
     console       : Console  =   Console()
     agent_running : bool     =   True
@@ -35,7 +35,7 @@ async def main(mode : ModeType) -> None:
                 "[dim]— Type your prompt or /help for commands[/dim]\n"
             )
 
-            while agent_running:
+            while agent_running and activeMode == "chatMode":
 
                 currentTask = asyncio.create_task(
                     coro = chat()
@@ -46,9 +46,19 @@ async def main(mode : ModeType) -> None:
 
             logger.info("User Choose Speak Mode!")
 
-            console.print(
-                "\n[bold yellow][Unregistered Request][/bold yellow] Speak Mode is not implemented yet.\n"
+            from source.speech.speechSession import runSpeechMode
+
+            currentTask = asyncio.create_task(
+                coro = runSpeechMode()
             )
+
+            await currentTask
+
+            # Speech mode finished (user chose "back to chat" or it is unavailable):
+            # hand the terminal back to the normal chat loop.
+            if not isAppClosing and activeMode == "speakMode":
+
+                activeMode = "chatMode"
 
     except asyncio.CancelledError:
 
@@ -81,23 +91,18 @@ def _threadWorker(mode : ModeType) -> None:
 
         currentLoop = None
 
-        if not isAppClosing and activeMode is not None:
+        # Only hand over when the mode CHANGED (chat <-> speech). A normal end of the
+        # same mode (e.g. the user typed exit) keeps its previous behaviour.
+        if not isAppClosing and activeMode is not None and activeMode != mode:
 
             logger.info(f"Old thread terminated. Starting fresh { activeMode } thread...")
 
-            startAgent(mode = activeMode)
+            _spawnAgentThread(mode = activeMode)
 
 
-def startAgent(mode : ModeType) -> bool:
+def _spawnAgentThread(mode : ModeType) -> bool:
 
-    global currentThread, activeMode, isAppClosing
-
-    if currentThread is not None and currentThread.is_alive() and activeMode == mode:
-
-        return True
-
-    isAppClosing = False
-    activeMode   = mode
+    global currentThread
 
     try:
 
@@ -121,6 +126,35 @@ def startAgent(mode : ModeType) -> bool:
         print("[!] Thread Error Exception:", exception)
 
         return False
+
+
+def startAgent(mode : ModeType) -> bool:
+
+    global activeMode, isAppClosing
+
+    if currentThread is not None and currentThread.is_alive() and activeMode == mode:
+
+        return True
+
+    isAppClosing    =   False
+    activeMode      =   mode
+
+    # A different mode is still running (e.g. chat prompt open while the speech
+    # shortcut is pressed): cancel it. Its worker thread then starts a fresh thread
+    # for the new activeMode, so two modes never fight over the terminal.
+    if (
+        currentThread is not None
+        and currentThread.is_alive()
+        and currentLoop is not None
+    ):
+
+        if currentTask is not None and not currentTask.done():
+
+            currentLoop.call_soon_threadsafe(callback = currentTask.cancel)
+
+        return True
+
+    return _spawnAgentThread(mode = mode)
 
 def refreshAgentThread() -> None:
 

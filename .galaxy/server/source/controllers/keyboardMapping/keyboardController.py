@@ -11,7 +11,7 @@ from source.utils.logger import logger
 
 def handleAllShortcutsAndKeyBinds():
 
-    stopSignal = threading.Event()
+    stopSignal : threading.Event = threading.Event()
 
     currentOperatingSystem : str = platform.system()
 

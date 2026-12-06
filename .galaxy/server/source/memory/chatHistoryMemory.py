@@ -1,6 +1,8 @@
+from functools import cache
 import sqlite3
 
 from source.config.databasePaths import CHAT_STORE_PATH
+from source.memory.cacheManager import persistent_cache
 from source.utils.logger import logger
 
 
@@ -97,6 +99,7 @@ def saveMessage(chatId : int, role : str, content : str) -> None:
 
     logger.info(f"Saved Message In Chat: {chatId}")
 
+@persistent_cache(database_path = CHAT_STORE_PATH, namespace = "chats")
 def loadChats() -> list[dict]:
 
     with sqlite3.connect(database = CHAT_STORE_PATH) as connection:
@@ -208,7 +211,11 @@ def validateChatMemory() -> None:
 
         initializeChatAgentMemory()
 
-def loadChat(chatId : int | None = None, title : str | None = None) -> dict[str, str | int | list[dict[str, str | int]]] | None:
+@persistent_cache(database_path = CHAT_STORE_PATH, namespace = "chats")
+def loadChat(
+    chatId : int | None = None, 
+    title : str | None = None
+) -> dict[str, str | int | list[dict[str, str | int]]] | None:
 
     with sqlite3.connect(database = CHAT_STORE_PATH) as connection:
     

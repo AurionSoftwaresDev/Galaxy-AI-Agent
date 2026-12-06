@@ -28,7 +28,7 @@ set "ENV_VAR=%BACKEND%\.env"
 
 set "BACKEND_BUILD=%ROOT%\build"
 
-set "ICON_PATH=%ROOT%\scripts\images\galaxyIcon.ico"
+set "ICON_PATH=%ROOT%\scripts\icons\galaxyIcon.ico"
 
 echo [INFO] Project:
 echo        %ROOT%
@@ -280,7 +280,7 @@ if not exist "%ROOT%\build" (
     md "%ROOT%\build"
 )
 
-copy /Y "%ENV_VAR%" "%ROOT%\build\"
+copy /Y "%ENV_VAR%" "%ROOT%\build\" 
 
 echo [OK] Successfully Moved Environment File
 
@@ -290,18 +290,17 @@ REM Use the exact Python from the project virtual environment.
 set "PYI=%VENV_PYTHON%"
 
 REM Build Server/CLI Launcher
-%VENV_PYTHON% -m nuitka --mode=onefile ^
---follow-imports ^
---include-package=%BACKEND\source% ^
---include-package=fastapi ^
---include-package=uvicorn ^
---include-package=cryptography ^
---include-package=langchain ^
---output-dir="%BACKEND_BUILD%" ^
---windows-icon-from-icon %ICON_PATH% ^
---output-filename=server_cli_launcher.exe ^
-"%BACKEND%\startGalaxy.py"
-
+"%VENV_PYTHON%" -m nuitka --mode=standalone ^
+    --jobs=1 ^
+    --include-package=source ^
+    --include-package=fastapi ^
+    --include-package=uvicorn ^
+    --include-package=cryptography ^
+    --include-package=langchain ^
+    --output-dir="%BACKEND_BUILD%" ^
+    --windows-icon-from-ico="%ICON_PATH%" ^
+    --output-filename=server_cli_launcher.exe ^
+    "%BACKEND%\startGalaxy.py"
 
 if errorlevel 1 goto :BUILD_FAILED
 

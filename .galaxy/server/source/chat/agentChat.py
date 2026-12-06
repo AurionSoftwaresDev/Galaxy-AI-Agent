@@ -1,4 +1,5 @@
 import asyncio
+from functools import cache
 import sys
 import warnings
 
@@ -33,7 +34,6 @@ cli : CLI                   =   CLI()
 exhaustedModels : set[tuple[str, str]] = set()
 
 _promptSession = None
-
 
 def _getPromptSession():
 
@@ -119,6 +119,173 @@ async def _readUserPromptAsync() -> str:
             return "quit-agent"
 
 
+async def runAgentTurn(userPrompt : str) -> str:
+
+    """
+        Runs ONE normal Agent turn for `userPrompt`: loads the shared agent
+        memory, streams the response to the terminal, saves the exchange in
+        agent memory and returns the final response text.
+
+        Used by chat() and by speech mode so both share one Agent flow.
+    """
+
+    oldHistory : list[dict[str, str]] = (
+        loadMessagesFromAgentMemory()
+    )
+
+    messages = [
+        {
+            "role": message["role"],
+            "content": message["content"]
+        }
+        for message in oldHistory
+    ]
+
+    messages.append(
+        HumanMessage(
+            content = userPrompt
+        )
+    )
+
+    finalAgentResponse : str = ""
+
+    try:
+
+        while True:
+
+            finalAgentResponse = ""
+
+            activeAgent = getAgent()
+            activeProvider, _, activeModel = getCurrentProviderAndModel()
+
+            terminalUI.setModelContext(
+                provider_name = activeProvider,
+                model_name = activeModel
+            )
+
+            try:
+
+                terminalUI.start()
+                terminalUI.thinking()
+
+                async for token, metadata in activeAgent.astream(
+                    {
+                        "messages": messages
+                    },
+                    stream_mode = "messages"
+                ):
+
+                    if isinstance(token, ToolMessage):
+
+                        logger.debug(f"TOOL MESSAGE : { token }")
+
+                        terminalUI.toolCompleted()
+
+                    if isinstance(token, AIMessageChunk):
+
+                        logger.debug(f"AI Chunk Message : { token }")
+
+                        logger.info(f"AI Response Metadata : { metadata } ")
+
+                        toolCallChunks = token.tool_call_chunks
+
+                        if toolCallChunks:
+
+                            toolName = toolCallChunks[0]["name"]
+
+                            if toolName:
+
+                                terminalUI.toolStarted(toolName = toolName)
+
+                        text = extractTextFromContent(content = token.content)
+
+                        if text:
+
+                            terminalUI.printResponseChunk(
+                                text = text
+                            )
+
+                            finalAgentResponse += text
+
+                exhaustedModels.discard((activeProvider, activeModel))
+
+                terminalUI.finishResponse()
+
+                break
+
+            except asyncio.CancelledError:
+
+                raise
+
+            except KeyboardInterrupt:
+
+                terminalUI.finish()
+
+                console.print("\n[bold yellow]Generation interrupted by user.[/bold yellow]")
+
+                break
+
+            except Exception as error:
+
+                terminalUI.finish()
+
+                errorMessage : str = str(error)
+                errorType : str = type(error).__name__
+
+                logger.error(
+                    f"AI Agent Streaming Failed. "
+                    f"Exception: {errorType}: {errorMessage}"
+                )
+
+                if isModelLimitError(error):
+
+                    if activeModel != "Unknown Model":
+
+                        exhaustedModels.add((activeProvider, activeModel))
+
+                    selectedModelInfo = await showModelChangeDialogAsync(
+                        reason = "limit_reached",
+                        error_message = errorMessage,
+                        exhausted_models = exhaustedModels
+                    )
+
+                    if selectedModelInfo is not None:
+
+                        newProvider, newModel = selectedModelInfo
+
+                        console.print(
+                            f"\n[bold cyan]Retrying your request with {newProvider}: {newModel}...[/bold cyan]"
+                        )
+
+                        continue
+
+                    console.print(
+                        "\n[bold yellow]Model change cancelled. You can type /change-model anytime to switch models.[/bold yellow]"
+                    )
+
+                    break
+
+                else:
+
+                    console.print(
+                        f"\n[bold red]AI Agent Error:[/bold red] { errorMessage }"
+                    )
+
+                    break
+
+    finally:
+
+        terminalUI.finish()
+
+    if len(finalAgentResponse.strip()) > 0:
+
+        saveMessagesInAgentMemory(role = "user", content = userPrompt)
+
+        saveMessagesInAgentMemory(role = "assistant", content = finalAgentResponse)
+
+    return finalAgentResponse
+
+
 async def chat() -> bool:
 
     userPrompt : str = await _readUserPromptAsync()
@@ -157,158 +324,6 @@ async def chat() -> bool:
 
             return False
 
-        oldHistory: list[dict[str, str]] = (
-            loadMessagesFromAgentMemory()
-        )
-
-        messages = [
-            {
-                "role": message["role"],
-                "content": message["content"]
-            }
-            for message in oldHistory
-        ]
-
-        messages.append(
-            HumanMessage(
-                content=userPrompt
-            )
-        )
-
-        finalAgentResponse : str = ""
-
-        try:
-
-            while True:
-
-                finalAgentResponse = ""
-
-                activeAgent = getAgent()
-                activeProvider, _, activeModel = getCurrentProviderAndModel()
-
-                terminalUI.setModelContext(
-                    provider_name = activeProvider,
-                    model_name = activeModel
-                )
-
-                try:
-
-                    terminalUI.start()
-                    terminalUI.thinking()
-
-                    async for token, metadata in activeAgent.astream(
-                        {
-                            "messages": messages
-                        },
-                        stream_mode = "messages"
-                    ):
-
-                        if isinstance(token, ToolMessage):
-
-                            logger.debug(f"TOOL MESSAGE : { token }")
-
-                            terminalUI.toolCompleted()
-
-                        if isinstance(token, AIMessageChunk):
-
-                            logger.debug(f"AI Chunk Message : { token }")
-
-                            logger.info(f"AI Response Metadata : { metadata } ")
-
-                            toolCallChunks = token.tool_call_chunks
-
-                            if toolCallChunks:
-
-                                toolName = toolCallChunks[0]["name"]
-
-                                if toolName:
-
-                                    terminalUI.toolStarted(toolName = toolName)
-
-                            text = extractTextFromContent(content = token.content)
-
-                            if text:
-
-                                terminalUI.printResponseChunk(
-                                    text = text
-                                )
-
-                                finalAgentResponse += text
-
-                    exhaustedModels.discard((activeProvider, activeModel))
-
-                    terminalUI.finishResponse()
-
-                    break
-
-                except asyncio.CancelledError:
-
-                    raise
-
-                except KeyboardInterrupt:
-
-                    terminalUI.finish()
-
-                    console.print("\n[bold yellow]Generation interrupted by user.[/bold yellow]")
-
-                    break
-
-                except Exception as error:
-
-                    terminalUI.finish()
-
-                    errorMessage : str = str(error)
-                    errorType : str = type(error).__name__
-
-                    logger.error(
-                        f"AI Agent Streaming Failed. "
-                        f"Exception: {errorType}: {errorMessage}"
-                    )
-
-                    if isModelLimitError(error):
-
-                        if activeModel != "Unknown Model":
-
-                            exhaustedModels.add((activeProvider, activeModel))
-
-                        selectedModelInfo = await showModelChangeDialogAsync(
-                            reason = "limit_reached",
-                            error_message = errorMessage,
-                            exhausted_models = exhaustedModels
-                        )
-
-                        if selectedModelInfo is not None:
-
-                            newProvider, newModel = selectedModelInfo
-
-                            console.print(
-                                f"\n[bold cyan]Retrying your request with {newProvider}: {newModel}...[/bold cyan]"
-                            )
-
-                            continue
-
-                        console.print(
-                            "\n[bold yellow]Model change cancelled. You can type /change-model anytime to switch models.[/bold yellow]"
-                        )
-
-                        break
-
-                    else:
-
-                        console.print(
-                            f"\n[bold red]AI Agent Error:[/bold red] { errorMessage }"
-                        )
-
-                        break
-
-        finally:
-
-            terminalUI.finish()
-
-        if len(finalAgentResponse.strip()) > 0:
-
-            saveMessagesInAgentMemory(role = "user", content = userPrompt)
-
-            saveMessagesInAgentMemory(role = "assistant", content = finalAgentResponse)
+        await runAgentTurn(userPrompt = userPrompt)
 
         return True

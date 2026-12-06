@@ -40,6 +40,7 @@ logs
 /logs
 logs/
 .ruff_cache
+*.exe
 
 ### AI Agent Memory ###
 memory.db
@@ -48,6 +49,7 @@ databases
 
 ### Testing Directories ###
 test
+tests
 /test
 test.py
 testing.py

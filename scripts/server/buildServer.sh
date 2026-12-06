@@ -247,6 +247,7 @@ mkdir -p "$ROOT\build"
 if [[ "$OS" == "Linux" ]]; then
 
     %VENV_PYTHON% -m nuitka --mode=onefile \
+    --jobs=1 \
     --follow-imports \
     --include-package="$BACKEND/source" \
     --include-package=fastapi \
@@ -282,18 +283,18 @@ EOF
 
 fi
 
-%VENV_PYTHON% -m nuitka --mode=onefile \
---follow-imports \
---include-package=$BACKEND/source \
---include-package=fastapi \
---include-package=uvicorn \
---include-package=cryptography \
---include-package=langchain \
---output-dir="$BACKEND_BUILD" \
---output-filename=server_cli_launcher.exe \
---macos-create-app-bundle \
---macos-app-icon=$MACOS_ICON_PATH \
-"$BACKEND\startGalaxy.py"
+%VENV_PYTHON% -m nuitka --mode=standalone  \
+    --jobs=1 \
+    --include-package=$BACKEND/source \
+    --include-package=fastapi \
+    --include-package=uvicorn \
+    --include-package=cryptography \
+    --include-package=langchain \
+    --output-dir="$BACKEND_BUILD" \
+    --output-filename=server_cli_launcher.exe \
+    --macos-create-app-bundle \
+    --macos-app-icon=$MACOS_ICON_PATH \
+    "$BACKEND\startGalaxy.py"
 
 if [[ $? -ne 0 ]]; then
     echo

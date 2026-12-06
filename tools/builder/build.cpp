@@ -24,7 +24,6 @@ int main(int argc, char** argv) {
 
     bool user_server_flag = NULL;
     bool user_agent_frontend_flag = NULL;
-    bool show_use_menu = false;
 
     vector<string> given_flags = {};
 
@@ -60,6 +59,8 @@ int main(int argc, char** argv) {
     cout << "FLAGS USING : ";
 
     for (string flag : given_flags) cout << flag << ",";
+
+    cout << endl;
 
     if (user_agent_frontend_flag == false && user_server_flag == false && given_flags.size() == 0) {
         

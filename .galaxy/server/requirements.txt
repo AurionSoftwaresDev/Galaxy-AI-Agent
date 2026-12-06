@@ -123,7 +123,7 @@ rarfile==4.5
 # Server Executable Creation
 # ==============================
 # Create A Executable For Server 
-nuitka==4.3.4 # Replaced From PyInstaller To Nutika For Better Executable And Error Free!
+nuitka==4.4.1 # Replaced From PyInstaller To Nutika For Better Executable And Error Free!
 
 # Nuika Dependency
 ordered-set==4.1.0
@@ -136,3 +136,19 @@ pandas==3.0.6
 
 # Pandas External Libary Dependency
 tabulate==0.10.0
+
+# ==============================
+# Speech Mode (local, free, offline-capable)
+# ==============================
+
+# Local speech recognition (Whisper via CTranslate2): auto language detection + Hinglish
+faster-whisper==1.2.1
+
+# Microphone capture (needs PortAudio; Linux: sudo apt install libportaudio2)
+sounddevice==0.5.6
+
+# Audio buffers for recording / transcription
+numpy==2.5.5
+
+# OPTIONAL: Devanagari -> Roman transliteration (only used when SPEECH_ROMANIZE_HINDI=1)
+# indic-transliteration==2.3.110

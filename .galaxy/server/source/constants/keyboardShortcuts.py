@@ -18,6 +18,12 @@ agentShortCuts : list[str] = [
     # Start AI Agent Recognization
     f"{KEY_MODIFIER}+alt+r",
 
+    # Start AI Agent Recognization (same action, with Shift)
+    f"{KEY_MODIFIER}+alt+shift+r",
+
+    # Stop Voice Recording / Spoken Reply
+    f"{KEY_MODIFIER}+alt+s",
+
     # Start Agent Chat Message
     f"{KEY_MODIFIER}+alt+shift+c"
 ]

@@ -71,7 +71,7 @@ COMMANDS_LIST : list[tuple[str, str, str, str]] = [
 
 SHORTCUTS_LIST : list[tuple[str, str]] = [
     ("CTRL/CMD + ALT + SHIFT + C", "Switch to Chat Message Interactive Mode"),
-    ("CTRL/CMD + ALT + R", "Activate Voice / Audio Recognition System"),
+    ("CTRL/CMD + ALT + (SHIFT +) R", "Activate Voice / Audio Recognition System (press again to finish recording)"),
     ("CTRL/CMD + ALT + S", "Stop Voice / Audio Recognition System"),
     ("CTRL/CMD + ALT + Q", "Immediate Force Stop AI Agent Session"),
     ("CTRL/CMD + SHIFT + L", "Clear Active Terminal Screen")

@@ -1,7 +1,9 @@
+from functools import cache
 import sqlite3
 from typing import Any
 
 from source.config.databasePaths import MEMORY_STORE_PATH
+from source.memory.cacheManager import persistent_cache
 from source.utils.logger import logger
 
 
@@ -82,7 +84,7 @@ def initializeAgentMemory() -> None:
 
         checkMemoryIsNoCorrupted(connection)
 
-
+@persistent_cache(database_path = MEMORY_STORE_PATH, namespace = "agent_messages")
 def loadMessagesFromAgentMemory() -> list[dict[str, str]]:
 
     if not MEMORY_STORE_PATH.exists():
@@ -110,7 +112,6 @@ def loadMessagesFromAgentMemory() -> list[dict[str, str]]:
     logger.info("AI Agent Memory Loaded.")
 
     return messages
-
 
 def saveMessagesInAgentMemory(role : str, content : str) -> None:
 
