@@ -11,10 +11,11 @@ This guide addresses common setup errors, runtime exceptions, quota limits, and 
 ### Symptom: `[Exception] Providers Keys Not Found Check Logs` (Exit code 404)
 - **Cause**: Galaxy requires at least one configured LLM provider key at startup. The function `validateUserEnviromentVariables()` checks both `GOOGLE_API_KEY` and `MISTRAL_API_KEY`.
 - **Solution**:
-  1. Open `.galaxy/server/.env`.
-  2. Ensure at least one API key is defined and not empty:
+  1. Generate or copy a valid key directly from [**Google AI Studio API Keys**](https://aistudio.google.com/app/apikey) or [**Mistral Console API Keys**](https://console.mistral.ai/api-keys/).
+  2. Open `.galaxy/server/.env` and ensure at least one API key is defined and not empty:
      ```dotenv
      GOOGLE_API_KEY="AIzaSy..."
+     # MISTRAL_API_KEY="your-mistral-api-key"
      ```
   3. Restart the server binary: `./build/server_cli_launcher` (or `python startGalaxy.py`).
 
@@ -24,6 +25,9 @@ This guide addresses common setup errors, runtime exceptions, quota limits, and 
 
 ### Symptom: `Model limit reached. Please switch to another model.`
 - **Cause**: The active LLM (e.g. `gemini-3.6-flash`) has exceeded its free tier requests per minute (RPM) or daily token quota.
+- **Check Quotas & Billing Directly**:
+  - **Google Gemini**: Inspect rate limits at [**Google AI Studio Usage**](https://aistudio.google.com/app/usage), [**AI Studio Plan Info**](https://aistudio.google.com/app/plan_information), or [**Google Cloud Quotas**](https://console.cloud.google.com/apis/api/generativelanguage.googleapis.com/quotas).
+  - **Mistral AI**: Check limits and billing at [**Mistral Usage**](https://console.mistral.ai/usage/) and [**Mistral Billing**](https://console.mistral.ai/billing/).
 - **Built-in Recovery**:
   - **In CLI Chat**: The error is automatically caught by `isModelLimitError()`. The interactive model switcher dialog appears automatically on screen. Select **Ollama** (`qwen3:8b`), **Mistral** (`mistral-small-latest`), or an alternate Gemini tier (`gemini-3.8-flash` / `gemini-3.5-flash`) to resume without losing conversational context.
   - **Manual Model Switch**: You can also manually switch models anytime by entering `/change-model` or `/model`.

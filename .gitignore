@@ -41,6 +41,9 @@ logs
 logs/
 .ruff_cache
 *.exe
+*.cache
+.cache
+cache
 
 ### AI Agent Memory ###
 memory.db

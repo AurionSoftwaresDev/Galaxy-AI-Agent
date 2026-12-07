@@ -230,7 +230,7 @@ def transcribe(audio, config : SpeechConfig) -> RawTranscript:
 
     logger.info(
         f"ASR done: language={ info.language } "
-        f"probability={ info.language_probability:.2f } "
+        f"probability={info.language_probability:.2f} "
         f"duration={ info.duration:.1f}s"
     )
 

@@ -67,9 +67,9 @@ models = {
 
 | Provider | Library Class | Supported Models | Configuration Required |
 |---|---|---|---|
-| **Google Gemini** | `ChatGoogleGenerativeAI` | `gemini-3.5-flash`<br/>`gemini-3.6-flash` *(Default)*<br/>`gemini-3.8-flash` | `GOOGLE_API_KEY` in `.env` |
-| **Local Ollama** | `ChatOllama` | `qwen3:8b` | Local Ollama daemon running on default port (`11434`) |
-| **Mistral AI** | `ChatMistralAI` | `mistral-small-latest` | `MISTRAL_API_KEY` in `.env` |
+| **Google Gemini** | `ChatGoogleGenerativeAI` | `gemini-3.5-flash`<br/>`gemini-3.6-flash` *(Default)*<br/>`gemini-3.8-flash` | `GOOGLE_API_KEY` in `.env` ([Get / Copy Key](https://aistudio.google.com/app/apikey)) |
+| **Local Ollama** | `ChatOllama` | `qwen3:8b` | Local Ollama daemon running on default port (`11434`) ([Download](https://ollama.com/download)) |
+| **Mistral AI** | `ChatMistralAI` | `mistral-small-latest` | `MISTRAL_API_KEY` in `.env` ([Get / Copy Key](https://console.mistral.ai/api-keys/)) |
 
 ---
 

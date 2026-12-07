@@ -387,6 +387,19 @@ async def showModelChangeDialogAsync(
 
             return None
 
+        if (
+            not isinstance(selectedChoice, tuple)
+            or len(selectedChoice) != 2
+            or not all(isinstance(item, str) for item in selectedChoice)
+        ): 
+            logger.warning(
+                f"Invalid model selection received: {selectedChoice!r}"
+            )
+
+            console.print(
+                "[yellow]Invalid model selection. Please try again.[/yellow]"
+            )
+
         selectedProvider, selectedModel = selectedChoice
 
         try:

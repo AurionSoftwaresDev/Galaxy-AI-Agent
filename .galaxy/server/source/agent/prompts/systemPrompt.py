@@ -39,6 +39,6 @@ prompt : str = f"""
     Avaliable Modes:
 
         Chat Mode - Fully Implemented!
-        Speak Mode - Not Implemented! Because Aurion PC Does't Supported Latest Speak Engine! That's Way Debugging/Code Writing Not Possible
+        Speak Mode - Fully Implemented!
         Desktop Mode(Flutter Desktop GUI) - Fully Implemented!
 """

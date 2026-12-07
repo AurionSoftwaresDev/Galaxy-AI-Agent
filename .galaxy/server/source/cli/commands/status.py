@@ -69,7 +69,7 @@ def status() -> Table:
         "Status" : "Running",
         "Modes" : {
             "Chat" : "Running",
-            "Speak" : "Not Implemented"
+            "Speak" : "Running"
         }
     }
 
@@ -223,7 +223,7 @@ def status() -> Table:
         (
             "agent", 
             "Audio Synthesis Engine", 
-            f"[bold yellow]{ agentChatModuleProperties['Modes']['Speak'] }[/bold yellow]"
+            f"[bold yellow]{ agentChatModuleProperties['Modes']['Speak'] } ●[/bold yellow]"
         )
     ]
 
