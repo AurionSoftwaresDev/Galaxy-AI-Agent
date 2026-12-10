@@ -1,9 +1,17 @@
-from functools import cache
+import shutil
 import sqlite3
+from datetime import UTC, datetime
+from pathlib import Path
 
 from source.config.databasePaths import CHAT_STORE_PATH
 from source.memory.cacheManager import persistent_cache
 from source.utils.logger import logger
+
+
+def _connect() -> sqlite3.Connection:
+    connection = sqlite3.connect(CHAT_STORE_PATH)
+    connection.execute("PRAGMA foreign_keys = ON")
+    return connection
 
 
 def initializeChatAgentMemory() -> None:
@@ -19,9 +27,9 @@ def initializeChatAgentMemory() -> None:
     if not CHAT_STORE_PATH.exists():
 
         logger.info(f"Creating AI Agent Memory File At: { CHAT_STORE_PATH }")
-   
 
-        with sqlite3.connect(database = CHAT_STORE_PATH) as connection:
+
+        with _connect() as connection:
 
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS chats (
@@ -57,7 +65,7 @@ def initializeChatAgentMemory() -> None:
 
 def createNewChat(title : str) -> int | None:
 
-    with sqlite3.connect(CHAT_STORE_PATH) as connection:
+    with _connect() as connection:
 
         cursor = connection.execute("""
             INSERT INTO chats (title)
@@ -74,7 +82,7 @@ def createNewChat(title : str) -> int | None:
 
 def saveMessage(chatId : int, role : str, content : str) -> None:
 
-    with sqlite3.connect(CHAT_STORE_PATH) as connection:
+    with _connect() as connection:
 
         connection.execute("""
             INSERT INTO messages (
@@ -102,7 +110,7 @@ def saveMessage(chatId : int, role : str, content : str) -> None:
 @persistent_cache(database_path = CHAT_STORE_PATH, namespace = "chats")
 def loadChats() -> list[dict]:
 
-    with sqlite3.connect(database = CHAT_STORE_PATH) as connection:
+    with _connect() as connection:
 
         rows = connection.execute("""
             SELECT id, title, created_at, updated_at
@@ -122,7 +130,7 @@ def loadChats() -> list[dict]:
 
 def updateChatTitle(chatId : int, title : str) -> None:
 
-    with sqlite3.connect(database = CHAT_STORE_PATH) as connection:
+    with _connect() as connection:
 
         connection.execute("""
             UPDATE chats
@@ -138,9 +146,7 @@ def updateChatTitle(chatId : int, title : str) -> None:
 
 def deleteChat(chatId : int | None = None, title : str | None = None) -> bool:
 
-    with sqlite3.connect(CHAT_STORE_PATH) as connection:
-
-        connection.execute("PRAGMA foreign_keys = ON")
+    with _connect() as connection:
 
         if chatId is not None:
 
@@ -191,7 +197,7 @@ def validateChatMemory() -> None:
 
     try:
 
-        with sqlite3.connect(database = CHAT_STORE_PATH) as connection:
+        with _connect() as connection:
 
             connection.execute("""
                 SELECT id FROM chats LIMIT 1
@@ -207,18 +213,26 @@ def validateChatMemory() -> None:
 
         logger.warning("Chat Memory Is Invalid. Removing And Recreating...")
 
-        CHAT_STORE_PATH.unlink(missing_ok = True)
+        backup_path = CHAT_STORE_PATH.with_name(
+            f"{CHAT_STORE_PATH.stem}.corrupt-{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}{CHAT_STORE_PATH.suffix}"
+        )
+        shutil.copy2(CHAT_STORE_PATH, backup_path)
+        for suffix in ("-wal", "-shm"):
+            sidecar = Path(f"{CHAT_STORE_PATH}{suffix}")
+            if sidecar.exists():
+                shutil.copy2(sidecar, Path(f"{backup_path}{suffix}"))
+        CHAT_STORE_PATH.unlink(missing_ok=True)
 
         initializeChatAgentMemory()
 
 @persistent_cache(database_path = CHAT_STORE_PATH, namespace = "chats")
 def loadChat(
-    chatId : int | None = None, 
+    chatId : int | None = None,
     title : str | None = None
 ) -> dict[str, str | int | list[dict[str, str | int]]] | None:
 
-    with sqlite3.connect(database = CHAT_STORE_PATH) as connection:
-    
+    with _connect() as connection:
+
         if chatId is not None:
 
             chat = connection.execute("""
@@ -289,4 +303,4 @@ def loadChat(
         f"Messages: {len(result['messages'])}"
     )
 
-    return result    
+    return result

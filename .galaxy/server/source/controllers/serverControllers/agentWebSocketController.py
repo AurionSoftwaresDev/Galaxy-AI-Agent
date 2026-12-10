@@ -1,168 +1,247 @@
-import google.api_core.exceptions as google_exceptions
-import ollama
+import asyncio
+from urllib.parse import urlparse
+
 from fastapi import WebSocket, WebSocketDisconnect
 from langchain.messages import AIMessageChunk, ToolMessage
-from langchain_core.exceptions import OutputParserException
-from mistralai.models.exceptions import MistralAPIException
 
 from source.agent.agent import getAgent
 from source.memory.agentMemory import (
     loadMessagesFromAgentMemory,
     saveMessagesInAgentMemory,
 )
+from source.memory.chatHistoryMemory import loadChat, saveMessage
+from source.security.permissionBridge import (
+    WebSocketPermissionBroker,
+    set_active_permission_broker,
+)
 from source.utils.logger import logger
 from source.utils.Terminal.modelChangeDialog import isModelLimitError
+
+_AGENT_TURN_LOCK = asyncio.Lock()
+_MAX_CONTEXT_MESSAGES = 40
+_MAX_PROMPT_LENGTH = 20_000
+
+
+def _local_origin(origin : str | None) -> bool:
+
+    if not origin:
+
+        return True  # Native desktop clients may omit Origin.
+
+    parsed = urlparse(origin)
+    return parsed.scheme in {"http", "https"} and parsed.hostname in {
+        "localhost",
+        "127.0.0.1",
+        "::1",
+    }
+
+
+def _chat_context(chat_id : int | None, prompt : str) -> list[dict[str, str]]:
+
+    if chat_id is None:
+
+        history = loadMessagesFromAgentMemory()[-_MAX_CONTEXT_MESSAGES:]
+
+        return [{"role" : item["role"], "content" : item["content"]} for item in history]
+
+    chat = loadChat(chatId=chat_id)
+
+    if chat is None:
+
+        raise ValueError("The requested chat does not exist.")
+
+    history = chat["messages"][-_MAX_CONTEXT_MESSAGES:]
+    messages = [{"role" : item["role"], "content" : item["content"]} for item in history]
+    if (not messages or messages[-1]["role"] != "user" or messages[-1]["content"] != prompt):
+
+        saveMessage(chatId=chat_id, role="user", content=prompt)
+        messages.append({"role" : "user", "content" : prompt})
+
+    return messages
+
+
+async def _receive_messages(
+    websocket : WebSocket,
+    broker : WebSocketPermissionBroker,
+    queue : asyncio.Queue[dict | None],
+) -> None:
+
+    try:
+
+        while True:
+
+            data = await websocket.receive_json()
+            if not isinstance(data, dict):
+
+                continue
+
+            if data.get("type") == "permission_response":
+
+                payload = data.get("payload")
+                if isinstance(payload, dict):
+
+                    broker.resolve(payload)
+
+                continue
+
+            await queue.put(data)
+    except WebSocketDisconnect:
+
+        await queue.put(None)
+    finally:
+
+        broker.close()
 
 
 async def agentWebSocketController(webSocket : WebSocket) -> None:
 
+    if not _local_origin(webSocket.headers.get("origin")):
+
+        await webSocket.close(code=1008, reason="Untrusted browser origin")
+        return
+
     await webSocket.accept()
-
-    logger.info("WebSocket Client Connected")
-
+    logger.info("WebSocket client connected")
+    broker = WebSocketPermissionBroker(webSocket)
+    incoming : asyncio.Queue[dict | None] = asyncio.Queue()
+    receiver = asyncio.create_task(_receive_messages(webSocket, broker, incoming))
     try:
-        
+
         while True:
 
-            data = await webSocket.receive_json()
+            data = await incoming.get()
+            if data is None:
 
-            userPrompt = data.get("content", "").strip()
+                break
 
-            if not userPrompt:
-                
+            prompt = data.get("content", "")
+            if not isinstance(prompt, str) or not prompt.strip():
+
                 continue
 
-            logger.info(f"User Prompt Recevied : { userPrompt }")
+            prompt = prompt.strip()
+            if len(prompt) > _MAX_PROMPT_LENGTH:
 
-            oldHistory = loadMessagesFromAgentMemory()
-
-            messages = [
-                {
-                    "role": message["role"],
-                    "content": message["content"]
-                }
-                for message in oldHistory
-            ]
-            
-            messages.append(
-                {
-                    "role": "user",
-                    "content": userPrompt
-                }
-            )
-
-            await webSocket.send_json(
-                {
-                    "type": "state_change",
-                    "payload": {
-                        "state": "thinking"
+                await broker.send_json({
+                    "type" : "error",
+                    "payload" : {
+                        "message" : "Prompt is too long."
                     }
-                }
-            )
+                })
+                continue
 
-            finalAgentResponse = ""
+            chat_id = data.get("chat_id")
+            if chat_id is not None and (not isinstance(chat_id, int) or chat_id < 1):
 
-            try:
-                
-                async for token, metadata in getAgent().astream({ "messages" : messages }, stream_mode = "messages"):
+                await broker.send_json({
+                    "type" : "error",
+                    "payload" : {
+                        "message" : "Invalid chat_id."
+                    }
+                })
+                continue
 
-                    if isinstance(token, ToolMessage):
+            async with _AGENT_TURN_LOCK:
 
-                        continue
+                set_active_permission_broker(broker)
+                try:
 
-                    if not isinstance(token, AIMessageChunk):
+                    messages = _chat_context(chat_id, prompt)
+                    if chat_id is None:
 
-                        continue
+                        messages.append({"role" : "user", "content" : prompt})
 
-                    content = token.content
+                    await broker.send_json({
+                        "type" : "state_change",
+                        "payload" : {
+                            "state" : "thinking"
+                        }
+                    })
+                    answer_parts : list[str] = []
+                    try:
 
-                    if isinstance(content, str) and content:
+                        async for token, _metadata in getAgent().astream({"messages" : messages},
+                                                                         stream_mode="messages"):
 
-                        finalAgentResponse += content
+                            if isinstance(token,
+                                          ToolMessage) or not isinstance(token, AIMessageChunk):
 
-                        await webSocket.send_json({
-                            "type": "text_delta",
-                            "payload": {
-                                "content": content
+                                continue
+
+                            content = token.content
+                            chunks = ([content] if isinstance(content, str) else [
+                                block.get("text", "") for block in content
+                                if isinstance(block, dict) and block.get("type") == "text"
+                            ] if isinstance(content, list) else [])
+                            for chunk in chunks:
+
+                                if chunk:
+
+                                    answer_parts.append(chunk)
+                                    await broker.send_json({
+                                        "type" : "text_delta",
+                                        "payload" : {
+                                            "content" : chunk
+                                        },
+                                    })
+
+                        answer = "".join(answer_parts)
+                        if chat_id is None:
+
+                            saveMessagesInAgentMemory("user", prompt)
+                            saveMessagesInAgentMemory("assistant", answer)
+                        elif answer:
+
+                            saveMessage(chatId=chat_id, role="assistant", content=answer)
+
+                        await broker.send_json({
+                            "type" : "state_change",
+                            "payload" : {
+                                "state" : "completed"
                             }
                         })
+                        await broker.send_json({"type" : "done", "payload" : {}})
+                    except Exception as error:
 
-                    elif isinstance(content, list):
+                        logger.exception("WebSocket agent turn failed: %s", error)
+                        await broker.send_json({
+                            "type" : "state_change",
+                            "payload" : {
+                                "state" : "error"
+                            }
+                        })
+                        await broker.send_json({
+                            "type" : "error",
+                            "payload" : {
+                                "code" : "MODEL_LIMIT_REACHED"
+                                if isModelLimitError(error) else "AGENT_ERROR",
+                                "message" : "Model limit reached. Please switch to another model."
+                                if isModelLimitError(error) else
+                                "AI Agent failed to generate a response.",
+                            },
+                        })
+                except ValueError as error:
 
-                        for block in content:
+                    await broker.send_json({"type" : "error", "payload" : {"message" : str(error)}})
+                except Exception as error:
 
-                            if not isinstance(block, dict):
+                    logger.exception("Could not prepare agent turn: %s", error)
+                    await broker.send_json({
+                        "type" : "error",
+                        "payload" : {
+                            "code" : "AGENT_ERROR",
+                            "message" : "Could not prepare this agent turn.",
+                        },
+                    })
+                finally:
 
-                                continue
-
-                            if block.get("type") != "text":
-
-                                continue
-
-                            text = block.get("text", "")
-
-                            if not text:
-
-                                continue
-
-                            finalAgentResponse += text
-
-                            await webSocket.send_json({
-                                "type": "text_delta",
-                                "payload": {
-                                    "content": text
-                                }
-                            })
-
-                saveMessagesInAgentMemory("user", userPrompt)
-                saveMessagesInAgentMemory("assistant", finalAgentResponse) 
-
-                await webSocket.send_json({
-                    "type": "state_change",
-                    "payload": {
-                        "state": "completed"
-                    }
-                })
-
-                await webSocket.send_json({
-                    "type": "done",
-                    "payload": {}
-                })
-
-                logger.info("AI Agent Streaming Response Sended To Frontend Completly")
-
-            except (
-                OutputParserException,
-                google_exceptions.ResourceExhausted,
-                google_exceptions.GoogleAPICallError,
-                ollama.ResponseError,
-                MistralAPIException,
-                ConnectionError,
-            ) as exception:
-
-                logger.exception(f"AI Agent Streaming Failed. Exception : { exception }")
-
-                await webSocket.send_json({
-                    "type": "state_change",
-                    "payload": {
-                        "state": "error"
-                    }
-                })
-
-                limitReached = isModelLimitError(exception)
-
-                await webSocket.send_json({
-                    "type": "error",
-                    "payload": {
-                        "code": "MODEL_LIMIT_REACHED" if limitReached else "AGENT_ERROR",
-                        "message": (
-                            "Model limit reached. Please switch to another model."
-                            if limitReached
-                            else "AI Agent Failed To Generate A Response."
-                        )
-                    }
-                })
-            
+                    set_active_permission_broker(None)
     except WebSocketDisconnect:
 
-        logger.info("AI Agent Frontend To Backend WebSocket Client Disconnected")
+        logger.info("WebSocket client disconnected")
+    finally:
+
+        set_active_permission_broker(None)
+        broker.close()
+        receiver.cancel()
+        await asyncio.gather(receiver, return_exceptions=True)

@@ -95,6 +95,21 @@ enum AssistantErrorType {
 }
 
 @immutable
+class PermissionRequest {
+    final String requestId;
+    final String toolName;
+    final String title;
+    final String details;
+
+    const PermissionRequest({
+        required this.requestId,
+        required this.toolName,
+        required this.title,
+        required this.details,
+    });
+}
+
+@immutable
 class AssistantError {
     final AssistantErrorType type;
     final String userMessage;

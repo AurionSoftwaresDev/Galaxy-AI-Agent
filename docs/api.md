@@ -73,9 +73,36 @@ Real-time streaming bidirectional connection. Powers the Flutter desktop client 
 #### Incoming Client Frame (Send Prompt)
 ```json
 {
-  "content": "Open Galaxy Browser and search for recent quantum computing papers"
+  "content": "Open Galaxy Browser and search for recent quantum computing papers",
+  "chat_id": 2
 }
 ```
+
+#### Protected Tool Approval
+When an operation needs user approval, the server sends:
+
+```json
+{
+  "type": "permission_request",
+  "payload": {
+    "request_id": "request-id",
+    "tool_name": "commands_executor",
+    "title": "Galaxy AI wants to run commands",
+    "details": "[\"echo hello\"]"
+  }
+}
+```
+
+Flutter displays the details and responds over the same socket:
+
+```json
+{
+  "type": "permission_response",
+  "payload": { "request_id": "request-id", "approved": true }
+}
+```
+
+Set `approved` to `false` to deny. Missing, late, or disconnected responses are denied by default.
 
 #### Outgoing Server Event Pipeline
 The server streams incremental token chunks and lifecycle state changes:

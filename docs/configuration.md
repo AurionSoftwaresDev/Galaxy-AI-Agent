@@ -69,6 +69,7 @@ Click any direct link below to navigate straight to the provider's dashboard to 
 |---|---|---|---|
 | `AGENT_SERVER_RUNNING_PORT` | Integer | `8000` | The network port on which Uvicorn binds the FastAPI server (`127.0.0.1:<PORT>`). |
 | `SERVER_URL` | String | `http://localhost:<PORT>` | The external or base URL used to construct client connection links. |
+| `GALAXY_ALLOWED_FILESYSTEM_ROOTS` | Path list | Home, app and project folders | Optional additional folders agent file/archive tools may access. Separate paths with `;` on Windows and `:` on Linux/macOS. |
 
 ### SMTP Email Configuration (Optional for `send_email` Tool)
 

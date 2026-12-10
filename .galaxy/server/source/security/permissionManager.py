@@ -1,8 +1,11 @@
+import sys
+
 import questionary
 from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 
+from source.security.permissionBridge import request_ui_permission
 from source.utils.logger import logger
 
 
@@ -36,6 +39,17 @@ class PermissionManager:
 
     def askPermission(self) -> bool | dict[str, str | bool]:
 
+        ui_decision = request_ui_permission({
+            "tool_name": self.ToolName,
+            "title": self.title,
+            "details": self.details,
+        })
+        if ui_decision is not None:
+            return True if ui_decision else self._denied()
+        if sys.stdin is None or not sys.stdin.isatty():
+            logger.warning("No permission UI is available; denying protected tool execution.")
+            return self._denied()
+
         if self.beforePrompt:
 
             self.beforePrompt()
@@ -59,11 +73,7 @@ class PermissionManager:
                 pointer = ">"
             ).ask()
 
-            if self.afterPrompt:
-
-                self.afterPrompt()
-
-            if userPermission.lower() == "allow":
+            if isinstance(userPermission, str) and userPermission.lower() == "allow":
 
                 logger.info(f"""User \"Allowed\" To Execute \"{ self.ToolName }\" Tool
                                             ^^^^^^^^^
@@ -76,17 +86,18 @@ class PermissionManager:
                                             ^^^^^^
                 """
             )
-            
-            return {
-                "Success": False,
-                "Status": "Permission Denied!",
-                "Tool Name": self.ToolName,
-                "Information": f"User Denied For This { self.ToolName } Tool Operation"
-            }
 
-        finally: 
+            return self._denied()
+
+        finally:
 
             if self.afterPrompt:
-                
                 self.afterPrompt()
-    
+
+    def _denied(self) -> dict[str, str | bool]:
+        return {
+            "Success": False,
+            "Status": "Permission Denied!",
+            "Tool Name": self.ToolName,
+            "Information": f"User Denied For This {self.ToolName} Tool Operation",
+        }

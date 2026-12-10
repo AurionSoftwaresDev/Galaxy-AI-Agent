@@ -2,6 +2,7 @@ import io
 import json
 from pathlib import Path
 
+from source.tools.filesystemSafety import ensure_allowed_path
 from source.utils.logger import logger
 
 
@@ -11,9 +12,12 @@ def readFile(filePath: str, fileName: str) -> str:
 
     path = Path(filePath)
     
-    fullPath = path / fileName
+    fullPath = ensure_allowed_path(path / fileName)
 
     try:
+
+        if fullPath.stat().st_size > 1_048_576:
+            return json.dumps({"Status": "File Too Large", "File Path": str(fullPath), "Maximum Bytes": 1_048_576})
 
         logger.info(
             f'AI Agent Reading "{fileName}" File At: "{fullPath}"'

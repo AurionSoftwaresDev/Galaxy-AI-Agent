@@ -95,6 +95,7 @@ enum BackendEventType {
     textDelta,
     done,
     error,
+    permissionRequest,
 }
 
 /// Structured event received from `ws://127.0.0.1:8000/ws/assistant` or `POST /agent/generate`.
@@ -106,6 +107,7 @@ class BackendEvent {
     final ToolActivity? toolActivity;
     final String? errorMessage;
     final bool isCompleted;
+    final PermissionRequest? permissionRequest;
 
     const BackendEvent({
         required this.type,
@@ -114,6 +116,7 @@ class BackendEvent {
         this.toolActivity,
         this.errorMessage,
         this.isCompleted = false,
+        this.permissionRequest,
     });
 
     factory BackendEvent.fromWebSocketJson(Map<String, dynamic> json) {
@@ -162,6 +165,22 @@ class BackendEvent {
                 type: BackendEventType.textDelta,
                 assistantState: AssistantState.speaking,
                 textDelta: content,
+            );
+        }
+
+        if (rawType == 'permission_request') {
+            final requestId = payload['request_id'] as String?;
+            if (requestId == null || requestId.isEmpty) {
+                throw const FormatException('Permission request is missing its ID');
+            }
+            return BackendEvent(
+                type: BackendEventType.permissionRequest,
+                permissionRequest: PermissionRequest(
+                    requestId: requestId,
+                    toolName: payload['tool_name'] as String? ?? 'Protected tool',
+                    title: payload['title'] as String? ?? 'Approval required',
+                    details: payload['details'] as String? ?? '',
+                ),
             );
         }
 

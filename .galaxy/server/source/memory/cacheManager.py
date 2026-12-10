@@ -1,134 +1,65 @@
-
-from os import stat_result
-import pickle
+"""Small process-local read cache, invalidated by SQLite and WAL file changes."""
 
 from copy import deepcopy
 from functools import wraps
 from pathlib import Path
 from threading import RLock
 
-
-_MEMORY_CACHE = {}
+_MEMORY_CACHE : dict[tuple, object] = {}
 _CACHE_LOCK = RLock()
+
+
+def _database_signature(database_path : Path) -> tuple:
+
+    parts = []
+
+    for path in (database_path, Path(f"{database_path}-wal"), Path(f"{database_path}-shm")):
+
+        try:
+
+            stat = path.stat()
+
+            parts.append((stat.st_mtime_ns, stat.st_size))
+
+        except OSError:
+
+            parts.append(None)
+
+    return tuple(parts)
 
 
 def persistent_cache(database_path : Path, namespace : str):
 
-    cache_path : Path = database_path.with_suffix(suffix = ".cache")
-
+    """Cache reads only in memory; avoid unsafe pickle files and stale WAL results."""
     def decorator(function):
 
         @wraps(wrapped = function)
         def wrapper(*args, **kwargs):
 
-            if not database_path.exists():
+            signature = _database_signature(database_path)
 
-                return function(*args, **kwargs)
-
-            stat : stat_result = database_path.stat()
-
-            signature = (
-                stat.st_mtime_ns,
-                stat.st_size
-            )
-
-            cacheKey = (
-                namespace,
-                args,
-                tuple(sorted(kwargs.items()))
-            )
-
-            memoryKey = (
-                str(object = database_path),
-                signature,
-                cacheKey
-            )
+            cache_key = (str(database_path), namespace, signature, args, tuple(sorted(kwargs.items())))
 
             with _CACHE_LOCK:
 
-                if memoryKey in _MEMORY_CACHE:
+                if cache_key in _MEMORY_CACHE:
 
-                    return deepcopy(x = _MEMORY_CACHE[memoryKey])
-
-                cacheData = {}
-
-                if cache_path.exists():
-
-                    try:
-
-                        with cache_path.open(mode = "rb") as file:
-
-                            cacheData = pickle.load(file)
-
-                    except (
-                        OSError, 
-                        pickle.PickleError, 
-                        EOFError, 
-                        ValueError
-                    ): cacheData = {}
-
-                if (
-                    cacheData.get("signature") == signature
-                    and cacheKey in cacheData.get("entries", {})
-                ):
-
-                    result = cacheData["entries"][cacheKey]
-
-                    _MEMORY_CACHE[memoryKey] = result
-
-                    return deepcopy(x = result)
+                    return deepcopy(_MEMORY_CACHE[cache_key])
 
             result = function(*args, **kwargs)
 
             with _CACHE_LOCK:
+                # Drop obsolete entries for this database/namespace on each refresh.
+                for old_key in [
+                    key for key in _MEMORY_CACHE
+                    if key[0] == str(database_path) and key[1] == namespace and key != cache_key
+                ]:
+                    _MEMORY_CACHE.pop(old_key, None)
 
-                if cache_path.exists():
-
-                    try:
-
-                        with cache_path.open(mode = "rb") as file:
-
-                            cacheData = pickle.load(file)
-
-                    except (
-                        OSError, 
-                        pickle.PickleError, 
-                        EOFError, 
-                        ValueError
-                    ): cacheData = {}
-
-                if cacheData.get("signature") != signature:
-
-                    cacheData = {
-                        "signature": signature,
-                        "entries": {}
-                    }
-
-                cacheData.setdefault("entries", {})[cacheKey] = deepcopy(x = result)
-
-                cache_path.parent.mkdir(
-                    parents = True,
-                    exist_ok = True
-                )
-
-                tempPath = cache_path.with_name(
-                    name = cache_path.name + ".tmp"
-                )
-
-                with tempPath.open(mode = "wb") as file:
-
-                    pickle.dump(
-                        obj = cacheData,
-                        file = file,
-                        protocol = pickle.HIGHEST_PROTOCOL
-                    )
-
-                tempPath.replace(target = cache_path)
-
-                _MEMORY_CACHE[memoryKey] = deepcopy(x = result)
+                _MEMORY_CACHE[cache_key] = deepcopy(result)
 
             return result
 
         return wrapper
-
+        
     return decorator

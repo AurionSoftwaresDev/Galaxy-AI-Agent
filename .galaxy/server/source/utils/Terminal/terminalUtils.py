@@ -1,14 +1,15 @@
 import ctypes
 import os
-import time
-import tempfile
-import shutil
 import shlex
+import shutil
 import subprocess
+import tempfile
+import time
 from typing import Any
 
 from source.config.RootPaths import ICON_PATH
 from source.utils.logger import logger
+
 
 def setWindowsTaskbarIcon(windowTitle : str) -> None:
     """

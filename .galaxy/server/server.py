@@ -27,8 +27,12 @@ async def serverLogger(request: Request, next_call):
     except Exception:
 
         server_logger.exception(
-            "request_id = %s method =%s path = %s status = 500"
+            "request_id=%s method=%s path=%s status=500",
+            request_id,
+            request.method,
+            request.url.path,
         )
+        raise
 
 
     total_duration_of_this_request = (time.perf_counter() - start_request_timer) * 1000
@@ -36,7 +40,7 @@ async def serverLogger(request: Request, next_call):
     response.headers["X-Request-ID"] = request_id
 
     server_logger.info(
-        "request_id = &s method = %s path = %s status = %s duration_ms = %.2f",
+        "request_id=%s method=%s path=%s status=%s duration_ms=%.2f",
         request_id,
         request.method,
         request.url.path,

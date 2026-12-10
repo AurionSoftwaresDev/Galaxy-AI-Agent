@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 from source.security.permissionManager import PermissionManager
+from source.tools.filesystemSafety import ensure_allowed_path
 from source.utils.logger import logger
 from source.utils.Terminal.TerminalContextShared import terminalUI
 
@@ -31,7 +32,7 @@ def deleteFile(filePath : str, fileName : str) -> str:
 
     try:
 
-        path = Path(f"{filePath}/{fileName}")
+        path = ensure_allowed_path(Path(filePath) / fileName)
 
         path.unlink()
         

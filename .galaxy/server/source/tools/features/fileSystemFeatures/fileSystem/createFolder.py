@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+from source.tools.filesystemSafety import ensure_allowed_path
 from source.utils.logger import logger
 
 
@@ -8,7 +9,7 @@ def createFolder(path : str, folderName : str, parents : bool = True):
 
     logger.info("AI Agent Called create_folder Tool.")
 
-    rootPath = Path(f"{path}/{folderName}")
+    rootPath = ensure_allowed_path(Path(path) / folderName)
 
     if rootPath.exists():
 

@@ -22,7 +22,10 @@ abstract class BackendClient {
 
     /// Sends a user prompt over `WS /ws/assistant` (`{"content": prompt}`),
     /// or falls back to `POST /agent/generate` (`{"prompt": prompt}`).
-    Future<void> sendPrompt(String prompt);
+    Future<void> sendPrompt(String prompt, {int? chatId});
+
+    /// Sends an approval decision for a pending protected tool request.
+    Future<void> answerPermission(String requestId, bool approved);
 
     /// Calls `GET /settings/avaliable-providers`.
     Future<List<String>> fetchAvailableProviders();

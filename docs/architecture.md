@@ -31,8 +31,8 @@ graph TB
         SystemPrompt["System Prompt (prompts/systemPrompt.py)"]
         LLMProvider["Active LLM Model (Gemini / Ollama / Mistral)"]
         ModelSwitcher["Model Switcher & Quota Watcher (modelChangeDialog)"]
-        ToolRegistry["Tool Registry (22 Structured Tools)"]
-        SecurityLayer["PermissionManager (Interactive CLI approval)"]
+        ToolRegistry["Tool Registry (23 Agent Tools)"]
+        SecurityLayer["PermissionManager (Flutter WebSocket / Terminal approval)"]
         BrowserBridge["Browser Feature Controller (browser.py)"]
         MapBridge["MapLibre GL JS Bridge (mapContextShared)"]
     end

@@ -1,11 +1,79 @@
+# ============================================================
+# Project - Configurations
+# ============================================================
+
+[project]
+name = "galaxy-dev-tools"
+version = "1.0.0"
+requires-python = ">=3.10"
+
+# ============================================================
+# SetupTools - Exclude/Include Configurations
+# ============================================================
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["dev*", "source*"]
+exclude = [
+    "logs*",
+    "static*",
+    "databases*",
+    "test*",
+]
+
+# ============================================================
+# RUFF
+# ============================================================
+
 [tool.ruff.lint]
 ignore = [
     "BLE001",
     "PLW0602",
     "N99",
     "SIM118",
-    "PERF102"
+    "PERF102",
 ]
+
 extend-select = [
-    "I"
+    "I",
 ]
+
+
+# ============================================================
+# YAPF - PYTHON FORMATTER
+# ============================================================
+
+[tool.yapf]
+
+based_on_style = "pep8"
+
+# Indentation
+INDENT_WIDTH = 4
+CONTINUATION_INDENT_WIDTH = 8
+CONTINUATION_ALIGN_STYLE = "FIXED"
+USE_TABS = false
+
+# Line formatting
+COLUMN_LIMIT = 100
+JOIN_MULTIPLE_LINES = false
+
+# Dictionary formatting
+EACH_DICT_ENTRY_ON_SEPARATE_LINE = true
+FORCE_MULTILINE_DICT = true
+
+# Spaces
+SPACES_AROUND_DEFAULT_OR_NAMED_ASSIGN = true
+SPACE_INSIDE_BRACKETS = false
+
+# Blank lines
+BLANK_LINES_AROUND_TOP_LEVEL_DEFINITION = 2
+BLANK_LINE_BEFORE_NESTED_CLASS_OR_DEF = true
+
+# Comments
+SPACES_BEFORE_COMMENT = 2
+
+# ============================================================
+# Project - Py Scripts
+# ============================================================
+[project.scripts]
+cleaner = "dev.clean__pycache__:main"
+formatter = "dev.formatter:main"

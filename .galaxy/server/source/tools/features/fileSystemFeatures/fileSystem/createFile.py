@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 from typing import Literal
 
+from source.tools.filesystemSafety import ensure_allowed_path
 from source.utils.logger import logger
 
 
@@ -21,9 +22,10 @@ def createFile(
 
     logger.info("AI Agent Called create_file Tool...")
 
-    dirPath = Path(path)
+    if len(content) > 1_048_576:
+        return json.dumps({"Status": "Content Too Large", "Maximum Characters": 1_048_576})
 
-    fullPath = dirPath / fileName
+    fullPath = ensure_allowed_path(Path(path) / fileName)
 
     if fullPath.is_file():
 

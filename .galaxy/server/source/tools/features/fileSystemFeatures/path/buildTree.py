@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 from typing import Literal
 
+from source.tools.filesystemSafety import ensure_allowed_path
 from source.utils.logger import logger
 
 
@@ -90,7 +91,7 @@ def _createRealTree(path : Path):
         cmd = f'tree "{os.path.abspath(rootPath)}" /F /Ap'
 
         useShell = True
-        
+
     else:
 
         cmd = ["tree", os.path.abspath(rootPath)]
@@ -99,16 +100,16 @@ def _createRealTree(path : Path):
     try:
 
         process = subprocess.run(
-            args = cmd, 
-            capture_output=True, 
-            text = True, 
+            args = cmd,
+            capture_output=True,
+            text = True,
             shell = useShell,
             check = True,
-            encoding = "utf-8",      
-            errors = "ignore",       
-            timeout = 30             
+            encoding = "utf-8",
+            errors = "ignore",
+            timeout = 30
         )
-        
+
         tree = process.stdout
 
     except subprocess.TimeoutExpired:
@@ -137,6 +138,11 @@ def buildTree(
     ) -> str:
 
     logger.info("AI Agent Called build_file_system_tree Tool...")
+
+    try:
+        path = ensure_allowed_path(path)
+    except PermissionError as error:
+        return json.dumps({"Status": "Path Not Allowed", "Error": str(error)})
 
     if not os.path.exists(path = path):
 
@@ -178,5 +184,3 @@ def buildTree(
             }
         ], indent = 4
     )
-
-_createDictTree("C:/Users/dell/desktop/Agent-AI/backend/source")

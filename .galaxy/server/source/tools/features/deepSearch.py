@@ -1,3 +1,5 @@
+import ipaddress
+import socket
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, urlparse
 
@@ -86,16 +88,6 @@ class _SearchResultsParser(HTMLParser):
 
 class _PageTextParser(HTMLParser):
 
-    SKIP_TAGS : set[str] = {
-        "script", 
-        "style", 
-        "noscript", 
-        "svg", 
-        "header", 
-        "footer", 
-        "nav"
-    }
-
     def __init__(self) -> None:
 
         super().__init__()
@@ -103,6 +95,17 @@ class _PageTextParser(HTMLParser):
         self.skip_depth = 0
 
         self.parts: list[str] = []
+
+        self.SKIP_TAGS : set[str] = {
+            "script", 
+            "style", 
+            "noscript", 
+            "svg", 
+            "header", 
+            "footer", 
+            "nav"
+        }
+        
 
     def handle_starttag(self, tag : str, attrs : list[tuple[str, str | None]]) -> None:
 
@@ -122,16 +125,57 @@ class _PageTextParser(HTMLParser):
 def _safe_http_url(url : str) -> bool:
 
     parsed = urlparse(url)
+    host = (parsed.hostname or "").rstrip(".").lower()
+    if parsed.scheme not in {"http", "https"} or not host or host == "localhost" or host.endswith(".localhost"):
+        return False
+    try:
+        addresses = {ipaddress.ip_address(host)}
+    except ValueError:
+        try:
+            addresses = {
+                ipaddress.ip_address(item[4][0])
+                for item in socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+            }
+        except OSError:
+            return False
+    return bool(addresses) and all(address.is_global for address in addresses)
 
-    return parsed.scheme in {"http", "https"} and bool(parsed.hostname)
+
+def _read_limited_html(
+    client: httpx.Client,
+    url: str,
+    *,
+    params: dict[str, str] | None = None,
+    max_bytes: int = 1_000_000,
+) -> tuple[str, str] | None:
+    with client.stream("GET", url, params=params) as response:
+        response.raise_for_status()
+        content_type = response.headers.get("content-type", "")
+        if "text/html" not in content_type:
+            return None
+        content_length = response.headers.get("content-length")
+        if content_length and int(content_length) > max_bytes:
+            return content_type, ""
+        body = bytearray()
+        for chunk in response.iter_bytes(8192):
+            if len(body) + len(chunk) > max_bytes:
+                body.extend(chunk[: max_bytes - len(body)])
+                break
+            body.extend(chunk)
+        return content_type, body.decode(response.encoding or "utf-8", errors="replace")
 
 
 def deepSearch(query : str, max_results : int = 5, pages_to_fetch : int = 3) -> str:
 
     """Search the web, read a bounded set of result pages, and return sourced notes."""
-    if not query.strip():
+    query = query.strip()
+    if not query:
 
         return "Please provide a non-empty research query."
+
+    query = query[:500]
+    max_results = max(1, min(int(max_results), 10))
+    pages_to_fetch = max(0, min(int(pages_to_fetch), 5))
 
     logger.info("Agent started deep web search")
 
@@ -141,15 +185,25 @@ def deepSearch(query : str, max_results : int = 5, pages_to_fetch : int = 3) -> 
     
     try:
         
-        with httpx.Client(timeout = 12.0, follow_redirects = False, headers = headers) as client:
+        with httpx.Client(
+            timeout=httpx.Timeout(8.0, connect=4.0),
+            follow_redirects=False,
+            headers=headers,
+            limits=httpx.Limits(max_connections=4, max_keepalive_connections=2),
+        ) as client:
 
-            response = client.get("https://html.duckduckgo.com/html/", params = {"q": query})
-
-            response.raise_for_status()
+            search_response = _read_limited_html(
+                client,
+                "https://html.duckduckgo.com/html/",
+                params={"q": query},
+                max_bytes=2_000_000,
+            )
+            if search_response is None or not search_response[1]:
+                return "The search response was empty, too large, or not HTML."
 
             parser = _SearchResultsParser()
 
-            parser.feed(response.text)
+            parser.feed(search_response[1])
 
             results = parser.results[:max_results]
 
@@ -186,16 +240,13 @@ def deepSearch(query : str, max_results : int = 5, pages_to_fetch : int = 3) -> 
                 if index <= pages_to_fetch:
                     
                     try:
-                        page_response = client.get(url)
-                        
-                        page_response.raise_for_status()
-                        content_type = page_response.headers.get("content-type", "")
+                        page_response = _read_limited_html(client, url)
 
-                        if "text/html" in content_type:
+                        if page_response is not None and page_response[1]:
 
                             page_parser = _PageTextParser()
 
-                            page_parser.feed(page_response.text)
+                            page_parser.feed(page_response[1])
 
                             page_text = " ".join(page_parser.parts)[:3500]
 

@@ -26,6 +26,14 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
     final List<Map<String, dynamic>> _chatSessions = [];
     int? _currentChatId;
     String _currentChatTitle = 'Untitled Chat';
+    final StreamController<PermissionRequest> _permissionRequestController =
+        StreamController<PermissionRequest>.broadcast();
+
+    Stream<PermissionRequest> get permissionRequestStream =>
+        _permissionRequestController.stream;
+
+    Future<void> answerPermission(PermissionRequest request, bool approved) =>
+        _backendClient.answerPermission(request.requestId, approved);
 
     StreamSubscription<ConnectionStatus>? _connectionSub;
     StreamSubscription<BackendEvent>? _eventSub;
@@ -295,10 +303,6 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
         _streamingSubtitle = '';
         _setAssistantState(AssistantState.thinking);
 
-        if (_currentChatId != null) {
-            _backendClient.saveChatMessage(_currentChatId!, 'user', trimmed);
-        }
-
         if (_connectionStatus == ConnectionStatus.offline) {
             await reconnect();
             if (_connectionStatus == ConnectionStatus.offline) {
@@ -309,7 +313,7 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
             }
         }
 
-        await _backendClient.sendPrompt(trimmed);
+        await _backendClient.sendPrompt(trimmed, chatId: _currentChatId);
     }
 
     /// Alias for sending message from chat panel input bar.
@@ -448,13 +452,6 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
         if (index != -1) {
             final existing = _messages[index];
             _messages[index] = existing.copyWith(isStreaming: false);
-            if (_currentChatId != null && existing.content.isNotEmpty) {
-                _backendClient.saveChatMessage(
-                    _currentChatId!,
-                    'assistant',
-                    existing.content,
-                );
-            }
         }
         _activeStreamingMessageId = null;
     }
@@ -493,6 +490,9 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
         });
 
         _eventSub = _backendClient.eventStream.listen((event) {
+            if (event.permissionRequest != null) {
+                _permissionRequestController.add(event.permissionRequest!);
+            }
             if (event.toolActivity != null) {
                 _activeTool = event.toolActivity;
                 notifyListeners();
@@ -566,6 +566,7 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
         _amplitudeSub?.cancel();
         _speechSub?.cancel();
         _speakingDoneSub?.cancel();
+        _permissionRequestController.close();
         _voiceService.dispose();
         _backendClient.dispose();
         super.dispose();

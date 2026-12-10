@@ -59,7 +59,7 @@ The agent parses slash commands entered at the `User : ` prompt via `source/cli/
 |---|---|---|
 | `/help` | `commands.help` | Lists all available slash commands and usage help. |
 | `/status` | `commands.status` | Displays the current runtime health and operational status. |
-| `/tools` | `commands.tools` | Renders an animated live table of all 22 active agent tools. |
+| `/tools` | `commands.tools` | Renders an animated live table of all 23 active agent tools. |
 | `/version` | `commands.version` | Displays the release version (**v1.2**), maintainer (**Aurion-Dev**), active provider, active model, and tool count. |
 | `/exit` | `commands.exit` | Gracefully closes the interactive agent session. |
 | `/clear` | `commands.clear` | Clears the terminal screen buffer. |
@@ -102,5 +102,5 @@ Galaxy AI Agent registers system-wide global hotkeys via `source/constants/keybo
 ## 🔗 Cross-Document Reference
 - [Architecture Guide](architecture.md) — Process model and keyboard thread architecture
 - [Installation Guide](installation.md) — Dependencies needed for keyboard handling
-- [Tools Reference](tools.md) — Details on the `typing_tool` and `commands_executor`
+- [Tools Reference](tools.md) — Details on the `typing_text` and `commands_executor`
 - [API Reference](api.md) — Interacting with the agent without the CLI

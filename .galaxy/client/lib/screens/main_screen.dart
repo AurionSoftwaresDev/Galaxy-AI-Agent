@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -6,6 +8,7 @@ import '../state/assistant_controller.dart';
 import '../widgets/ai_orb.dart';
 import '../widgets/chat_panel.dart';
 import '../widgets/error_banner.dart';
+import '../widgets/permission_dialog.dart';
 import '../widgets/settings_dialog.dart';
 import '../widgets/tool_activity_indicator.dart';
 import '../widgets/waveform_visualizer.dart';
@@ -29,11 +32,15 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
     final FocusNode _keyboardFocusNode = FocusNode();
     bool _isChatInputFocused = false;
+    StreamSubscription<PermissionRequest>? _permissionSub;
 
     @override
     void initState() {
         super.initState();
         HardwareKeyboard.instance.addHandler(_handleHardwareKey);
+        _permissionSub = widget.controller.permissionRequestStream.listen(
+            _showPermissionDialog,
+        );
         WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) {
                 _keyboardFocusNode.requestFocus();
@@ -45,8 +52,30 @@ class _MainScreenState extends State<MainScreen> {
     @override
     void dispose() {
         HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
+        _permissionSub?.cancel();
         _keyboardFocusNode.dispose();
         super.dispose();
+    }
+
+    Future<void> _showPermissionDialog(PermissionRequest request) async {
+        if (!mounted) {
+            await widget.controller.answerPermission(request, false);
+            return;
+        }
+        var answered = false;
+        await showDialog<void>(
+            context: context,
+            barrierDismissible: false,
+            builder: (dialogContext) => PermissionDialog(
+                request: request,
+                onDecision: (approved) async {
+                    if (answered) return;
+                    answered = true;
+                    Navigator.of(dialogContext).pop();
+                    await widget.controller.answerPermission(request, approved);
+                },
+            ),
+        );
     }
 
     void _focusVoiceStage() {

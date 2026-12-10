@@ -30,14 +30,10 @@ def handleAgentShortcuts(shortcut):
 
     if shortcut == f"{KEY_MODIFIER}+alt+shift+c": startAgent(mode = "chatMode")
 
-    if shortcut in (f"{KEY_MODIFIER}+alt+r", f"{KEY_MODIFIER}+alt+shift+r"):
+    if shortcut in (f"{KEY_MODIFIER}+alt+r", f"{KEY_MODIFIER}+alt+shift+r") and not requestSpeechStop():
 
         # Pressed while a recording is running -> finish that recording instead of restarting
-        if not requestSpeechStop():
 
-            startAgent(mode = "speakMode")
+        startAgent(mode = "speakMode")
 
     if shortcut == f"{KEY_MODIFIER}+alt+s": requestSpeechStop()
-    
-
-        

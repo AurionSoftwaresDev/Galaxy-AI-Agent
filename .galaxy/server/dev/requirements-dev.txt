@@ -1,0 +1,9 @@
+
+-r requirements.txt
+
+# Code formatting
+yapf==0.43.0
+libcst==1.9.0
+
+# Development tools
+ruff==0.17.7

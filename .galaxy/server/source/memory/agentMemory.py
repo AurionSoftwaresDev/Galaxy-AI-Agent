@@ -1,4 +1,3 @@
-from functools import cache
 import sqlite3
 from typing import Any
 

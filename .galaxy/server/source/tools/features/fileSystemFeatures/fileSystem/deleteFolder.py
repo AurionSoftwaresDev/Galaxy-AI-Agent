@@ -3,6 +3,7 @@ import shutil
 from pathlib import Path
 
 from source.security.permissionManager import PermissionManager
+from source.tools.filesystemSafety import ensure_allowed_path
 from source.utils.logger import logger
 from source.utils.Terminal.TerminalContextShared import terminalUI
 
@@ -17,7 +18,7 @@ def deleteFolder(
 
     permissionManager = PermissionManager(
         data = {
-            "tool_name": "delete_file",
+            "tool_name": "delete_folder",
             "title": "Agent Wants To Delete A Folder :",
             "details": f"\"{ folderPath }/{ folderName }\""
         },
@@ -34,7 +35,10 @@ def deleteFolder(
             indent = 4
         )
 
-    path = Path(folderPath) / folderName
+    try:
+        path = ensure_allowed_path(Path(folderPath) / folderName)
+    except PermissionError as exception:
+        return json.dumps({"Status": "Path Not Allowed", "Error": str(exception)}, indent=2)
 
     try:
 

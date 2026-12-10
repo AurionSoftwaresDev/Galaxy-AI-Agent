@@ -1,4 +1,5 @@
 import webbrowser
+from urllib.parse import urlparse
 
 from langchain_core.tools import StructuredTool, tool
 
@@ -34,6 +35,9 @@ from source.utils.logger import logger
 def openDefaultBrowserTool(url : str):
 
     logger.info("AI Agent Called open_browser Tool...")
+
+    if urlparse(url).scheme.lower() not in {"http", "https"}:
+        return "Only HTTP and HTTPS web addresses can be opened."
 
     webbrowser.open(url)
 

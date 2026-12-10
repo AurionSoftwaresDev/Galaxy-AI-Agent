@@ -142,7 +142,7 @@ class HttpWebSocketBackendClient implements BackendClient {
     }
 
     @override
-    Future<void> sendPrompt(String prompt) async {
+    Future<void> sendPrompt(String prompt, {int? chatId}) async {
         if (_isDisposed) return;
         final trimmed = prompt.trim();
         if (trimmed.isEmpty) return;
@@ -150,7 +150,7 @@ class HttpWebSocketBackendClient implements BackendClient {
         // Primary path: stream via `WS /ws/assistant` (`agentWebSocketController.py`)
         if (_wsChannel != null && _isWebSocketReady) {
             try {
-                final payload = jsonEncode({'content': trimmed});
+                final payload = jsonEncode({'content': trimmed, 'chat_id': chatId});
                 _wsChannel!.sink.add(payload);
                 return;
             } catch (_) {
@@ -159,10 +159,19 @@ class HttpWebSocketBackendClient implements BackendClient {
         }
 
         // Fallback path: HTTP `POST /agent/generate` (`agentResponse.py`)
-        await _sendPromptViaHttpRest(trimmed);
+        await _sendPromptViaHttpRest(trimmed, chatId: chatId);
     }
 
-    Future<void> _sendPromptViaHttpRest(String prompt) async {
+    @override
+    Future<void> answerPermission(String requestId, bool approved) async {
+        if (_isDisposed || _wsChannel == null || !_isWebSocketReady) return;
+        _wsChannel!.sink.add(jsonEncode({
+            'type': 'permission_response',
+            'payload': {'request_id': requestId, 'approved': approved},
+        }));
+    }
+
+    Future<void> _sendPromptViaHttpRest(String prompt, {int? chatId}) async {
         _emitEvent(
             const BackendEvent(
                 type: BackendEventType.stateChange,
@@ -175,7 +184,7 @@ class HttpWebSocketBackendClient implements BackendClient {
                 .post(
                     _config.generateUri,
                     headers: const {'Content-Type': 'application/json'},
-                    body: jsonEncode({'prompt': prompt}),
+                    body: jsonEncode({'prompt': prompt, 'chat_id': chatId}),
                 )
                 .timeout(_config.requestTimeout);
 

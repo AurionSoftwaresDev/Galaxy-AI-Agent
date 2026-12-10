@@ -18,7 +18,7 @@ Eliminate manual file checks with this single-source documentation map. Every gu
 | 4 | [**REST & WebSocket API**](docs/api.md) | HTTP & Streaming Contracts | • [Health Check (`GET /health`)](docs/api.md#2-health--status)<br/>• [Single Turn Agent (`POST /agent/generate`)](docs/api.md#3-agent-execution-endpoints)<br/>• [WebSocket Streaming (`ws://.../ws/assistant`)](docs/api.md#4-websocket-assistant-controller)<br/>• [Chat Session Management (`/chats/*`)](docs/api.md#5-chat-session-management-chats)<br/>• [Dynamic Provider & Model Switching (`/settings/*`)](docs/api.md#6-provider--settings-endpoints-settings)<br/>• [Server Disconnect (`GET /server/disconnect`)](docs/api.md#7-server-lifecycle-termination-server) |
 | 5 | [**CLI & Hotkeys**](docs/cli.md) | Terminal Interface & Hotkeys | • [Startup Arguments (`server=true`, `agent=true`)](docs/cli.md#1-startup-arguments-startgalaxy)<br/>• [Interactive Terminal Agent (`prompt_toolkit`)](docs/cli.md#2-interactive-terminal-agent-interface)<br/>• [12 Terminal Slash Commands (`/help`, `/tools`, `/change-model`, etc.)](docs/cli.md#3-built-in-slash-commands-12-commands)<br/>• [Global Shortcuts (`Ctrl+Shift+L`, `Ctrl+Alt+Q`, `Ctrl+Alt+R`, `Ctrl+Alt+Shift+C`)](docs/cli.md#5-global-keyboard-shortcuts) |
 | 6 | [**Agent & LLM Engine**](docs/agent.md) | ReAct Loop, Providers & Memory | • [LangChain `create_agent` Mechanics](docs/agent.md#1-agent-engine--react-loop)<br/>• [Provider Abstraction (Gemini, Ollama, Mistral)](docs/agent.md#2-multi-provider-llm-system)<br/>• [Dynamic Model Switcher & Quota Fallback](docs/agent.md#3-dynamic-model-switching--rate-limit-recovery)<br/>• [Dual SQLite Storage Architecture](docs/agent.md#4-dual-memory-architecture) |
-| 7 | [**22 Native Tools & Security**](docs/tools.md) | Tool Catalog & Security Guards | • [Complete 22-Tool Catalog Matrix](docs/tools.md#1-tool-catalog-summary)<br/>• [Filesystem & Archive Tools (8 Tools)](docs/tools.md#file-system-tools)<br/>• [Geospatial Tools (4 Tools)](docs/tools.md#map--geospatial-tools-maplibre-gl-js)<br/>• [Dedicated Browser Tools (3 Tools)](docs/tools.md#browser-tools-galaxy-custom--system)<br/>• [Interactive `PermissionManager` Guard](docs/tools.md#3-permission-manager--interactive-guard) |
+| 7 | [**23 Native Tools & Security**](docs/tools.md) | Tool Catalog & Security Guards | • [Complete 23-Tool Catalog Matrix](docs/tools.md#1-tool-catalog-summary)<br/>• [Filesystem & Archive Tools (8 Tools)](docs/tools.md#file-system-tools)<br/>• [Geospatial Tools (4 Tools)](docs/tools.md#map--geospatial-tools-maplibre-gl-js)<br/>• [Dedicated Browser Tools (3 Tools)](docs/tools.md#browser-tools-galaxy-custom--system)<br/>• [Interactive `PermissionManager` Guard](docs/tools.md#3-permission-manager--interactive-guard) |
 | 8 | [**Galaxy Custom Browser**](docs/browser.md) | PyQt6 / QtWebEngine Subsystem | • [Browser Window & WebEngine Page](docs/browser.md#1-browser-subsystem-architecture)<br/>• [Progressive Line & Animated Toasts](docs/browser.md#2-key-capabilities--user-experience)<br/>• [Tool Integration (`open_own_galaxy_custom_browser`)](docs/browser.md#3-tool-specifications--usage)<br/>• [Configuration & Keyboard Shortcuts](docs/browser.md#4-configuration--styling) |
 | 9 | [**Interactive Map Tools**](docs/map_tools.md) | MapLibre GL JS Integration | • [MapLibre GL JS Architecture](docs/map_tools.md#1-map-architecture)<br/>• [Visualization Modes (Globe, Terrain, 3D Buildings)](docs/map_tools.md#2-visualization-modes--themes)<br/>• [Camera Navigation & Coordinate Markers](docs/map_tools.md#3-tool-signatures--usage)<br/>• [Great-Circle Distance Calculations](docs/map_tools.md#4-calculate_coordinate_distance_on_map) |
 | 10 | [**Build & Packaging**](docs/build.md) | Unified C++ Builder & Release | • [Build Architecture Pipeline](docs/build.md#1-build-architecture)<br/>• [The C++ Builder (`tools/builder/build.cpp`)](docs/build.md#2-the-unified-c-builder-toolsbuilder)<br/>• [Nuitka Server Compilation (`buildServer.sh/bat`)](docs/build.md#3-server-packaging-buildserversh--buildserverbat)<br/>• [Flutter Desktop Release Bundling (`buildAgent.sh/bat`)](docs/build.md#4-client-packaging-buildagentsh--buildagentbat)<br/>• [Running Project Binaries](docs/build.md#5-running-the-project-output) |
@@ -92,7 +92,7 @@ g++ -std=c++17 build.cpp -o build.exe && build.exe
 ```
 
 > **What `build.cpp` does automatically:**
-> 1. Detects Python 3.10+, provisions `.galaxy/server/.venv`, upgrades pip, and installs all `requirements.txt` packages (including `nuitka==4.3.4`).
+> 1. Detects Python 3.10+, provisions `.galaxy/server/.venv`, upgrades pip, and installs all `requirements.txt` packages (including the pinned Nuitka version).
 > 2. Compiles the standalone server & terminal agent binary via Nuitka into `build/server_cli_launcher`.
 > 3. Resolves Flutter client dependencies and compiles the native desktop release bundle into `build/`.
 > 
@@ -144,8 +144,8 @@ flowchart TD
             Agent["ReAct Agent (create_agent)"]
             Provider["LLM Provider (Gemini / Ollama / Mistral)"]
             ModelWatcher["Model Switcher & Quota Watcher"]
-            Tools["22 Built-in Native Tools"]
-            PermMgr["PermissionManager (Terminal Prompt)"]
+            Tools["23 Built-in Native Tools"]
+            PermMgr["PermissionManager (Flutter / Terminal Approval)"]
             BrowserContext["Browser Controller (browser.py)"]
             MapContext["MapLibre GL JS Shared Context"]
         end
@@ -184,21 +184,21 @@ All 23 tools are registered in `source/agent/agentTools.py` and exposed to the m
 | Tool Identifier | Category | Purpose | Security Gate |
 |---|---|---|:---:|
 | `fetch_current_datetime` | System Info | ISO timestamp, localized time & day | Autonomous |
-| `web_search` | News | Google News search for recent and date-specific news | Autonomous |
+| `fetching_news` | News | Google News search for recent and date-specific news | Autonomous |
 | `deep_search` | Research | Multi-source web search and page reading | Autonomous |
-| `send_email` | Communication | Outgoing SMTP email dispatch | Autonomous |
-| `typing_tool` | Automation | Keyboard & terminal typing simulation | Autonomous |
+| `send_email` | Communication | Outgoing SMTP email dispatch | Approval required |
+| `typing_text` | Automation | Keyboard input into the active application | Approval required |
 | `inspect_user_system` | Diagnostics | CPU, RAM, platform & OS version report | Autonomous |
 | `create_file` | File System | Creates UTF-8 file with directory parents | Autonomous |
 | `read_file` | File System | Reads and encodes text files into prompt | Autonomous |
-| `delete_file` | File System | Deletes targeted file from filesystem | Autonomous |
+| `delete_file` | File System | Deletes targeted file from filesystem | Approval required |
 | `create_folder` | File System | Creates recursive folder paths | Autonomous |
-| `delete_folder` | File System | Recursively deletes folder trees | Autonomous |
+| `delete_folder` | File System | Deletes folder trees | Approval required |
 | `build_file_system_tree` | File System | Generates visual directory tree view | Autonomous |
 | `archive_compressor` | Archiving | Compresses folders into zip, tar, gztar | Autonomous |
-| `archive_extractor` | Archiving | Extracts archives into target directories | Autonomous |
+| `archive_extractor` | Archiving | Extracts archives into target directories | Approval required |
 | `launch_application` | OS Desktop | Cross-platform desktop application launch | Autonomous |
-| `commands_executor` | Shell / Terminal | Executes shell commands in `/bin/bash` or `cmd.exe` | **Interactive Prompt (PermissionManager)** |
+| `commands_executor` | Shell / Terminal | Executes shell commands in `/bin/bash` or `cmd.exe` | **Flutter / Terminal approval** |
 | `open_map` | Geospatial | Opens MapLibre GL JS interactive 3D map | Autonomous |
 | `fly_to_location_on_map` | Geospatial | Smooth camera flight to lat/long coordinates | Autonomous |
 | `add_marker_on_coordinate_on_map` | Geospatial | Places visual pin markers at coordinate points | Autonomous |

@@ -84,8 +84,9 @@ This guide addresses common setup errors, runtime exceptions, quota limits, and 
 ### Symptom: `ToolExecutionError: User denied permission to execute shell command`
 - **Cause**: The `commands_executor` tool requires explicit approval via `PermissionManager`.
 - **Resolution**:
-  - In the interactive terminal, press `y` and `Enter` when prompted.
-  - In automated/scripted environments, execute shell operations before invoking the agent.
+  - In Flutter, review the operation in the approval dialog and choose **Allow** or **Deny**.
+  - In the interactive terminal, choose **Allow** or **Deny** in the terminal prompt.
+  - If no approval interface is connected or the request times out, the operation is denied.
 
 ---
 

@@ -3,7 +3,6 @@ from langchain_core.tools import StructuredTool
 from source.models.toolModels.deepSearchModel import DeepSearchSchema
 from source.tools.features.deepSearch import deepSearch
 
-
 deepSearchTool : StructuredTool = StructuredTool.from_function(
     func = deepSearch,
     name = "deep_search",

@@ -15,19 +15,19 @@ from rich.console import Console
 
 from source.speech import speechState
 from source.speech.audioRecorder import (
-    AudioUnavailableError, 
-    checkMicrophone, 
-    recordUtterance
+    AudioUnavailableError,
+    checkMicrophone,
+    recordUtterance,
 )
 from source.speech.confirmation import ConfirmationDecision, confirmTranscript
 from source.speech.speechChatHistory import SpeechChatHistory
 from source.speech.speechConfig import SpeechConfig, loadSpeechConfig
 from source.speech.textToSpeech import installHint, isTextToSpeechAvailable, speak
 from source.speech.transcriber import (
-    RawTranscript, 
-    SpeechModelUnavailableError, 
-    loadModel, 
-    transcribe
+    RawTranscript,
+    SpeechModelUnavailableError,
+    loadModel,
+    transcribe,
 )
 from source.speech.transcriptPolisher import polishTranscript
 from source.utils.logger import logger

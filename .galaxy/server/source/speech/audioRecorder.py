@@ -196,11 +196,10 @@ def recordUtterance(config : SpeechConfig):
     audio = numpy.concatenate(chunks).astype("float32")
 
     # An explicit manual stop never has "heardSpeech" gating - the user decided.
-    if speechSamples / config.sampleRate < config.minSpeechSeconds and not heardSpeech:
+    if float(numpy.max(numpy.abs(audio))) < 0.02 and speechSamples / config.sampleRate < config.minSpeechSeconds and not heardSpeech :
 
         # Still return audio if it is non-trivial; Whisper's VAD filters silence.
-        if float(numpy.max(numpy.abs(audio))) < 0.02:
 
-            return None
+        return None
 
     return audio

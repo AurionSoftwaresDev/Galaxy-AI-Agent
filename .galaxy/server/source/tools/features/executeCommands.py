@@ -1,5 +1,8 @@
 import json
+import os
 import platform
+import queue
+import signal
 import subprocess
 import threading
 import uuid
@@ -24,6 +27,9 @@ class CommandExecutor:
         self.process = self._createProcess()
 
         self.stdoutLock = threading.Lock()
+        self.currentDirectory = os.getcwd()
+        self.timeoutSeconds = 45
+        self.maxOutputCharacters = 64_000
 
     def _createProcess(self):
 
@@ -41,13 +47,19 @@ class CommandExecutor:
                 "/bin/bash"
             ]
 
+        popen_options = {}
+        if self.isWindows:
+            popen_options["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+        else:
+            popen_options["start_new_session"] = True
         return subprocess.Popen(
             args    =   shellCommand,
             stdin   =   subprocess.PIPE,
             stdout  =   subprocess.PIPE,
             stderr  =   subprocess.STDOUT,
             text    =   True,
-            bufsize =   1
+            bufsize =   1,
+            **popen_options,
         )
 
     def _createMarker(self) -> str:
@@ -76,15 +88,16 @@ class CommandExecutor:
 
         self.process.stdin.flush()
 
-    def _readUntilMarker(self, marker : str) -> tuple[list[str], int | None]:
+    def _readUntilMarker(self, marker: str, outputStream) -> tuple[list[str], int | None]:
 
         output = []
+        outputSize = 0
 
         exitCode = None
 
         while True:
 
-            line = self.process.stdout.readline()
+            line = outputStream.readline()
 
             if not line:
 
@@ -109,8 +122,12 @@ class CommandExecutor:
             line = self._cleanOutputLine(line)
 
             if line is not None:
-
-                output.append(line)
+                if outputSize < self.maxOutputCharacters:
+                    clipped = line[: self.maxOutputCharacters - outputSize]
+                    output.append(clipped)
+                    outputSize += len(clipped)
+                elif not output or output[-1] != "[Output truncated at 64,000 characters]":
+                    output.append("[Output truncated at 64,000 characters]")
 
         return output, exitCode
 
@@ -152,7 +169,10 @@ class CommandExecutor:
                 
                 currentDirectory.append(line)
 
-        return "\n".join(currentDirectory).strip()
+        resolved = "\n".join(currentDirectory).strip()
+        if resolved:
+            self.currentDirectory = resolved
+        return self.currentDirectory
 
     def _executeCommand(self, command : str) -> dict:
 
@@ -173,7 +193,42 @@ class CommandExecutor:
         self.process.stdin.write(wrappedCommand)
         self.process.stdin.flush()
 
-        output, exitCode = self._readUntilMarker(marker = marker)
+        result_queue: queue.Queue[tuple[list[str], int | None]] = queue.Queue(maxsize=1)
+        process = self.process
+        reader = threading.Thread(
+            target=lambda: result_queue.put(self._readUntilMarker(marker=marker, outputStream=process.stdout)),
+            daemon=True,
+        )
+        reader.start()
+        reader.join(timeout=self.timeoutSeconds)
+        if reader.is_alive():
+            if self.isWindows:
+                try:
+                    subprocess.run(
+                        ["taskkill", "/T", "/F", "/PID", str(self.process.pid)],
+                        capture_output=True,
+                        timeout=5,
+                        check=False,
+                    )
+                except (OSError, subprocess.TimeoutExpired):
+                    self.process.kill()
+            else:
+                try:
+                    os.killpg(self.process.pid, signal.SIGKILL)
+                except OSError:
+                    self.process.kill()
+            self.process.wait(timeout=5)
+            reader.join(timeout=1)
+            self.process = self._createProcess()
+            self.currentDirectory = os.getcwd()
+            return {
+                "Command": command,
+                "Current Directory": self.currentDirectory,
+                "Success": False,
+                "Exit Code": None,
+                "Command Output": f"Command timed out after {self.timeoutSeconds} seconds.",
+            }
+        output, exitCode = result_queue.get_nowait()
 
         currentDirectory = self._getCurrentDirectory()
 
@@ -274,7 +329,7 @@ def commandsExecutor(commands : list[str]):
             "details": commands
         },
         beforePrompt = terminalUI.pause,
-        afterPrompt = terminalUI.resume()
+        afterPrompt = terminalUI.resume
     )
 
     userPermission = permissionManager.askPermission()

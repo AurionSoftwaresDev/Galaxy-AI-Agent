@@ -4,6 +4,7 @@ import time
 from langchain_core.tools import tool
 
 from source.models.toolModels.TypingModel import TypingModel
+from source.security.permissionManager import PermissionManager
 from source.utils.logger import logger
 
 # Try to import PyAutoGUI for OS-level GUI control
@@ -52,9 +53,20 @@ def typingTool(text : str, wait_time: float = 3.0) -> str:
     delay: float = 0.05
 
     logger.info("AI Agent Called typing_text Tool...")
+
+    permission = PermissionManager(data={
+        "tool_name": "typing_text",
+        "title": "Galaxy AI wants to type into the active application",
+        "details": text[:2_000],
+    }).askPermission()
+    if not permission is True:
+        return json.dumps(permission, indent=2)
+
+    if len(text) > 10_000:
+        return json.dumps({"Status": "Failed", "Reason": "Typing request exceeds 10,000 characters."})
     
     # Internal delay to allow user to focus on the target window
-    time.sleep(wait_time)
+    time.sleep(max(0.0, min(wait_time, 15.0)))
 
     # Strategy 1: Attempt using PyAutoGUI
     if HAS_PYAUTOGUI:

@@ -1,5 +1,4 @@
 import asyncio
-from functools import cache
 import sys
 import warnings
 
@@ -138,7 +137,7 @@ async def runAgentTurn(userPrompt : str) -> str:
             "role": message["role"],
             "content": message["content"]
         }
-        for message in oldHistory
+        for message in oldHistory[-40:]
     ]
 
     messages.append(

@@ -1,20 +1,17 @@
-import ctypes
 import os
 import shlex
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
-import time
 from typing import Any
 
 from source.config.RootPaths import BACKEND_PATH, ICON_PATH
 from source.utils.logger import logger
 from source.utils.Terminal.terminalUtils import (
-    setWindowsTaskbarIcon,
+    launchMacOSCustomAppBundle,
     registerLinuxDesktopEntry,
-    launchMacOSCustomAppBundle
+    setWindowsTaskbarIcon,
 )
 
 

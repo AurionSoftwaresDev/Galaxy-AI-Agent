@@ -1,6 +1,5 @@
 import os
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -31,38 +30,8 @@ def findCompressorRarEngine():
 
         return localBin
 
-    logger.info("AI Agent Rar Configuring Background Compression Binaries... Please wait.")
-
-    os.makedirs(name = localRarPath, exist_ok = True)
-
-    if currentPlatform == "linux" or currentPlatform == "linux2":
-
-        subprocess.run(
-            args = ["sudo", "apt-get", "-y", "update"], 
-            stdout = subprocess.DEVNULL, 
-            stderr = subprocess.DEVNULL,
-            check = False
-        )
-
-        subprocess.run(
-            args = ["sudo", "apt-get", "-y", "install", "rar"], 
-            check = False, 
-            stdout = subprocess.DEVNULL
-        )
-
-        return "rar"
-        
-    elif currentPlatform == "darwin": 
-
-        if shutil.which("brew"):
-
-            subprocess.run(
-                args = ["brew", "install", "cask", "rar"], 
-                check = False, 
-                stdout = subprocess.DEVNULL
-            )
-
-            return "rar"
+    logger.warning("RAR compression is unavailable: install a RAR utility to enable it.")
+    return None
                 
 def validatePathLastName(outputPath : str, outputName : str) -> str:
 
@@ -131,54 +100,7 @@ def findExtractorRarEngine():
 
         return localBin
 
-    logger.info("AI Agent Configuring Background Unrar Binaries... Please wait.")
-
-    os.makedirs(name = localRarPath, exist_ok = True)
-
-    try:
-
-        if currentPlatform in ["linux", "linux2"]:
-
-            subprocess.run(
-                args = ["sudo", "apt-get", "-y", "update"], 
-                stdout = subprocess.DEVNULL, 
-                stderr = subprocess.DEVNULL,
-                check = True
-            )
-            
-            process = subprocess.run(
-                args = ["sudo", "apt-get", "-y", "install", "unrar"], 
-                stdout = subprocess.DEVNULL, 
-                stderr = subprocess.DEVNULL,
-                check = True
-            )
-
-            if process.returncode != 0:
-
-                subprocess.run(
-                    args = ["sudo", "apt-get", "-y", "install", "unrar-free"], 
-                    check = True, 
-                    stdout = subprocess.DEVNULL
-                )
-            
-            return "unrar"
-            
-        elif currentPlatform == "darwin":
-            
-            if shutil.which("brew"):
-
-                subprocess.run(
-                    args = ["brew", "install", "unrar"], 
-                    check = True, 
-                    stdout = subprocess.DEVNULL
-                )
-
-                return "unrar"
-            
-    except Exception as exception:
-
-        logger.exception(f"Failed To Auto-Configure Unrar Engine : { exception }")
-        
+    logger.warning("RAR extraction is unavailable: install an UnRAR utility to enable it.")
     return None
 
 def extractNameOrPath(

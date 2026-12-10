@@ -101,7 +101,7 @@ cd tools/builder
 1. Calls `scripts/server/buildServer.[sh|bat]`:
    - Checks Python 3.10+ installation.
    - Automatically provisions `.galaxy/server/.venv`.
-   - Upgrades `pip` and installs all packages from `requirements.txt` (including `nuitka==4.3.4`).
+   - Upgrades `pip` and installs all packages pinned in `requirements.txt`.
    - Compiles standalone server executable via Nuitka into `build/server_cli_launcher`.
 2. Calls `scripts/client/buildAgent.[sh|bat]`:
    - Checks Flutter SDK installation and desktop engine support.
