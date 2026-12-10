@@ -7,6 +7,7 @@ from source.tools.BrowserTool import (
 )
 from source.tools.commandsExecutorTool import commandsExecutorTool
 from source.tools.datetimeFetchingTool import fetchCurrentDateTimeTool
+from source.tools.deepSearchTool import deepSearchTool
 from source.tools.fileSystem.archive.archiveCompressorTool import archiveCompressorTool
 from source.tools.fileSystem.archive.archiveExtractorTool import archiveExtractorTool
 from source.tools.fileSystem.buildFileSystemTreeTool import buildFileSystemTreeTool
@@ -30,6 +31,7 @@ from source.tools.webSearchTool import webSearchTool
 AGENT_TOOLS : list[BaseTool | StructuredTool] = [
     fetchCurrentDateTimeTool,
     webSearchTool,
+    deepSearchTool,
     sendEmailTool,
     typingTool,
     inspectUserSystemTool,

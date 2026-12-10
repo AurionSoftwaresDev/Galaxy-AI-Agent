@@ -212,7 +212,7 @@ Loads all historical messages for a specific chat ID.
       "id": 2,
       "chat_id": 2,
       "role": "assistant",
-      "content": "All 22 agent tools and the custom Galaxy Browser are active.",
+      "content": "All 23 agent tools and the custom Galaxy Browser are active.",
       "created_at": "2026-12-03 04:35:15"
     }
   ]

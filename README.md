@@ -1,6 +1,6 @@
 # Galaxy AI Agent — Master Documentation & Project Hub
 
-An extensible, cross-platform personal AI desktop agent and local server ecosystem built with **FastAPI**, **LangChain**, and **Flutter Desktop**. Galaxy AI integrates a local agent runtime with multi-provider LLM support (Google Gemini, local Ollama, Mistral AI), **22 native operating-system automation, geospatial & dedicated browser tools**, interactive permission guards, persistent SQLite session memory, and real-time streaming WebSocket communication.
+An extensible, cross-platform personal AI desktop agent and local server ecosystem built with **FastAPI**, **LangChain**, and **Flutter Desktop**. Galaxy AI integrates a local agent runtime with multi-provider LLM support (Google Gemini, local Ollama, Mistral AI), **23 native operating-system automation, search, geospatial & dedicated browser tools**, interactive permission guards, persistent SQLite session memory, and real-time streaming WebSocket communication.
 
 > **Single-Source Documentation Control**: This root `README.md` serves as the central connection hub for the entire project. All technical guides in [`docs/`](docs/) are cataloged, summarized, and directly linked from this file, with reverse navigation breadcrumbs in every document.
 
@@ -35,7 +35,7 @@ Use this matrix to instantly jump to the exact document for common tasks without
 | **Build everything with a single command** | [Setup & One-Command Build](#setup--project-run-one-command-build) & [`docs/build.md`](docs/build.md#2-the-unified-c-builder-toolsbuilder) |
 | **Generate or copy API keys for `.env` (Gemini, Mistral, SMTP)** | [Google AI Studio Keys](https://aistudio.google.com/app/apikey) • [Mistral Keys](https://console.mistral.ai/api-keys/) • [Gmail App Passwords](https://myaccount.google.com/apppasswords) • [`docs/configuration.md`](docs/configuration.md#quick-direct-links--generate--copy-api-keys) |
 | **Inspect or call the streaming WebSocket endpoint** | [`docs/api.md`](docs/api.md#4-websocket-assistant-controller) |
-| **Inspect all 22 built-in desktop agent tools** | [`docs/tools.md`](docs/tools.md#1-tool-catalog-summary) |
+| **Inspect all 23 built-in desktop agent tools** | [`docs/tools.md`](docs/tools.md#1-tool-catalog-summary) |
 | **Learn about Galaxy's custom dedicated browser** | [`docs/browser.md`](docs/browser.md) & [`docs/tools.md`](docs/tools.md#browser-tools-galaxy-custom--system) |
 | **Learn about the 4 MapLibre GL JS 3D map tools** | [`docs/map_tools.md`](docs/map_tools.md) & [`docs/tools.md`](docs/tools.md#map--geospatial-tools-maplibre-gl-js) |
 | **Understand the interactive shell permission prompt** | [`docs/tools.md`](docs/tools.md#3-permission-manager--interactive-guard) |
@@ -177,14 +177,15 @@ For complete technical specifications on dataflows, sequence diagrams, and proce
 
 ---
 
-## 🛠️ Built-in Agent Tools (22 Tools)
+## 🛠️ Built-in Agent Tools (23 Tools)
 
-All 22 tools are registered in `source/agent/agentTools.py` and exposed to the model. Detailed schemas are available in the [**Tools Reference**](docs/tools.md), [**Custom Browser Guide**](docs/browser.md), and [**Map Tools Guide**](docs/map_tools.md):
+All 23 tools are registered in `source/agent/agentTools.py` and exposed to the model. Detailed schemas are available in the [**Tools Reference**](docs/tools.md), [**Custom Browser Guide**](docs/browser.md), and [**Map Tools Guide**](docs/map_tools.md):
 
 | Tool Identifier | Category | Purpose | Security Gate |
 |---|---|---|:---:|
 | `fetch_current_datetime` | System Info | ISO timestamp, localized time & day | Autonomous |
-| `web_search` | Search | DuckDuckGo web search & scraper | Autonomous |
+| `web_search` | News | Google News search for recent and date-specific news | Autonomous |
+| `deep_search` | Research | Multi-source web search and page reading | Autonomous |
 | `send_email` | Communication | Outgoing SMTP email dispatch | Autonomous |
 | `typing_tool` | Automation | Keyboard & terminal typing simulation | Autonomous |
 | `inspect_user_system` | Diagnostics | CPU, RAM, platform & OS version report | Autonomous |
@@ -220,7 +221,7 @@ All 22 tools are registered in `source/agent/agentTools.py` and exposed to the m
 │   ├── api.md                   # REST endpoints & WebSocket streaming specs
 │   ├── cli.md                   # Launch arguments, 12 slash commands & hotkeys
 │   ├── agent.md                 # LangChain ReAct loop, model switching & providers
-│   ├── tools.md                 # 22 agent tools & PermissionManager
+│   ├── tools.md                 # 23 agent tools & PermissionManager
 │   ├── browser.md               # Galaxy Custom Browser (PyQt6 / QtWebEngine)
 │   ├── map_tools.md             # MapLibre GL JS 3D map tools & coordinate system
 │   ├── build.md                 # Unified C++ build system documentation
@@ -241,7 +242,7 @@ All 22 tools are registered in `source/agent/agentTools.py` and exposed to the m
 │           ├── provider/        # Multi-provider LLM abstraction (Gemini, Ollama, Mistral)
 │           ├── routes/          # API route definitions (/agent, /chats, /settings, /server)
 │           ├── security/        # PermissionManager interactive guard
-│           └── tools/           # 22 native system, geospatial & browser tools
+│           └── tools/           # 23 native system, research, geospatial & browser tools
 │
 ├── scripts/                     # Platform build scripts
 │   ├── server/                  # buildServer.sh / buildServer.bat

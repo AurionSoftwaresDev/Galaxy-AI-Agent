@@ -130,6 +130,6 @@ If an active model exhausts its API quota (HTTP 429, `ResourceExhausted`, `TooMa
 
 ## 🔗 Cross-Document Reference
 - [Architecture Guide](architecture.md) — System-wide component structure
-- [Tools Reference](tools.md) — Detailed catalog of all 22 agent tools
+- [Tools Reference](tools.md) — Detailed catalog of all 23 agent tools
 - [API Reference](api.md) — Endpoints for model and provider switching
 - [Configuration Guide](configuration.md) — API keys and database parameters

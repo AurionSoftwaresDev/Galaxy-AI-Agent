@@ -221,6 +221,6 @@ CREATE INDEX IF NOT EXISTS idx_messages_chat_id ON messages(chat_id);
 ## 🔗 Cross-Document Reference
 - [Configuration Guide](configuration.md) — Database file paths and logging conventions
 - [API Reference](api.md) — REST endpoints and WebSocket protocol
-- [Tools Reference](tools.md) — All 22 native tools and security permissions
+- [Tools Reference](tools.md) — All 23 native tools and security permissions
 - [Custom Browser Guide](browser.md) — Galaxy Browser architecture
 - [CLI Reference](cli.md) — Command-line interface and keyboard shortcuts

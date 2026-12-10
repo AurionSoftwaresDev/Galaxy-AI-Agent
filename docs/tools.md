@@ -2,7 +2,7 @@
 
 > **Galaxy AI Documentation Hub**: [🏠 Root README / Master Index](../README.md) • [📂 Docs Directory](./)
 
-Galaxy AI Agent equips the LLM with **22 native desktop, system, geospatial, and browser tools** registered in `source/agent/agentTools.py`. This document covers tool signatures, execution mechanics, parameters, and security controls.
+Galaxy AI Agent equips the LLM with **23 native desktop, system, geospatial, and browser tools** registered in `source/agent/agentTools.py`. This document covers tool signatures, execution mechanics, parameters, and security controls.
 
 ---
 
@@ -32,6 +32,7 @@ Galaxy AI Agent equips the LLM with **22 native desktop, system, geospatial, and
 | 20 | Open Galaxy Browser | `open_own_galaxy_custom_browser` | Dedicated Browser | Autonomous |
 | 21 | Close Galaxy Browser | `close_own_galaxy_custom_browser` | Dedicated Browser | Autonomous |
 | 22 | Open Default Browser | `open_default_browser` | System Browser | Autonomous |
+| 23 | Deep Search | `deep_search` | Information Retrieval | Autonomous |
 
 ---
 
@@ -52,6 +53,15 @@ Galaxy AI Agent equips the LLM with **22 native desktop, system, geospatial, and
   - `query` (str): Search phrase or question.
   - `max_results` (int, default: 5): Maximum number of search snippets to return.
 - **Output**: Formatted text summary of top search results with page URLs.
+
+#### 3. `deep_search`
+- **File**: `source/tools/deepSearchTool.py` -> `source/tools/features/deepSearch.py`
+- **Purpose**: Searches the web, reads a bounded number of result pages, and returns research notes with source URLs.
+- **Parameters**:
+  - `query` (str): Research question or topic.
+  - `max_results` (int, default: 5, range: 1-10): Maximum search results to include.
+  - `pages_to_fetch` (int, default: 3, range: 1-5): Maximum result pages to read.
+- **Output**: Search snippets and extracted page text, each paired with its source URL.
 
 #### 3. `inspect_user_system`
 - **File**: `source/tools/inspectUserSystemTool.py`

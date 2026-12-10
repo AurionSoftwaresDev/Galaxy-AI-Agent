@@ -126,7 +126,7 @@ When inside `Galaxy Browser`, the following keyboard shortcuts are supported:
 ---
 
 ## 🔗 Cross-Document Reference
-- [Tools Reference](tools.md) — Detailed catalog of all 22 agent tools
+- [Tools Reference](tools.md) — Detailed catalog of all 23 agent tools
 - [Architecture Guide](architecture.md) — System process model & GUI component hierarchy
 - [Configuration Guide](configuration.md) — Environment variables and path settings
 - [Installation Guide](installation.md) — PyQt6 & QtWebEngine dependencies setup
