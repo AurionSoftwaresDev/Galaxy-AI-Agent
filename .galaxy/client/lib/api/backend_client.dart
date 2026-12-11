@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../models/assistant_state.dart';
+import '../models/generated_image.dart';
 
 export 'http_websocket_backend_client.dart';
 
@@ -44,6 +45,9 @@ abstract class BackendClient {
 
     /// Calls `GET /chats/load-all` -> returns list of all chat sessions.
     Future<List<Map<String, dynamic>>> fetchAllChats();
+
+    /// Calls `GET /generated-images` and returns saved image metadata.
+    Future<List<GeneratedImage>> fetchGeneratedImages();
 
     /// Calls `POST /chats/create` with `{"title": title}` -> returns created chat details.
     Future<Map<String, dynamic>?> createChat(String title);

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 
 import '../api/backend_client.dart';
 import '../models/assistant_state.dart';
+import '../models/generated_image.dart';
 import '../services/voice_service.dart';
 import 'shortcuts_controller_mixin.dart';
 
@@ -24,6 +25,7 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
     String? _activeStreamingMessageId;
 
     final List<Map<String, dynamic>> _chatSessions = [];
+    final List<GeneratedImage> _generatedImages = [];
     int? _currentChatId;
     String _currentChatTitle = 'Untitled Chat';
     final StreamController<PermissionRequest> _permissionRequestController =
@@ -65,6 +67,7 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
     bool get isChatPanelOpen => _isChatPanelOpen;
     List<ChatMessage> get messages => List.unmodifiable(_messages);
     List<Map<String, dynamic>> get chatSessions => List.unmodifiable(_chatSessions);
+    List<GeneratedImage> get generatedImages => List.unmodifiable(_generatedImages);
     int? get currentChatId => _currentChatId;
     String get currentChatTitle => _currentChatTitle;
 
@@ -97,6 +100,15 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
         } else {
             await createNewChat('Untitled Chat');
         }
+        notifyListeners();
+    }
+
+    /// Refreshes the gallery from `GET /generated-images`.
+    Future<void> fetchGeneratedImages() async {
+        final images = await _backendClient.fetchGeneratedImages();
+        _generatedImages
+            ..clear()
+            ..addAll(images);
         notifyListeners();
     }
 
@@ -494,6 +506,8 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
                 _permissionRequestController.add(event.permissionRequest!);
             }
             if (event.generatedImageId != null) {
+                // Refresh the gallery as soon as the backend confirms an image was saved.
+                unawaited(fetchGeneratedImages());
                 // Store the marker in chat text so the image can be restored when history reloads.
                 final marker = '\n[[GALAXY_IMAGE:${event.generatedImageId}]]';
                 final index = _activeStreamingMessageId == null

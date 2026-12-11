@@ -45,6 +45,8 @@ class _MainScreenState extends State<MainScreen> {
             if (mounted) {
                 _keyboardFocusNode.requestFocus();
                 widget.controller.fetchAllChats();
+                // Load persisted images so the gallery is populated on startup.
+                widget.controller.fetchGeneratedImages();
             }
         });
     }
@@ -293,6 +295,10 @@ class _MainScreenState extends State<MainScreen> {
                                                     .controller.currentChatTitle,
                                                 // Reuse the configured backend address for generated images.
                                                 imageBaseUrl: widget.controller.backendBaseUrl,
+                                                generatedImages:
+                                                    widget.controller.generatedImages,
+                                                onRefreshImages: widget.controller
+                                                    .fetchGeneratedImages,
                                                 onCreateChat: widget
                                                     .controller.createNewChat,
                                                 onSelectChat: widget

@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../models/assistant_state.dart';
+import '../models/generated_image.dart';
 import 'backend_client.dart';
 
 /// Production HTTP + WebSocket implementation wired to the exact routes in `backend/`:
@@ -423,6 +424,29 @@ class HttpWebSocketBackendClient implements BackendClient {
             }
         } catch (_) {}
         return [];
+    }
+
+    @override
+    Future<List<GeneratedImage>> fetchGeneratedImages() async {
+        if (_isDisposed) return [];
+        try {
+            final response = await _httpClient
+                .get(_config.generatedImagesUri)
+                .timeout(_config.requestTimeout);
+            if (response.statusCode != 200) return [];
+
+            final decoded = jsonDecode(response.body);
+            final images = decoded is Map<String, dynamic> ? decoded['images'] : null;
+            if (images is! List) return [];
+            return images
+                .whereType<Map>()
+                .map((item) => GeneratedImage.fromJson(
+                    Map<String, dynamic>.from(item),
+                ))
+                .toList();
+        } catch (_) {
+            return [];
+        }
     }
 
     @override

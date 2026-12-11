@@ -76,6 +76,9 @@ class BackendConfig {
     /// `POST /chats/delete` -> deletes a conversation from SQLite
     Uri get deleteChatUri => Uri.parse('$_normalizedBase/chats/delete');
 
+    /// `GET /generated-images` -> lists saved PNG IDs and creation metadata.
+    Uri get generatedImagesUri => Uri.parse('$_normalizedBase/generated-images');
+
     BackendConfig copyWith({
         String? baseUrl,
         Duration? connectionTimeout,
