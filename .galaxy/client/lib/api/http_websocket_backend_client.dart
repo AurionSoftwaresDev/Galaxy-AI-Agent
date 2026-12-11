@@ -16,20 +16,26 @@ import 'backend_client.dart';
 /// - `PATCH /settings/change-agent-provider`
 /// - `PATCH /settings/change-agent-temperature`
 /// - `POST /server/desktop/disconnect`
+//...
 class HttpWebSocketBackendClient implements BackendClient {
+
     BackendConfig _config;
+
     final http.Client _httpClient;
+
     WebSocketChannel? _wsChannel;
     StreamSubscription<dynamic>? _wsSubscription;
 
     final StreamController<ConnectionStatus> _connectionController =
         StreamController<ConnectionStatus>.broadcast();
+
     final StreamController<BackendEvent> _eventController =
         StreamController<BackendEvent>.broadcast();
+
     final StreamController<AssistantError> _errorController =
         StreamController<AssistantError>.broadcast();
 
-    bool _isDisposed = false;
+    bool _isDisposed       = false;
     bool _isWebSocketReady = false;
 
     HttpWebSocketBackendClient({
@@ -202,6 +208,20 @@ class HttpWebSocketBackendClient implements BackendClient {
                             textDelta: text,
                         ),
                     );
+                }
+
+                // REST fallback returns image IDs separately so they are not read aloud as text.
+                final imageIds = (decoded is Map<String, dynamic> &&
+                        decoded['images'] is List)
+                    ? (decoded['images'] as List).whereType<String>()
+                    : const <String>[];
+                for (final imageId in imageIds) {
+                    if (RegExp(r'^[0-9a-f]{32}$').hasMatch(imageId)) {
+                        _emitEvent(BackendEvent(
+                            type: BackendEventType.imageResult,
+                            generatedImageId: imageId,
+                        ));
+                    }
                 }
 
                 _emitEvent(

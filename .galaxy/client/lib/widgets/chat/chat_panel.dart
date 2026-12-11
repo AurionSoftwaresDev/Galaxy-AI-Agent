@@ -23,6 +23,8 @@ class ChatPanel extends StatefulWidget {
     final List<Map<String, dynamic>> chatSessions;
     final int? currentChatId;
     final String currentChatTitle;
+    /// Base address for loading image artifacts produced by this chat's backend.
+    final String imageBaseUrl;
     final Future<void> Function([String? title])? onCreateChat;
     final Future<void> Function(int chatId, String title)? onSelectChat;
     final Future<bool> Function(int chatId, String newTitle)? onRenameChat;
@@ -39,6 +41,7 @@ class ChatPanel extends StatefulWidget {
         this.chatSessions = const [],
         this.currentChatId,
         this.currentChatTitle = 'Untitled Chat',
+        this.imageBaseUrl = 'http://127.0.0.1:8000',
         this.onCreateChat,
         this.onSelectChat,
         this.onRenameChat,
@@ -887,7 +890,10 @@ class _ChatPanelState extends State<ChatPanel> {
                                       const SizedBox(height: 14),
                                   itemBuilder: (context, index) {
                                       final msg = widget.messages[index];
-                                      return ChatBubble(message: msg);
+                                      return ChatBubble(
+                                          message: msg,
+                                          imageBaseUrl: widget.imageBaseUrl,
+                                      );
                                   },
                               ),
                     ),

@@ -2,7 +2,7 @@
 
 > **Galaxy AI Documentation Hub**: [🏠 Root README / Master Index](../README.md) • [📂 Docs Directory](./)
 
-Galaxy AI Agent equips the LLM with **23 native desktop, system, geospatial, and browser tools** registered in `source/agent/agentTools.py`. This document covers tool signatures, execution mechanics, parameters, and security controls.
+Galaxy AI Agent equips the LLM with **24 native desktop, system, image generation, geospatial, and browser tools** registered in `source/agent/agentTools.py`. This document covers tool signatures, execution mechanics, parameters, and security controls.
 
 ---
 
@@ -33,6 +33,7 @@ Galaxy AI Agent equips the LLM with **23 native desktop, system, geospatial, and
 | 21 | Open Galaxy Browser | `open_own_galaxy_custom_browser` | Dedicated Browser | Autonomous |
 | 22 | Close Galaxy Browser | `close_own_galaxy_custom_browser` | Dedicated Browser | Autonomous |
 | 23 | Open Default Browser | `open_default_browser` | System Browser | Autonomous |
+| 24 | Generate Image | `generate_image` | Image Generation | User-requested |
 
 ---
 
@@ -230,6 +231,19 @@ Complete architectural details are in [**Galaxy Custom Browser**](browser.md).
 - **Purpose**: Launches the operating system's configured default browser (Chrome, Edge, Firefox, Safari) using `webbrowser.open()`.
 - **Parameters**:
   - `url` (str): Target web URL.
+
+---
+
+### Image Generation
+
+#### 24. `generate_image`
+- **File**: `source/tools/imageGenerationTool.py` -> `source/tools/features/imageGeneration.py`
+- **Purpose**: Generates an image from a user prompt and saves it in the user's `~/.galaxy/generated_images` folder.
+- **Parameters**: `prompt`, `provider` (`gemini` or `qwen`), and `aspect_ratio`.
+- **Gemini**: Uses `GALAXY_GEMINI_IMAGE_MODEL` (default `gemini-3.1-flash-image`) and `GOOGLE_API_KEY`. The client is created only when this tool is first called.
+- **Qwen**: Uses a separately running OpenAI-compatible Qwen Image endpoint configured with `GALAXY_QWEN_IMAGE_API_URL`; `qwen3:8b` is not an image-generation model.
+- **Display**: The Flutter chat downloads the generated image from `/generated-images/{image_id}`. The CLI renders a small color thumbnail with Pillow and offers to open the full image in the OS viewer.
+- **Limits**: Prompt up to 4,000 characters, image up to 20 MB and 8192 pixels per dimension.
 
 ---
 

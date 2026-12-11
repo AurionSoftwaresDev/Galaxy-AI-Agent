@@ -49,7 +49,8 @@ Synchronous single-turn agent execution. Takes a user prompt, processes historic
 ```json
 {
   "status": 201,
-  "response": "The current time is 2026-12-03 04:30:00 and CPU utilization is at 18%."
+  "response": "The current time is 2026-12-03 04:30:00 and CPU utilization is at 18%.",
+  "images": []
 }
 ```
 - **Error Response**: `400 Bad Request` (when prompt is empty)
@@ -59,6 +60,13 @@ Synchronous single-turn agent execution. Takes a user prompt, processes historic
   "Error": "Prompt Is Empty"
 }
 ```
+
+---
+
+### `GET /generated-images/{image_id}`
+Returns a PNG created by the agent. The server accepts only generated-image IDs and keeps files in the user's `~/.galaxy/generated_images` folder.
+
+The image-generation tool call is lazy: Gemini's image client is initialized only when that tool is first used. Set `GALAXY_GEMINI_IMAGE_MODEL` to select the configured Gemini image model. An optional local Qwen Image API can be configured with `GALAXY_QWEN_IMAGE_API_URL` and `GALAXY_QWEN_IMAGE_MODEL`.
 
 ---
 
@@ -106,6 +114,15 @@ Set `approved` to `false` to deny. Missing, late, or disconnected responses are 
 
 #### Outgoing Server Event Pipeline
 The server streams incremental token chunks and lifecycle state changes:
+
+Generated image events use this frame; Flutter resolves the ID through `GET /generated-images/{image_id}`:
+
+```json
+{
+  "type": "image_result",
+  "payload": { "image_id": "0123456789abcdef0123456789abcdef" }
+}
+```
 
 1. **State Change: Thinking**:
 ```json
@@ -239,7 +256,7 @@ Loads all historical messages for a specific chat ID.
       "id": 2,
       "chat_id": 2,
       "role": "assistant",
-      "content": "All 23 agent tools and the custom Galaxy Browser are active.",
+      "content": "All 24 agent tools and the custom Galaxy Browser are active.",
       "created_at": "2026-12-03 04:35:15"
     }
   ]

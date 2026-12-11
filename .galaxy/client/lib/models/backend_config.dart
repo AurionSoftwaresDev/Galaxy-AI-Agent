@@ -96,6 +96,8 @@ enum BackendEventType {
     done,
     error,
     permissionRequest,
+    /// The server generated an image; `generatedImageId` identifies its file.
+    imageResult,
 }
 
 /// Structured event received from `ws://127.0.0.1:8000/ws/assistant` or `POST /agent/generate`.
@@ -108,6 +110,8 @@ class BackendEvent {
     final String? errorMessage;
     final bool isCompleted;
     final PermissionRequest? permissionRequest;
+    /// ID used to load a generated image from the backend's image endpoint.
+    final String? generatedImageId;
 
     const BackendEvent({
         required this.type,
@@ -117,6 +121,7 @@ class BackendEvent {
         this.errorMessage,
         this.isCompleted = false,
         this.permissionRequest,
+        this.generatedImageId,
     });
 
     factory BackendEvent.fromWebSocketJson(Map<String, dynamic> json) {
@@ -181,6 +186,18 @@ class BackendEvent {
                     title: payload['title'] as String? ?? 'Approval required',
                     details: payload['details'] as String? ?? '',
                 ),
+            );
+        }
+
+        if (rawType == 'image_result') {
+            // Validate IDs before the UI uses one to build an image request URL.
+            final imageId = payload['image_id'] as String?;
+            if (imageId == null || !RegExp(r'^[0-9a-f]{32}$').hasMatch(imageId)) {
+                throw const FormatException('Generated image event has an invalid ID');
+            }
+            return BackendEvent(
+                type: BackendEventType.imageResult,
+                generatedImageId: imageId,
             );
         }
 

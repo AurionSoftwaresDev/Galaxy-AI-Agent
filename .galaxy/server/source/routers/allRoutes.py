@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from source.routes.agentRoutes import agentRouter
 from source.routes.Chats.chatsRoutes import agentChatsRouter
+from source.routes.generatedImagesRoute import generatedImagesRouter
 from source.routes.healthCheckRoute import agentHealthChecker
 from source.routes.Settings.settingsRoutes import agentSettingsRouter
 from source.routes.terminateServerRoute import agentServerTerminaterRouter
@@ -35,4 +36,8 @@ rootRouter.include_router(
 rootRouter.include_router(
     prefix = "/chats",
     router = agentChatsRouter
+)
+
+rootRouter.include_router(
+    router = generatedImagesRouter
 )

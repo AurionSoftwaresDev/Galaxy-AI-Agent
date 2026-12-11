@@ -1,9 +1,16 @@
+import os
+import subprocess
+import sys
 import time
 
+from rich import box
 from rich.console import Console
 from rich.live import Live
+from rich.panel import Panel
 from rich.spinner import Spinner
 from rich.text import Text
+
+from source.tools.features.imageGeneration import generated_image_path
 
 
 class TerminalUI:
@@ -240,6 +247,113 @@ class TerminalUI:
         else:
 
             self.console.print()
+
+    def showGeneratedImages(self, imageIds : list[str]) -> None:
+        """Show image thumbnails and offer to open each full image from the CLI."""
+
+        for image_id in imageIds:
+
+            image_path : Path = generated_image_path(image_id)
+
+            if not image_path.is_file():
+
+                continue
+
+            preview : Text = Text(
+                "Inline thumbnail is unavailable (install Pillow for terminal preview).",
+                style = "dim"
+            )
+
+            dimensions : str = "PNG image"
+
+            try:
+
+                from PIL import Image
+
+                with Image.open(image_path) as image:
+
+                    dimensions = f"{image.width} × {image.height}"
+
+                    image.thumbnail((48, 24))
+
+                    preview : Text = Text()
+
+                    pixels = image.convert("RGB")
+
+                    for y in range(0, pixels.height, 2):
+
+                        for x in range(pixels.width):
+
+                            top = pixels.getpixel((x, y))
+
+                            bottom = pixels.getpixel((x, min(y + 1, pixels.height - 1)))
+
+                            preview.append(
+                                "▀",
+                                style = (
+                                    f"#{top[0]:02x}{top[1]:02x}{top[2]:02x} "
+                                    f"on #{bottom[0]:02x}{bottom[1]:02x}{bottom[2]:02x}"
+                                ),
+                            )
+
+                        preview.append("\n")
+
+            except ImportError:
+
+                pass
+
+            except Exception:
+
+                preview = Text(
+                    "Preview could not be rendered in this terminal.",
+                    style = "dim"
+                )
+
+            self.console.print(Panel(
+                preview,
+                title = "✨ Generated Image",
+                subtitle = f"{dimensions}  •  {image_path}",
+                border_style = "bright_cyan",
+                box = box.ROUNDED,
+            ))
+
+            try:
+
+                import questionary
+
+                should_open : bool = questionary.confirm(
+                    "Open the full image in your system viewer?",
+                    default = False,
+                ).ask()
+
+            except Exception:
+
+                should_open = False
+
+            if not should_open:
+
+                continue
+
+            try:
+
+                if sys.platform == "win32":
+
+                    os.startfile(filepath = str(object = image_path))
+
+                elif sys.platform == "darwin":
+
+                    subprocess.Popen(["open", str(image_path)])
+
+                else:
+
+                    subprocess.Popen(["xdg-open", str(image_path)])
+
+            except (
+                OSError,
+                subprocess.SubprocessError
+            ) as error:
+
+                self.console.print(f"[yellow]Could not open image viewer: {error}[/yellow]")
 
     def pause(self) -> None:
 

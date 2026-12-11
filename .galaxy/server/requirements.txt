@@ -13,6 +13,7 @@ uvicorn==0.52.4
 # ==============================
 pyfiglet==1.0.4
 rich==15.0.0
+Pillow>=10.0,<14
 
 # Interactive terminal prompts and arrow-key selection
 questionary==2.1.1

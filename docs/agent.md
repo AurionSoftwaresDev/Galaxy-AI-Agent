@@ -25,7 +25,7 @@ def createNewAgent(llmProviderModel):
 1. **Prompt Ingestion**: A user message arrives via the terminal input (`main.py` / `agentChat.py`) or the WebSocket endpoint (`/ws/assistant`).
 2. **Context Assembly**: Historic messages are loaded from `memory.db` and converted into LangChain message primitives (`HumanMessage`, `AIMessageChunk`).
 3. **Inference & Reasoning**: The agent invokes `agent.astream({"messages": messages}, stream_mode="messages")`.
-4. **Tool Dispatching**: When the model decides to call any of the **22 registered tools**:
+4. **Tool Dispatching**: When the model decides to call any of the **24 registered tools**:
    - LangChain generates a `ToolMessage` with the tool name and arguments.
    - If the tool requires permission (`commands_executor`), the `PermissionManager` pauses the stream and requests user approval.
    - The tool executes and its return payload is fed back into the reasoning loop.
@@ -130,6 +130,6 @@ If an active model exhausts its API quota (HTTP 429, `ResourceExhausted`, `TooMa
 
 ## 🔗 Cross-Document Reference
 - [Architecture Guide](architecture.md) — System-wide component structure
-- [Tools Reference](tools.md) — Detailed catalog of all 23 agent tools
+- [Tools Reference](tools.md) — Detailed catalog of all 24 agent tools
 - [API Reference](api.md) — Endpoints for model and provider switching
 - [Configuration Guide](configuration.md) — API keys and database parameters

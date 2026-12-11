@@ -16,6 +16,7 @@ from source.tools.fileSystem.createFolderTool import createFolderTool
 from source.tools.fileSystem.deleteFileTool import deleteFileTool
 from source.tools.fileSystem.deleteFolderTool import deleteFolderTool
 from source.tools.fileSystem.readFileTool import readFileTool
+from source.tools.imageGenerationTool import generateImageTool
 from source.tools.inspectUserSystemTool import inspectUserSystemTool
 from source.tools.launchDesktopApplicationTool import launchApplicationTool
 from source.tools.mapTools import (
@@ -32,6 +33,7 @@ AGENT_TOOLS : list[BaseTool | StructuredTool] = [
     fetchCurrentDateTimeTool,
     webSearchTool,
     deepSearchTool,
+    generateImageTool,
     sendEmailTool,
     typingTool,
     inspectUserSystemTool,

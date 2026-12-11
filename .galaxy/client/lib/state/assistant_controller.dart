@@ -493,6 +493,21 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
             if (event.permissionRequest != null) {
                 _permissionRequestController.add(event.permissionRequest!);
             }
+            if (event.generatedImageId != null) {
+                // Store the marker in chat text so the image can be restored when history reloads.
+                final marker = '\n[[GALAXY_IMAGE:${event.generatedImageId}]]';
+                final index = _activeStreamingMessageId == null
+                    ? -1
+                    : _messages.indexWhere(
+                        (message) => message.id == _activeStreamingMessageId,
+                    );
+                if (index >= 0 && !_messages[index].content.contains(marker.trim())) {
+                    _messages[index] = _messages[index].copyWith(
+                        content: _messages[index].content + marker,
+                    );
+                    notifyListeners();
+                }
+            }
             if (event.toolActivity != null) {
                 _activeTool = event.toolActivity;
                 notifyListeners();

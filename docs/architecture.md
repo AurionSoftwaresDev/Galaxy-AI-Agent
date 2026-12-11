@@ -31,7 +31,7 @@ graph TB
         SystemPrompt["System Prompt (prompts/systemPrompt.py)"]
         LLMProvider["Active LLM Model (Gemini / Ollama / Mistral)"]
         ModelSwitcher["Model Switcher & Quota Watcher (modelChangeDialog)"]
-        ToolRegistry["Tool Registry (23 Agent Tools)"]
+        ToolRegistry["Tool Registry (24 Agent Tools)"]
         SecurityLayer["PermissionManager (Flutter WebSocket / Terminal approval)"]
         BrowserBridge["Browser Feature Controller (browser.py)"]
         MapBridge["MapLibre GL JS Bridge (mapContextShared)"]
@@ -221,6 +221,6 @@ CREATE INDEX IF NOT EXISTS idx_messages_chat_id ON messages(chat_id);
 ## 🔗 Cross-Document Reference
 - [Configuration Guide](configuration.md) — Database file paths and logging conventions
 - [API Reference](api.md) — REST endpoints and WebSocket protocol
-- [Tools Reference](tools.md) — All 23 native tools and security permissions
+- [Tools Reference](tools.md) — All 24 native tools and security permissions
 - [Custom Browser Guide](browser.md) — Galaxy Browser architecture
 - [CLI Reference](cli.md) — Command-line interface and keyboard shortcuts

@@ -59,7 +59,7 @@ The agent parses slash commands entered at the `User : ` prompt via `source/cli/
 |---|---|---|
 | `/help` | `commands.help` | Lists all available slash commands and usage help. |
 | `/status` | `commands.status` | Displays the current runtime health and operational status. |
-| `/tools` | `commands.tools` | Renders an animated live table of all 23 active agent tools. |
+| `/tools` | `commands.tools` | Renders an animated live table of all 24 active agent tools. |
 | `/version` | `commands.version` | Displays the release version (**v1.2**), maintainer (**Aurion-Dev**), active provider, active model, and tool count. |
 | `/exit` | `commands.exit` | Gracefully closes the interactive agent session. |
 | `/clear` | `commands.clear` | Clears the terminal screen buffer. |
@@ -69,6 +69,10 @@ The agent parses slash commands entered at the `User : ` prompt via `source/cli/
 | `/start-server` | `commands.startServer` | Spawns or restarts the background FastAPI Uvicorn server. |
 | `/terminate-server` | `commands.terminateServer` | Terminates the running background FastAPI server process. |
 | `/cleanup-logs` | `commands.cleanUpLogs` | Rotates and purges old historical log files from `source/logs/`. |
+
+### Generated image display
+
+When `generate_image` runs, the CLI shows a cyan framed image card with its dimensions and saved path. With Pillow installed, it also renders a compact true-color thumbnail in the terminal. The CLI then asks whether to open the full image in the operating system's image viewer. If a terminal cannot show color thumbnails, the saved path and viewer option remain available.
 
 ---
 

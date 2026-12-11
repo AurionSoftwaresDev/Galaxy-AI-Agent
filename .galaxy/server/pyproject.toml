@@ -76,4 +76,4 @@ SPACES_BEFORE_COMMENT = 2
 # ============================================================
 [project.scripts]
 cleaner = "dev.clean__pycache__:main"
-formatter = "dev.formatter:main"
+formatter = "dev.code_formatter:main"

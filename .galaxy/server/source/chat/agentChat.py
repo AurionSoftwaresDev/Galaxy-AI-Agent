@@ -14,6 +14,7 @@ from source.memory.agentMemory import (
     loadMessagesFromAgentMemory,
     saveMessagesInAgentMemory,
 )
+from source.tools.features.imageGeneration import extract_image_ids
 from source.utils.logger import logger
 from source.utils.Terminal.modelChangeDialog import (
     isModelLimitError,
@@ -27,8 +28,8 @@ warnings.filterwarnings(
     category = UserWarning
 )
 
-console : Console           =   Console()
-cli : CLI                   =   CLI()
+console         : Console              =   Console()
+cli             : CLI                  =   CLI()
 
 exhaustedModels : set[tuple[str, str]] = set()
 
@@ -147,6 +148,7 @@ async def runAgentTurn(userPrompt : str) -> str:
     )
 
     finalAgentResponse : str = ""
+    generatedImageIds : list[str] = []
 
     try:
 
@@ -179,6 +181,8 @@ async def runAgentTurn(userPrompt : str) -> str:
                         logger.debug(f"TOOL MESSAGE : { token }")
 
                         terminalUI.toolCompleted()
+                        # Keep the image IDs so the CLI can render the artifact after streaming.
+                        generatedImageIds.extend(extract_image_ids(token.content))
 
                     if isinstance(token, AIMessageChunk):
 
@@ -208,7 +212,16 @@ async def runAgentTurn(userPrompt : str) -> str:
 
                 exhaustedModels.discard((activeProvider, activeModel))
 
+                for image_id in dict.fromkeys(generatedImageIds):
+
+                    marker = f"[[GALAXY_IMAGE:{image_id}]]"
+                    if marker not in finalAgentResponse:
+
+                        # Persist the artifact reference with the assistant message for later chats.
+                        finalAgentResponse += f"\n{marker}"
+
                 terminalUI.finishResponse()
+                terminalUI.showGeneratedImages(list(dict.fromkeys(generatedImageIds)))
 
                 break
 

@@ -12,6 +12,10 @@ from source.memory.agentMemory import (
 )
 from source.memory.chatHistoryMemory import loadChat, saveMessage
 from source.models.serverModels.agentRequestModel import AgentRequestModel
+from source.tools.features.imageGeneration import (
+    IMAGE_MARKER_PATTERN,
+    extract_image_ids,
+)
 
 
 async def agentRequestResponse(
@@ -70,6 +74,20 @@ async def agentRequestResponse(
         agentResponse = await getAgent().ainvoke({"messages": messages})
 
         finalAgentResponse = agentResponse["messages"][-1].content
+        # Only inspect this turn's new messages so old image references are not replayed.
+        image_ids = list(dict.fromkeys(
+            image_id
+            for message in agentResponse["messages"][len(messages):]
+            for image_id in extract_image_ids(getattr(message, "content", ""))
+        ))
+        for image_id in image_ids:
+
+            marker = f"[[GALAXY_IMAGE:{image_id}]]"
+            if marker not in finalAgentResponse:
+
+                finalAgentResponse += f"\n{marker}"
+
+        response_text = IMAGE_MARKER_PATTERN.sub("", finalAgentResponse).strip()
 
         if userRequest.chat_id is None:
 
@@ -85,5 +103,6 @@ async def agentRequestResponse(
 
     return {
         "status": 201,
-        "response": finalAgentResponse
+        "response": response_text,
+        "images": image_ids,
     }

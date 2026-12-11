@@ -291,6 +291,8 @@ class _MainScreenState extends State<MainScreen> {
                                                     .controller.currentChatId,
                                                 currentChatTitle: widget
                                                     .controller.currentChatTitle,
+                                                // Reuse the configured backend address for generated images.
+                                                imageBaseUrl: widget.controller.backendBaseUrl,
                                                 onCreateChat: widget
                                                     .controller.createNewChat,
                                                 onSelectChat: widget
