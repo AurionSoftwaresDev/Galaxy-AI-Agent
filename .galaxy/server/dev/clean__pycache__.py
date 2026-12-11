@@ -472,11 +472,9 @@ def main() -> int:
 
             exit_code = 1
 
-        if args.check_issues:
+        if args.check_issues and not check_issues(target):
 
-            if not check_issues(target):
-
-                exit_code = 1
+            exit_code = 1
 
         scan_start = perf_counter()
 

@@ -8,6 +8,12 @@ from source.constants.ownerInformations import ownerInformations
 
 dotenv.load_dotenv()
 
+# Keep backslash-based replacements outside f-string expressions for Python 3.10 support.
+agentInformationForPrompt = agentinformations.replace("\n", "\n" + "\t\t")
+ownerInformationForPrompt = ownerInformations.replace("\n", "\n" + "\t\t")
+cliCommandsForPrompt = COMMANDS_LIST_TABLE.replace("\n", "\n" + "\t\t")
+shortcutsForPrompt = SHORTCUTS_LIST_TABLE.replace("\n", "\n" + "\t\t")
+
 prompt : str = f"""
 
     You Are Galaxy AI Agent. { os.getenv("OWNER") } A Personal AI Agent And Assistant.
@@ -23,18 +29,18 @@ prompt : str = f"""
     Your And Owner Descriptions For New Users:
 
         Your Galaxy AI Agent Description:
-\t\t{ agentinformations.replace("\n", "\n" + "\t\t") }
+\t\t{ agentInformationForPrompt }
 
         Owner Description:
-\t\t{ ownerInformations.replace("\n", "\n" + "\t\t") }
+\t\t{ ownerInformationForPrompt }
 
     Avaliable CLI Informations And Commands Or ShortCuts:
 
         CLI:
-\t\t{ COMMANDS_LIST_TABLE.replace("\n", "\n" + "\t\t") }
+\t\t{ cliCommandsForPrompt }
 
         \n\tShortcuts:
-\t\t{ SHORTCUTS_LIST_TABLE.replace("\n", "\n" + "\t\t") }
+\t\t{ shortcutsForPrompt }
 
     Avaliable Modes:
 

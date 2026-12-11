@@ -6,7 +6,7 @@ from source.utils.logger import logger
 
 
 def loadChatController(
-    request : LoadChatModel, 
+    request : LoadChatModel,
     response : Response
 ) -> dict[str, str | int | dict[str, str | int | list[dict[str, str | int]]]]:
 
@@ -31,7 +31,9 @@ def loadChatController(
             "Message": "You Have To Give One Field Out Of Eid And Title But You Did Not Give Even One!"
         }
 
-    logger.info(f"Fetching Chat With Details { f"Id : { chatId } " if chatId else f"Title : { chatTitle }"}")
+    chatDetails = f"Id : { chatId } " if chatId else f"Title : { chatTitle }"
+
+    logger.info(f"Fetching Chat With Details { chatDetails }")
 
     chatHistory : dict[str, str | int | list[dict[str, str | int]]] | None = loadChat(
         chatId = chatId,
@@ -47,4 +49,4 @@ def loadChatController(
         "Message": "Successfully Fetchd Chat!" if chatHistory else "Failed To Fetching Chat Completly!",
         "Chat History": chatHistory if chatHistory else {}
     }
-    
+
