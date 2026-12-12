@@ -1,10 +1,13 @@
-from datetime import datetime, timezone
 import re
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
-from source.tools.features.imageGeneration import GENERATED_IMAGES_ROOT, generated_image_path
+from source.tools.features.imageGeneration import (
+    GENERATED_IMAGES_ROOT,
+    generated_image_path,
+)
 
 generatedImagesRouter = APIRouter()
 

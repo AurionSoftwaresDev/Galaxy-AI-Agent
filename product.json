@@ -1,0 +1,29 @@
+{
+    "schemaVersion": 1,
+    "id": "galaxy-ai-agent",
+    "name": "Galaxy AI Agent",
+    "tagline": "A desktop AI assistant with cloud and local model support.",
+    "description": "Galaxy AI Agent pairs a Flutter desktop app with a FastAPI server to provide a personal AI assistant. It supports Gemini, Mistral, and local Ollama models, with tools for research, file and desktop tasks, browsing, maps, and image generation. Conversations stream over WebSockets and are stored in SQLite. Sensitive actions can ask for confirmation through an interactive permission guard.",
+    "status": "stable",
+    "visibility": "public",
+    "category": "ai-tools",
+    "tags": ["ai-agent", "desktop", "automation", "local-models"],
+    "icon": {
+        "path": "scripts/icons/galaxyIcon.png",
+        "alt": "Galaxy AI Agent icon"
+    },
+    "platforms": [
+        {
+            "os": "windows",
+            "architectures": ["x64"]
+        },
+        {
+            "os": "macos",
+            "architectures": ["x64", "arm64"]
+        },
+        {
+            "os": "linux",
+            "architectures": ["x64"]
+        }
+    ]
+}
