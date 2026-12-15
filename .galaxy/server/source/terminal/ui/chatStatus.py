@@ -98,8 +98,9 @@ class TerminalUI:
 
             return
 
-        self.responseStarted = False
-        self.requestStartTime = time.perf_counter()
+        if self.requestStartTime is None:
+
+            self.requestStartTime = time.perf_counter()
 
         self.live = Live(
             renderable = Spinner(
@@ -144,6 +145,10 @@ class TerminalUI:
         self._refresh()
 
     def toolStarted(self, toolName : str) -> None:
+
+        if self.live is None:
+
+            self.start()
 
         self.currentState = "tool"
 
@@ -212,9 +217,11 @@ class TerminalUI:
 
     def printResponseChunk(self, text : str) -> None:
 
-        if not self.responseStarted:
+        if self.live is not None:
 
             self.stop()
+
+        if not self.responseStarted:
 
             header = (
                 f"\n[bold bright_green]AI Agent[/bold bright_green] "

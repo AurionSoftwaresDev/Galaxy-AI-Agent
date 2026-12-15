@@ -9,6 +9,8 @@ def getCurrentDateTime() -> str:
     logger.info("AI Agent Feteching Date And Time Infos...")
 
     localDateTime = datetime.now().astimezone()
+    utcOffset = localDateTime.strftime("%z")
+    utcOffset = f"UTC{utcOffset[:3]}:{utcOffset[3:]}" if utcOffset else "UTC+00:00"
 
     data : list[dict] = [
         {
@@ -17,7 +19,7 @@ def getCurrentDateTime() -> str:
             "Clean Time" : localDateTime.strftime("%I-%M-%S %p"),
             "Friendly Date" : localDateTime.strftime("%d %b %Y"),
             "Time Zone" : localDateTime.tzname(),
-            "UTC Offset" : localDateTime.utcoffset() 
+            "UTC Offset" : utcOffset
         }
     ]
 

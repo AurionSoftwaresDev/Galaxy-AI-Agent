@@ -65,6 +65,12 @@ async def runAgentTurn(userPrompt : str) -> str:
             activeAgent = getAgent()
             activeProvider, _, activeModel = getCurrentProviderAndModel()
 
+            logger.info(
+                f"Sending user prompt to active model "
+                f"[{activeProvider} / {activeModel}] "
+                f"({len(userPrompt)} characters)."
+            )
+
             terminalUI.setModelContext(
                 provider_name = activeProvider,
                 model_name = activeModel
@@ -75,16 +81,27 @@ async def runAgentTurn(userPrompt : str) -> str:
                 terminalUI.start()
                 terminalUI.thinking()
 
-                async for token, metadata in activeAgent.astream(
+                streamStarted = False
+
+                async for token, _metadata in activeAgent.astream(
                     {
                         "messages": messages
                     },
                     stream_mode = "messages"
                 ):
 
+                    if not streamStarted:
+
+                        logger.info(
+                            f"Response stream started from active model "
+                            f"[{activeProvider} / {activeModel}]."
+                        )
+
+                        streamStarted = True
+
                     if isinstance(token, ToolMessage):
 
-                        logger.debug(f"TOOL MESSAGE : { token }")
+                        logger.debug(f"Tool completed: {token.name}")
 
                         terminalUI.toolCompleted()
                         # Keep the image IDs so the CLI can render the artifact after streaming.
@@ -92,17 +109,22 @@ async def runAgentTurn(userPrompt : str) -> str:
 
                     if isinstance(token, AIMessageChunk):
 
-                        logger.debug(f"AI Chunk Message : { token }")
-
-                        logger.info(f"AI Response Metadata : { metadata } ")
-
                         toolCallChunks = token.tool_call_chunks
 
                         if toolCallChunks:
 
-                            toolName = toolCallChunks[0]["name"]
+                            toolName = next(
+                                (
+                                    chunk.get("name")
+                                    for chunk in toolCallChunks
+                                    if chunk.get("name")
+                                ),
+                                None,
+                            )
 
                             if toolName:
+
+                                logger.debug(f"Tool started: {toolName}")
 
                                 terminalUI.toolStarted(toolName = toolName)
 
