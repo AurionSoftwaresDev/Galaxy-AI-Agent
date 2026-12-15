@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../models/assistant_state.dart';
+import '../../models/chat_message.dart';
 
 /// Individual message bubble in the conversation panel.
 class ChatBubble extends StatelessWidget {

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../models/assistant_state.dart';
-import '../../state/assistant_controller.dart';
+import '../../../models/assistant_state.dart';
+import '../../../state/assistant_controller.dart';
 import 'components/llm_provider_card.dart';
 import 'components/server_endpoint_card.dart';
 import 'components/shortcut_row_item.dart';

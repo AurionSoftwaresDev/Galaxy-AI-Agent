@@ -21,59 +21,55 @@ exclude = [
 ]
 
 # ============================================================
-# RUFF
+# Dev Dependencies RUFF
 # ============================================================
 
-[tool.ruff.lint]
-ignore = [
-    "BLE001",
-    "PLW0602",
-    "N99",
-    "SIM118",
-    "PERF102",
-]
+# RUFF Configurations
+    [tool.ruff.lint]
+    ignore = [
+        "BLE001",
+        "PLW0602",
+        "N99",
+        "SIM118",
+        "PERF102",
+    ]
 
-extend-select = [
-    "I",
-]
+    extend-select = [
+        "I",
+    ]
 
 
-# ============================================================
-# YAPF - PYTHON FORMATTER
-# ============================================================
+# YAPF Dev Dependencies - PYTHON FORMATTER:
+    [tool.yapf]
 
-[tool.yapf]
+    based_on_style = "pep8"
 
-based_on_style = "pep8"
+    # Indentation
+    INDENT_WIDTH = 4
+    CONTINUATION_INDENT_WIDTH = 8
+    CONTINUATION_ALIGN_STYLE = "FIXED"
+    USE_TABS = false
 
-# Indentation
-INDENT_WIDTH = 4
-CONTINUATION_INDENT_WIDTH = 8
-CONTINUATION_ALIGN_STYLE = "FIXED"
-USE_TABS = false
+    # Line formatting
+    COLUMN_LIMIT = 100
+    JOIN_MULTIPLE_LINES = false
 
-# Line formatting
-COLUMN_LIMIT = 100
-JOIN_MULTIPLE_LINES = false
+    # Dictionary formatting
+    EACH_DICT_ENTRY_ON_SEPARATE_LINE = true
+    FORCE_MULTILINE_DICT = true
 
-# Dictionary formatting
-EACH_DICT_ENTRY_ON_SEPARATE_LINE = true
-FORCE_MULTILINE_DICT = true
+    # Spaces
+    SPACES_AROUND_DEFAULT_OR_NAMED_ASSIGN = true
+    SPACE_INSIDE_BRACKETS = false
 
-# Spaces
-SPACES_AROUND_DEFAULT_OR_NAMED_ASSIGN = true
-SPACE_INSIDE_BRACKETS = false
+    # Blank lines
+    BLANK_LINES_AROUND_TOP_LEVEL_DEFINITION = 2
+    BLANK_LINE_BEFORE_NESTED_CLASS_OR_DEF = true
 
-# Blank lines
-BLANK_LINES_AROUND_TOP_LEVEL_DEFINITION = 2
-BLANK_LINE_BEFORE_NESTED_CLASS_OR_DEF = true
+    # Comments
+    SPACES_BEFORE_COMMENT = 2
 
-# Comments
-SPACES_BEFORE_COMMENT = 2
-
-# ============================================================
-# Project - Py Scripts
-# ============================================================
-[project.scripts]
-cleaner = "dev.clean__pycache__:main"
-formatter = "dev.code_formatter:main"
+# Project Dev Dependencies - Py Scripts
+    [project.scripts]
+    cleaner = "dev.clean__pycache__:main"
+    formatter = "dev.code_formatter:main"

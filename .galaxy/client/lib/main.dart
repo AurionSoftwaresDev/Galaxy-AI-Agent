@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'api/backend_client.dart';
+import 'features/voice/services/voice_service.dart';
 import 'models/assistant_state.dart';
 import 'screens/main_screen.dart';
-import 'services/voice_service.dart';
 import 'state/assistant_controller.dart';
 
 void main() {

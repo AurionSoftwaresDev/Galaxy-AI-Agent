@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import '../models/assistant_state.dart';
+import '../../../models/assistant_state.dart';
 
 /// Frontend-side voice communication service.
 ///

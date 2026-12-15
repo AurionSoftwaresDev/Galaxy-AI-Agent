@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../models/assistant_state.dart';
-import '../../widgets/microphone_control.dart';
+import '../../../../models/assistant_state.dart';
+import '../../../../widgets/microphone_control.dart';
 
 /// Bottom footer of the Voice Stage in MainScreen including the microphone control,
 /// connection status, and bottom-left keyboard shortcuts trigger.

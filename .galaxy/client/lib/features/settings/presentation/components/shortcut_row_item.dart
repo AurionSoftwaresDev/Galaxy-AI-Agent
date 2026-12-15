@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../models/assistant_state.dart';
+import '../../../../models/assistant_state.dart';
 
 /// Reusable interactive row displaying a single frontend keyboard shortcut,
 /// with status badge and quick-preset key picker when actively recording.

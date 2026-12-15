@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../models/assistant_state.dart';
-import '../../widgets/status_indicator.dart';
+import '../../../../models/assistant_state.dart';
+import '../../../../widgets/status_indicator.dart';
 
 /// Top header of the central Voice Stage in MainScreen with high-visibility Chat Logo button.
 class VoiceStageHeader extends StatelessWidget {

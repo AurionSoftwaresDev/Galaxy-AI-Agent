@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../models/default_prompt_item.dart';
+import '../../models/default_prompt_item.dart';
 
 /// Interactive prompt card featuring hover glow, subtle scale, and a gliding navigation arrow.
 class QuickPromptCard extends StatefulWidget {

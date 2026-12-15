@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../../models/assistant_state.dart';
-import '../../models/generated_image.dart';
-import 'components/chat_bubble.dart';
+import '../../../models/assistant_state.dart';
+import '../models/chat_message.dart';
 import 'components/chat_composer.dart';
-import 'components/quick_prompt_card.dart';
-import 'models/default_prompt_item.dart';
+import 'components/chat_image_gallery.dart';
+import 'components/chat_messages_view.dart';
+import 'components/chat_session_drawer.dart';
 
 export 'components/chat_bubble.dart';
 export 'components/chat_composer.dart';
 export 'components/quick_prompt_card.dart';
-export 'models/default_prompt_item.dart';
+export '../models/default_prompt_item.dart';
 
 /// Left-side desktop chat panel for conversing with Galaxy AI via
 /// `WS /ws/assistant` (`{"content": prompt}`) and `POST /agent/generate`.
@@ -105,166 +105,6 @@ class _ChatPanelState extends State<ChatPanel> {
         );
     }
 
-    /// Opens a zoomable view of the selected saved image.
-    void _showImageViewer(GeneratedImage image) {
-        showDialog<void>(
-            context: context,
-            builder: (dialogContext) => Dialog(
-                backgroundColor: const Color(0xFF080C16),
-                insetPadding: const EdgeInsets.all(24),
-                child: Stack(
-                    children: [
-                        InteractiveViewer(
-                            minScale: 0.5,
-                            maxScale: 5,
-                            child: Image.network(
-                                image.imageUri(widget.imageBaseUrl).toString(),
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) => const Center(
-                                    child: Text('Could not load this image'),
-                                ),
-                            ),
-                        ),
-                        Positioned(
-                            right: 4,
-                            top: 4,
-                            child: IconButton(
-                                tooltip: 'Close image',
-                                onPressed: () => Navigator.pop(dialogContext),
-                                icon: const Icon(Icons.close_rounded),
-                            ),
-                        ),
-                    ],
-                ),
-            ),
-        );
-    }
-
-    /// Builds the saved-image grid with a refresh action and empty state.
-    Widget _buildImageGallery() {
-        return Column(
-            children: [
-                Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 8, 8),
-                    child: Row(
-                        children: [
-                            Expanded(
-                                child: Text(
-                                    '${widget.generatedImages.length} saved image${widget.generatedImages.length == 1 ? '' : 's'}',
-                                    style: const TextStyle(
-                                        color: Color(0xFF94A3B8),
-                                        fontSize: 11,
-                                    ),
-                                ),
-                            ),
-                            IconButton(
-                                tooltip: 'Refresh images',
-                                onPressed: widget.onRefreshImages,
-                                icon: const Icon(
-                                    Icons.refresh_rounded,
-                                    size: 18,
-                                    color: Color(0xFF22D3EE),
-                                ),
-                            ),
-                        ],
-                    ),
-                ),
-                Expanded(
-                    child: widget.generatedImages.isEmpty
-                        ? const Center(
-                            child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                    Icon(Icons.photo_library_outlined,
-                                        size: 36, color: Color(0xFF475569)),
-                                    SizedBox(height: 10),
-                                    Text('No generated images yet',
-                                        style: TextStyle(
-                                            color: Color(0xFF94A3B8),
-                                            fontSize: 12,
-                                        )),
-                                ],
-                            ),
-                        )
-                        : GridView.builder(
-                            padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
-                            gridDelegate:
-                                const SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: 2,
-                                    crossAxisSpacing: 9,
-                                    mainAxisSpacing: 9,
-                                    childAspectRatio: 0.9,
-                                ),
-                            itemCount: widget.generatedImages.length,
-                            itemBuilder: (context, index) {
-                                final image = widget.generatedImages[index];
-                                return InkWell(
-                                    onTap: () => _showImageViewer(image),
-                                    borderRadius: BorderRadius.circular(10),
-                                    child: ClipRRect(
-                                        borderRadius: BorderRadius.circular(10),
-                                        child: Container(
-                                            decoration: BoxDecoration(
-                                                color: const Color(0xFF111827),
-                                                border: Border.all(
-                                                    color: const Color(0xFF1E293B),
-                                                ),
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
-                                            ),
-                                            child: Image.network(
-                                                image.imageUri(widget.imageBaseUrl)
-                                                    .toString(),
-                                                fit: BoxFit.cover,
-                                                errorBuilder: (_, __, ___) =>
-                                                    const Center(
-                                                        child: Icon(
-                                                            Icons.broken_image_outlined,
-                                                            color: Color(0xFF64748B),
-                                                        ),
-                                                    ),
-                                            ),
-                                        ),
-                                    ),
-                                );
-                            },
-                        ),
-                ),
-            ],
-        );
-    }
-
-    static const List<DefaultPromptItem> _defaultPrompts = [
-        DefaultPromptItem(
-            title: 'System Diagnostic & Health',
-            prompt:
-                'Inspect my system hardware, kernel information, CPU load, and available memory.',
-            category: 'System',
-            icon: Icons.memory_rounded,
-        ),
-        DefaultPromptItem(
-            title: 'Live Web Intelligence',
-            prompt:
-                "Perform a live web search for today's breaking AI and tech developments.",
-            category: 'Web Search',
-            icon: Icons.language_rounded,
-        ),
-        DefaultPromptItem(
-            title: 'File System & Archive Manager',
-            prompt:
-                'Help me inspect directory trees, manage workspace files, and compress archives.',
-            category: 'Files',
-            icon: Icons.folder_zip_outlined,
-        ),
-        DefaultPromptItem(
-            title: 'Desktop Terminal Automation',
-            prompt:
-                'Check active system processes and execute diagnostic commands safely.',
-            category: 'Terminal',
-            icon: Icons.terminal_rounded,
-        ),
-    ];
-
     @override
     void initState() {
         super.initState();
@@ -325,19 +165,6 @@ class _ChatPanelState extends State<ChatPanel> {
         _inputController.clear();
         widget.onSendMessage(text);
         _inputFocusNode.requestFocus();
-    }
-
-    String _formatDate(dynamic raw) {
-        if (raw == null) return '';
-        final dt = DateTime.tryParse(raw.toString());
-        if (dt == null) return raw.toString().substring(0, raw.toString().length > 10 ? 10 : raw.toString().length);
-        final now = DateTime.now();
-        if (dt.year == now.year && dt.month == now.month && dt.day == now.day) {
-            final hour = dt.hour.toString().padLeft(2, '0');
-            final min = dt.minute.toString().padLeft(2, '0');
-            return '$hour:$min';
-        }
-        return '${dt.month}/${dt.day}';
     }
 
     void _showCreateChatDialog() {
@@ -536,79 +363,6 @@ class _ChatPanelState extends State<ChatPanel> {
         _inputFocusNode.dispose();
         _searchController.dispose();
         super.dispose();
-    }
-
-    Widget _buildEmptyState() {
-        return SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                    Row(
-                        children: [
-                            Container(
-                                width: 34,
-                                height: 34,
-                                decoration: BoxDecoration(
-                                    color: const Color(0xFF06B6D4)
-                                        .withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                        color: const Color(0xFF22D3EE)
-                                            .withValues(alpha: 0.35),
-                                    ),
-                                ),
-                                child: const Icon(
-                                    Icons.auto_awesome_rounded,
-                                    size: 18,
-                                    color: Color(0xFF22D3EE),
-                                ),
-                            ),
-                            const SizedBox(width: 10),
-                            const Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                    Text(
-                                        'Galaxy AI Assistant',
-                                        style: TextStyle(
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: Color(0xFFE2E8F0),
-                                        ),
-                                    ),
-                                    Text(
-                                        'Ready for voice or text interaction',
-                                        style: TextStyle(
-                                            fontSize: 11,
-                                            color: Color(0xFF64748B),
-                                        ),
-                                    ),
-                                ],
-                            ),
-                        ],
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                        'SUGGESTED ACTIONS',
-                        style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.8,
-                            color: Color(0xFF475569),
-                        ),
-                    ),
-                    const SizedBox(height: 10),
-                    for (final promptItem in _defaultPrompts)
-                        Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: QuickPromptCard(
-                                item: promptItem,
-                                onSelect: widget.onSendMessage,
-                            ),
-                        ),
-                ],
-            ),
-        );
     }
 
     @override
@@ -915,204 +669,37 @@ class _ChatPanelState extends State<ChatPanel> {
                         ),
                     ),
 
-                    // Expandable Conversations Drawer
                     if (!_showImages && _isDrawerOpen)
-                        Container(
-                            constraints: const BoxConstraints(maxHeight: 220),
-                            decoration: const BoxDecoration(
-                                color: Color(0xFF060912),
-                                border: Border(
-                                    bottom: BorderSide(color: Color(0xFF1E293B), width: 1),
-                                ),
-                            ),
-                            child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                    Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                        decoration: BoxDecoration(
-                                            color: const Color(0xFF0B101D).withValues(alpha: 0.7),
-                                            border: const Border(
-                                                bottom: BorderSide(color: Color(0xFF334155), width: 0.5),
-                                            ),
-                                        ),
-                                        child: Row(
-                                            children: [
-                                                Expanded(
-                                                    child: Container(
-                                                        height: 28,
-                                                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                                                        decoration: BoxDecoration(
-                                                            color: const Color(0xFF0F172A),
-                                                            borderRadius: BorderRadius.circular(6),
-                                                            border: Border.all(color: const Color(0xFF334155), width: 0.7),
-                                                        ),
-                                                        child: Row(
-                                                            children: [
-                                                                const Icon(Icons.search_rounded, size: 13, color: Color(0xFF94A3B8)),
-                                                                const SizedBox(width: 6),
-                                                                Expanded(
-                                                                    child: TextField(
-                                                                        controller: _searchController,
-                                                                        style: const TextStyle(fontSize: 11, color: Color(0xFFF1F5F9)),
-                                                                        decoration: const InputDecoration(
-                                                                            hintText: 'Search conversations...',
-                                                                            hintStyle: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                                                                            border: InputBorder.none,
-                                                                            isDense: true,
-                                                                            contentPadding: EdgeInsets.zero,
-                                                                        ),
-                                                                    ),
-                                                                ),
-                                                            ],
-                                                        ),
-                                                    ),
-                                                ),
-                                                const SizedBox(width: 6),
-                                                Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                    decoration: BoxDecoration(
-                                                        color: const Color(0xFF06B6D4).withValues(alpha: 0.12),
-                                                        borderRadius: BorderRadius.circular(10),
-                                                        border: Border.all(color: const Color(0xFF06B6D4).withValues(alpha: 0.3)),
-                                                    ),
-                                                    child: Text(
-                                                        '${widget.chatSessions.length} Chats',
-                                                        style: const TextStyle(fontSize: 10, color: Color(0xFF06B6D4), fontWeight: FontWeight.w500),
-                                                    ),
-                                                ),
-                                                IconButton(
-                                                    onPressed: _showCreateChatDialog,
-                                                    tooltip: 'New conversation',
-                                                    icon: const Icon(Icons.add_rounded, size: 15, color: Color(0xFF06B6D4)),
-                                                    constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                                                    padding: EdgeInsets.zero,
-                                                ),
-                                            ],
-                                        ),
-                                    ),
-                                    Flexible(
-                                        child: Builder(
-                                            builder: (context) {
-                                                final q = _searchController.text.toLowerCase().trim();
-                                                final filtered = widget.chatSessions.where((s) {
-                                                    final title = (s['title'] ?? '').toString().toLowerCase();
-                                                    return q.isEmpty || title.contains(q);
-                                                }).toList();
-
-                                                if (filtered.isEmpty) {
-                                                    return const Padding(
-                                                        padding: EdgeInsets.all(16),
-                                                        child: Text(
-                                                            'No conversations found',
-                                                            style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                                                        ),
-                                                    );
-                                                }
-
-                                                return ListView.builder(
-                                                    shrinkWrap: true,
-                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                                                    itemCount: filtered.length,
-                                                    itemBuilder: (context, index) {
-                                                        final session = filtered[index];
-                                                        final id = (session['id'] as num?)?.toInt() ?? 0;
-                                                        final title = (session['title'] as String?) ?? 'Untitled Chat';
-                                                        final isActive = id == widget.currentChatId;
-
-                                                        return InkWell(
-                                                            onTap: () {
-                                                                widget.onSelectChat?.call(id, title);
-                                                                setState(() => _isDrawerOpen = false);
-                                                            },
-                                                            borderRadius: BorderRadius.circular(6),
-                                                            child: Container(
-                                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                                                                margin: const EdgeInsets.only(bottom: 2),
-                                                                decoration: BoxDecoration(
-                                                                    color: isActive
-                                                                        ? const Color(0xFF0E7490).withValues(alpha: 0.22)
-                                                                        : Colors.transparent,
-                                                                    borderRadius: BorderRadius.circular(6),
-                                                                    border: Border.all(
-                                                                        color: isActive
-                                                                            ? const Color(0xFF06B6D4).withValues(alpha: 0.5)
-                                                                            : Colors.transparent,
-                                                                    ),
-                                                                ),
-                                                                child: Row(
-                                                                    children: [
-                                                                        Expanded(
-                                                                            child: Column(
-                                                                                crossAxisAlignment: CrossAxisAlignment.start,
-                                                                                children: [
-                                                                                    Text(
-                                                                                        title,
-                                                                                        maxLines: 1,
-                                                                                        overflow: TextOverflow.ellipsis,
-                                                                                        style: TextStyle(
-                                                                                            fontSize: 11.5,
-                                                                                            fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-                                                                                            color: isActive ? const Color(0xFF38BDF8) : const Color(0xFFE2E8F0),
-                                                                                        ),
-                                                                                    ),
-                                                                                    Text(
-                                                                                        _formatDate(session['updated_at'] ?? session['created_at']),
-                                                                                        style: const TextStyle(fontSize: 9.5, color: Color(0xFF64748B)),
-                                                                                    ),
-                                                                                ],
-                                                                            ),
-                                                                        ),
-                                                                        IconButton(
-                                                                            icon: const Icon(Icons.edit_outlined, size: 12, color: Color(0xFF94A3B8)),
-                                                                            constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-                                                                            padding: EdgeInsets.zero,
-                                                                            onPressed: () => _showRenameChatDialog(id, title),
-                                                                        ),
-                                                                        IconButton(
-                                                                            icon: const Icon(Icons.delete_outline_rounded, size: 12, color: Color(0xFFEF4444)),
-                                                                            constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-                                                                            padding: EdgeInsets.zero,
-                                                                            onPressed: () => _showDeleteChatDialog(id, title),
-                                                                        ),
-                                                                    ],
-                                                                ),
-                                                            ),
-                                                        );
-                                                    },
-                                                );
-                                            },
-                                        ),
-                                    ),
-                                ],
+                        ChatSessionDrawer(
+                            sessions: widget.chatSessions,
+                            currentChatId: widget.currentChatId,
+                            searchController: _searchController,
+                            onSelectChat: widget.onSelectChat,
+                            onCreateChat: _showCreateChatDialog,
+                            onRenameChat: _showRenameChatDialog,
+                            onDeleteChat: _showDeleteChatDialog,
+                            onCloseDrawer: () => setState(
+                                () => _isDrawerOpen = false,
                             ),
                         ),
 
-                    // 2. Message List or Empty Prompt Starters
                     if (_showImages)
-                        Expanded(child: _buildImageGallery())
+                        Expanded(
+                            child: ChatImageGallery(
+                                images: widget.generatedImages,
+                                imageBaseUrl: widget.imageBaseUrl,
+                                onRefreshImages: widget.onRefreshImages,
+                            ),
+                        )
                     else
-                    Expanded(
-                        child: widget.messages.isEmpty
-                            ? _buildEmptyState()
-                            : ListView.separated(
-                                  controller: _scrollController,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 18,
-                                  ),
-                                  itemCount: widget.messages.length,
-                                  separatorBuilder: (_, __) =>
-                                      const SizedBox(height: 14),
-                                  itemBuilder: (context, index) {
-                                      final msg = widget.messages[index];
-                                      return ChatBubble(
-                                          message: msg,
-                                          imageBaseUrl: widget.imageBaseUrl,
-                                      );
-                                  },
-                              ),
-                    ),
+                        Expanded(
+                            child: ChatMessagesView(
+                                messages: widget.messages,
+                                scrollController: _scrollController,
+                                imageBaseUrl: widget.imageBaseUrl,
+                                onSelectPrompt: widget.onSendMessage,
+                            ),
+                        ),
 
                     // 3. Bottom Composer Input Bar (Auto-expanding with mathematical height scaling)
                     if (!_showImages)

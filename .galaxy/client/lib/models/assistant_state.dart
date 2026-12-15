@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 export 'backend_config.dart';
-export 'chat_message.dart';
+export '../features/chat/models/chat_message.dart';
 export 'frontend_shortcuts.dart';
 
 /// Represents the primary operational state of the Galaxy AI assistant.

@@ -1,7 +1,7 @@
 import 'dart:async';
 
+import '../features/chat/models/generated_image.dart';
 import '../models/assistant_state.dart';
-import '../models/generated_image.dart';
 
 export 'http_websocket_backend_client.dart';
 

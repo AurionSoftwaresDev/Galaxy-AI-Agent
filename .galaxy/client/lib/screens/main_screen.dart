@@ -3,17 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../features/chat/chat.dart';
+import '../features/settings/settings.dart';
+import '../features/voice/voice.dart';
 import '../models/assistant_state.dart';
 import '../state/assistant_controller.dart';
 import '../widgets/ai_orb.dart';
-import '../widgets/chat_panel.dart';
 import '../widgets/error_banner.dart';
 import '../widgets/permission_dialog.dart';
-import '../widgets/settings_dialog.dart';
 import '../widgets/tool_activity_indicator.dart';
 import '../widgets/waveform_visualizer.dart';
-import 'components/voice_stage_footer.dart';
-import 'components/voice_stage_header.dart';
 
 /// Primary desktop screen for Galaxy AI Agent featuring a collapsible
 /// left-side Chat Panel alongside the central Voice Interaction stage.

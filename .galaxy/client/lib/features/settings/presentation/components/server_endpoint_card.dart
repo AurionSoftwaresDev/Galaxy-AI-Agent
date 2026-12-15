@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../models/assistant_state.dart';
+import '../../../../models/assistant_state.dart';
 
 /// Card component inside SettingsDialog for server host URL configuration
 /// and server disconnect / termination control (`/server/desktop/disconnect`).
