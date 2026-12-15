@@ -14,7 +14,7 @@ from rich.text import Text
 from source.agent.agent import getCurrentProviderAndModel, switchAgentModel
 from source.provider.models import models
 from source.utils.logger import logger
-from source.utils.Terminal.TerminalContextShared import terminalUI
+from source.terminal.ui.context import terminalUI
 
 console : Console = Console()
 

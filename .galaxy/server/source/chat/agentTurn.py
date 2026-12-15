@@ -12,11 +12,11 @@ from source.memory.agentMemory import (
 )
 from source.tools.features.imageGeneration import extract_image_ids
 from source.utils.logger import logger
-from source.utils.Terminal.modelChangeDialog import (
+from source.terminal.ui.modelChangeDialog import (
     isModelLimitError,
     showModelChangeDialogAsync,
 )
-from source.utils.Terminal.TerminalContextShared import terminalUI
+from source.terminal.ui.context import terminalUI
 
 warnings.filterwarnings(
     action = "ignore",

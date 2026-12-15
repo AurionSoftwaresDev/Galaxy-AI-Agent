@@ -2,9 +2,9 @@ from rich.console import Console
 
 from source.chat.agentTurn import exhaustedModels, runAgentTurn
 from source.chat.promptInput import readUserPromptAsync
-from source.cli.cli import CLI
+from source.terminal.cli.cli import CLI
 from source.utils.logger import logger
-from source.utils.Terminal.modelChangeDialog import showModelChangeDialogAsync
+from source.terminal.ui.modelChangeDialog import showModelChangeDialogAsync
 
 console = Console()
 cli : CLI = CLI()

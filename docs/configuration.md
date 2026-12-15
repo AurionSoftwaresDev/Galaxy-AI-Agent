@@ -61,7 +61,7 @@ Click any direct link below to navigate straight to the provider's dashboard to 
 | `GOOGLE_API_KEY` | String | Conditional* | Google AI Studio API key. Required when using Gemini models (`gemini-3.5-flash`, `gemini-3.6-flash`, `gemini-3.8-flash`). | [AI Studio Keys](https://aistudio.google.com/app/apikey) |
 | `MISTRAL_API_KEY` | String | Conditional* | Mistral AI API key. Required when using Mistral models (`mistral-small-latest`). | [Mistral Console Keys](https://console.mistral.ai/api-keys/) |
 
-*\* At startup, `validateUserEnviromentVariables()` checks that at least one of `GOOGLE_API_KEY` or `MISTRAL_API_KEY` is present in the environment.*
+*At launcher startup, `validateUserEnviromentVariables()` requires at least one of `GOOGLE_API_KEY` or `MISTRAL_API_KEY`. Gemini is selected first when its key is configured; otherwise Mistral is selected. Ollama is available for model switching when its local service is running.*
 
 ### Network & Server Configuration
 

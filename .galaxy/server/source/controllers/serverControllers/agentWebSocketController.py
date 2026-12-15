@@ -16,7 +16,7 @@ from source.security.permissionBridge import (
 )
 from source.tools.features.imageGeneration import extract_image_ids
 from source.utils.logger import logger
-from source.utils.Terminal.modelChangeDialog import isModelLimitError
+from source.terminal.ui.modelChangeDialog import isModelLimitError
 
 _AGENT_TURN_LOCK : asyncio.Lock = asyncio.Lock()
 _MAX_CONTEXT_MESSAGES = 40

@@ -50,6 +50,12 @@ COMMANDS_LIST : list[tuple[str, str, str, str]] = [
         "/cleanup-logs"
     ),
     (
+        "/download-maplibre",
+        "Maintenance",
+        "Refresh the local MapLibre JavaScript and stylesheet with live download progress",
+        "/download-maplibre"
+    ),
+    (
         "/terminate-server",
         "Server",
         "Send shutdown sequence to stop the background FastAPI daemon Agent server",

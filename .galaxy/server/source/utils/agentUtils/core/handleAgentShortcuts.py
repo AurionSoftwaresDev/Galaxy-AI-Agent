@@ -6,7 +6,7 @@ from source.constants.keyboardShortcuts import KEY_MODIFIER
 from source.speech.speechState import requestStop as requestSpeechStop
 from source.utils.agentUtils.startupUtils.typingAnimation import typingTextOnTerminal
 from source.utils.logger import logger
-from source.utils.Terminal.TerminalContextShared import terminalUI
+from source.terminal.ui.context import terminalUI
 
 
 def handleAgentShortcuts(shortcut):

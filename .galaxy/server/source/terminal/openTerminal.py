@@ -8,7 +8,7 @@ from typing import Any
 
 from source.config.RootPaths import BACKEND_PATH, ICON_PATH
 from source.utils.logger import logger
-from source.utils.Terminal.terminalUtils import (
+from source.terminal.terminalUtils import (
     launchMacOSCustomAppBundle,
     registerLinuxDesktopEntry,
     setWindowsTaskbarIcon,

@@ -5,7 +5,7 @@ from rich import box
 from rich.console import Console
 from rich.panel import Panel
 
-from source.cli.commandRegistry import COMMAND_REGISTRY
+from source.terminal.cli.commandRegistry import COMMAND_REGISTRY
 from source.utils.logger import logger
 
 console : Console = Console()

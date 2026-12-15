@@ -1,6 +1,7 @@
 import os
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path
 
 from PyQt6.QtCore import QUrl
@@ -27,23 +28,45 @@ def is_html_content(content : bytes) -> bool:
 
     return not sample or sample.startswith(b"<") or b"<!doctype html" in sample
 
-def verify_and_download(file_path : Path, url : str, name : str) -> bool:
+def is_valid_static_asset(file_path: Path) -> bool:
+
+    try:
+
+        if not file_path.is_file() or file_path.stat().st_size < 10_000:
+
+            return False
+
+        with file_path.open(mode="rb") as asset_file:
+
+            sample = asset_file.read(1024)
+
+        return not is_html_content(sample)
+
+    except OSError:
+
+        return False
+
+def verify_and_download(
+    file_path: Path,
+    url: str,
+    name: str,
+    force_download: bool = False,
+    progress_callback: Callable[[int, int | None], None] | None = None,
+) -> bool:
 
     STATIC_DIR.mkdir(parents = True, exist_ok = True)
 
-    if file_path.is_file():
+    if file_path.is_file() and not force_download:
 
         try:
 
-            sample = file_path.read_bytes()[:1024]
-            
-            if not is_html_content(content = sample):
+            if is_valid_static_asset(file_path = file_path):
 
                 logger.info(f"[OK] { name } exists: { file_path }")
 
                 return True
 
-            logger.info(f"[WARNING] { name } contains HTML; replacing it.")
+            logger.info(f"[WARNING] { name } is invalid or incomplete; replacing it.")
 
         except OSError as error:
 
@@ -64,31 +87,40 @@ def verify_and_download(file_path : Path, url : str, name : str) -> bool:
         
         logger.debug(f"[INFO] Downloading { name } from { url }")
 
-        with urllib.request.urlopen(url = request, timeout = 35) as response:
+        downloaded_bytes = 0
+        sample = bytearray()
 
-            content = response.read()
-
+        with urllib.request.urlopen(url=request, timeout=35) as response:
             content_type = response.headers.get("Content-Type", "").lower()
+            content_length = response.headers.get("Content-Length")
+            total_bytes = int(content_length) if content_length and content_length.isdigit() else None
 
-        if "text/html" in content_type or is_html_content(content):
+            with temporary_path.open(mode="wb") as temporary_file:
+                while chunk := response.read(64 * 1024):
+                    if len(sample) < 1024:
+                        sample.extend(chunk[: 1024 - len(sample)])
 
-            logger.exception(f"[ERROR] The server returned HTML instead of { name }.")
+                    temporary_file.write(chunk)
+                    downloaded_bytes += len(chunk)
 
+                    if progress_callback is not None:
+                        progress_callback(downloaded_bytes, total_bytes)
+
+        if "text/html" in content_type or is_html_content(bytes(sample)):
+            logger.error(f"[ERROR] The server returned HTML instead of {name}.")
             return False
 
-        if len(content) < 10_000:
+        if downloaded_bytes < 10_000:
             logger.exception(
                 f"[ERROR] Downloaded {name} is unexpectedly small "
-                f"({len(content)} bytes)."
+                f"({downloaded_bytes} bytes)."
             )
 
             return False
 
-        temporary_path.write_bytes(data = content)
-
         os.replace(src = temporary_path, dst = file_path)
 
-        logger.info(f"[OK] Downloaded { name } ({ len(content):,} bytes).")
+        logger.info(f"[OK] Downloaded {name} ({downloaded_bytes:,} bytes).")
 
         return True
 

@@ -12,13 +12,24 @@ from source.utils.helper import (
     validateUserEnviromentVariables,
 )
 from source.utils.logger import logger
-from source.utils.Terminal.OpenTerminal import startNewTerminal
+from source.terminal.cli.commands.downloadMapLibre import ensureMapLibreAssets
+from source.terminal.openTerminal import startNewTerminal
 
 serverPID : int
 console : Console = Console()
 
 
 def mainHandler(arguments : dict[str, bool]):
+
+    if arguments["server"] or arguments["agent"]:
+
+        logger.info("Checking MapLibre assets...")
+
+        if not ensureMapLibreAssets():
+
+            logger.warning(
+                "MapLibre assets are unavailable. The map window may not load until they can be downloaded."
+            )
 
     logger.info("Initializing Agent Memory...")
 

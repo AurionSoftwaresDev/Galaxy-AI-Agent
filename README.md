@@ -16,7 +16,7 @@ Eliminate manual file checks with this single-source documentation map. Every gu
 | 2 | [**Installation Guide**](docs/installation.md) | Prerequisites & OS Packages | • [System Requirements](docs/installation.md#1-system-requirements)<br/>• [Platform Dependencies (Ubuntu/Debian/Arch/Fedora/macOS/Windows)](docs/installation.md#2-platform-specific-dependencies)<br/>• [One-Command Build with `build.cpp`](docs/installation.md#3-setup--project-run-one-command-build-with-buildcpp)<br/>• [Running Binaries](docs/installation.md#4-running-the-project-binaries)<br/>• [Health Verification](docs/installation.md#5-verification--health-check) |
 | 3 | [**Configuration Guide**](docs/configuration.md) | Environment Variables & Paths | • [**Direct API Key Generator Links**](docs/configuration.md#quick-direct-links--generate--copy-api-keys)<br/>• [LLM Credentials (`GOOGLE_API_KEY`, `MISTRAL_API_KEY`)](docs/configuration.md#1-environment-variables-env)<br/>• [Network Ports (`AGENT_SERVER_RUNNING_PORT`)](docs/configuration.md#network--server-configuration)<br/>• [SMTP Credentials & App Passwords](docs/configuration.md#smtp-email-configuration-optional-for-send_email-tool)<br/>• [Browser Constants](docs/configuration.md#2-browser--gui-configurations)<br/>• [SQLite File Paths & Log Stores](docs/configuration.md#3-sqlite-database-configuration) |
 | 4 | [**REST & WebSocket API**](docs/api.md) | HTTP & Streaming Contracts | • [Health Check (`GET /health`)](docs/api.md#2-health--status)<br/>• [Single Turn Agent (`POST /agent/generate`)](docs/api.md#3-agent-execution-endpoints)<br/>• [WebSocket Streaming (`ws://.../ws/assistant`)](docs/api.md#4-websocket-assistant-controller)<br/>• [Chat Session Management (`/chats/*`)](docs/api.md#5-chat-session-management-chats)<br/>• [Dynamic Provider & Model Switching (`/settings/*`)](docs/api.md#6-provider--settings-endpoints-settings)<br/>• [Server Disconnect (`GET /server/disconnect`)](docs/api.md#7-server-lifecycle-termination-server) |
-| 5 | [**CLI & Hotkeys**](docs/cli.md) | Terminal Interface & Hotkeys | • [Startup Arguments (`server=true`, `agent=true`)](docs/cli.md#1-startup-arguments-startgalaxy)<br/>• [Interactive Terminal Agent (`prompt_toolkit`)](docs/cli.md#2-interactive-terminal-agent-interface)<br/>• [12 Terminal Slash Commands (`/help`, `/tools`, `/change-model`, etc.)](docs/cli.md#3-built-in-slash-commands-12-commands)<br/>• [Global Shortcuts (`Ctrl+Shift+L`, `Ctrl+Alt+Q`, `Ctrl+Alt+R`, `Ctrl+Alt+Shift+C`)](docs/cli.md#5-global-keyboard-shortcuts) |
+| 5 | [**CLI & Hotkeys**](docs/cli.md) | Terminal Interface & Hotkeys | • [Startup Arguments (`server=true`, `agent=true`)](docs/cli.md#1-startup-arguments-startgalaxy)<br/>• [Interactive Terminal Agent (`prompt_toolkit`)](docs/cli.md#2-interactive-terminal-agent-interface)<br/>• [14 Terminal Slash Commands (`/help`, `/tools`, `/change-model`, etc.)](docs/cli.md#3-built-in-slash-commands-14-commands)<br/>• [Global Shortcuts (`Ctrl+Shift+L`, `Ctrl+Alt+Q`, `Ctrl+Alt+R`, `Ctrl+Alt+Shift+C`)](docs/cli.md#5-global-keyboard-shortcuts) |
 | 6 | [**Agent & LLM Engine**](docs/agent.md) | ReAct Loop, Providers & Memory | • [LangChain `create_agent` Mechanics](docs/agent.md#1-agent-engine--react-loop)<br/>• [Provider Abstraction (Gemini, Ollama, Mistral)](docs/agent.md#2-multi-provider-llm-system)<br/>• [Dynamic Model Switcher & Quota Fallback](docs/agent.md#3-dynamic-model-switching--rate-limit-recovery)<br/>• [Dual SQLite Storage Architecture](docs/agent.md#4-dual-memory-architecture) |
 | 7 | [**24 Native Tools & Security**](docs/tools.md) | Tool Catalog & Security Guards | • [Complete 24-Tool Catalog Matrix](docs/tools.md#1-tool-catalog-summary)<br/>• [Filesystem & Archive Tools (8 Tools)](docs/tools.md#file-system-tools)<br/>• [Geospatial Tools (4 Tools)](docs/tools.md#map--geospatial-tools-maplibre-gl-js)<br/>• [Dedicated Browser Tools (3 Tools)](docs/tools.md#browser-tools-galaxy-custom--system)<br/>• [Interactive `PermissionManager` Guard](docs/tools.md#3-permission-manager--interactive-guard) |
 | 8 | [**Galaxy Custom Browser**](docs/browser.md) | PyQt6 / QtWebEngine Subsystem | • [Browser Window & WebEngine Page](docs/browser.md#1-browser-subsystem-architecture)<br/>• [Progressive Line & Animated Toasts](docs/browser.md#2-key-capabilities--user-experience)<br/>• [Tool Integration (`open_own_galaxy_custom_browser`)](docs/browser.md#3-tool-specifications--usage)<br/>• [Configuration & Keyboard Shortcuts](docs/browser.md#4-configuration--styling) |
@@ -37,9 +37,9 @@ Use this matrix to instantly jump to the exact document for common tasks without
 | **Inspect or call the streaming WebSocket endpoint** | [`docs/api.md`](docs/api.md#4-websocket-assistant-controller) |
 | **Inspect all 24 built-in desktop agent tools** | [`docs/tools.md`](docs/tools.md#1-tool-catalog-summary) |
 | **Learn about Galaxy's custom dedicated browser** | [`docs/browser.md`](docs/browser.md) & [`docs/tools.md`](docs/tools.md#browser-tools-galaxy-custom--system) |
-| **Learn about the 4 MapLibre GL JS 3D map tools** | [`docs/map_tools.md`](docs/map_tools.md) & [`docs/tools.md`](docs/tools.md#map--geospatial-tools-maplibre-gl-js) |
+| **Learn about Galaxy's 4 MapLibre GL JS map tools** | [`docs/map_tools.md`](docs/map_tools.md) & [`docs/tools.md`](docs/tools.md#map--geospatial-tools-maplibre-gl-js) |
 | **Understand the interactive shell permission prompt** | [`docs/tools.md`](docs/tools.md#3-permission-manager--interactive-guard) |
-| **Learn all 12 terminal slash commands (`/help`, `/change-model`, etc.)** | [`docs/cli.md`](docs/cli.md#3-built-in-slash-commands-12-commands) |
+| **Learn all 14 terminal slash commands (`/help`, `/change-model`, etc.)** | [`docs/cli.md`](docs/cli.md#3-built-in-slash-commands-14-commands) |
 | **Use system hotkeys (`Ctrl+Alt+Q`, `Cmd+Shift+L`, etc.)** | [`docs/cli.md`](docs/cli.md#5-global-keyboard-shortcuts) |
 | **View or query the SQLite message and chat tables** | [`docs/architecture.md`](docs/architecture.md#4-sqlite-database-schemas) |
 | **Switch LLM model or temperature dynamically** | [`docs/agent.md`](docs/agent.md#3-dynamic-model-switching--rate-limit-recovery) & [`docs/api.md`](docs/api.md#6-provider--settings-endpoints-settings) |
@@ -138,7 +138,7 @@ flowchart TD
     subgraph Server["FastAPI Backend Runtime (:8000)"]
         Router["FastAPI Router (/agent, /chats, /settings, /ws)"]
         WSHandler["WebSocket Streaming Controller<br/>(/ws/assistant)"]
-        CLIParser["Terminal Slash Command Parser (12 Commands)"]
+        CLIParser["Terminal Slash Command Parser (14 Commands)"]
 
         subgraph AgentEngine["LangChain Agentic Runtime"]
             Agent["ReAct Agent (create_agent)"]
@@ -219,7 +219,7 @@ All 24 tools are registered in `source/agent/agentTools.py` and exposed to the m
 │   ├── installation.md          # OS dependencies & setup instructions
 │   ├── configuration.md         # Environment variables, browser configs & database paths
 │   ├── api.md                   # REST endpoints & WebSocket streaming specs
-│   ├── cli.md                   # Launch arguments, 12 slash commands & hotkeys
+│   ├── cli.md                   # Launch arguments, 14 slash commands & hotkeys
 │   ├── agent.md                 # LangChain ReAct loop, model switching & providers
 │   ├── tools.md                 # 24 agent tools & PermissionManager
 │   ├── browser.md               # Galaxy Custom Browser (PyQt6 / QtWebEngine)
@@ -236,14 +236,15 @@ All 24 tools are registered in `source/agent/agentTools.py` and exposed to the m
 │       ├── requirements.txt     # Python dependency specifications
 │       └── source/              # Modular backend source code
 │           ├── agent/           # LangChain ReAct engine & tools registry
-│           ├── cli/             # 12 terminal slash commands & registry
+│           ├── terminal/        # CLI runtime, 14 slash commands & download progress UI
 │           ├── config/          # Browser configs, paths & environment
 │           ├── memory/          # SQLite database managers (memory.db & chats.db)
 │           ├── provider/        # Multi-provider LLM abstraction (Gemini, Ollama, Mistral)
 │           ├── routes/          # API route definitions (/agent, /chats, /settings, /server)
 │           ├── security/        # PermissionManager interactive guard
 │           └── tools/           # 24 native system, image, research, geospatial & browser tools
-│
+│           └── terminal         # CLI runtime, 14 slash commands & terminal/cli desgin 
+
 ├── scripts/                     # Platform build scripts
 │   ├── server/                  # buildServer.sh / buildServer.bat
 │   └── client/                  # buildAgent.sh / buildAgent.bat

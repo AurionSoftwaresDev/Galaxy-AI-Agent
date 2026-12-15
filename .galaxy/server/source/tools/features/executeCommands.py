@@ -9,7 +9,7 @@ import uuid
 
 from source.security.permissionManager import PermissionManager
 from source.utils.logger import logger
-from source.utils.Terminal.TerminalContextShared import terminalUI
+from source.terminal.ui.context import terminalUI
 
 
 class CommandExecutor:
@@ -38,7 +38,9 @@ class CommandExecutor:
             shellCommand = [
                 "cmd.exe",
                 "/Q",
-                "/D"
+                "/D",
+                "/K",
+                "chcp 65001>nul",
             ]
             
         else:
@@ -48,10 +50,17 @@ class CommandExecutor:
             ]
 
         popen_options = {}
+
         if self.isWindows:
+
             popen_options["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+            popen_options["encoding"] = "utf-8"
+            popen_options["errors"] = "replace"
+
         else:
+
             popen_options["start_new_session"] = True
+
         return subprocess.Popen(
             args    =   shellCommand,
             stdin   =   subprocess.PIPE,

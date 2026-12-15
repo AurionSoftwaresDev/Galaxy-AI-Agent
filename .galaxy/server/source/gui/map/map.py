@@ -26,13 +26,10 @@ from source.config.globeConfigurations import (
     MAP_APPEARANCE,
     MODES,
 )
-from source.config.Urls import (
-    CSS_URL,
-    JS_URL,
-)
 from source.constants.gui.globe.globeColors import COLORS
 from source.constants.gui.globe.globeStyleSheet import GLOBE_STYLE_SHEET
-from source.utils.globeUtils import create_map_html, verify_and_download
+from source.terminal.cli.commands.downloadMapLibre import ensureMapLibreAssets
+from source.utils.globeUtils import create_map_html, is_valid_static_asset
 
 
 class DesktopGlobeWindow(QMainWindow):
@@ -517,17 +514,11 @@ class DesktopGlobeWindow(QMainWindow):
         
 def map_ready() -> list[bool]:
 
-    js_ready : bool = verify_and_download(
-        file_path = JS_PATH, 
-        url = JS_URL, 
-        name = "maplibre-gl.js"
-    )
+    ensureMapLibreAssets()
 
-    css_ready : bool = verify_and_download(
-        file_path = CSS_PATH, 
-        url = CSS_URL, 
-        name = "maplibre-gl.css"
-    )
+    js_ready : bool = is_valid_static_asset(file_path = JS_PATH)
+
+    css_ready : bool = is_valid_static_asset(file_path = CSS_PATH)
 
     return [
         js_ready,

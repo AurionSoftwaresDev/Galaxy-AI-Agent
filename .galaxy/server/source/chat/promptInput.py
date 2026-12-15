@@ -5,7 +5,7 @@ from rich.console import Console
 from rich.rule import Rule
 
 from source.agent.agent import getCurrentProviderAndModel
-from source.cli.commandRegistry import COMMAND_REGISTRY
+from source.terminal.cli.commandRegistry import COMMAND_REGISTRY
 
 console = Console()
 

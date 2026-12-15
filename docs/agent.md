@@ -40,7 +40,7 @@ Galaxy AI implements provider and model abstraction in `source/provider/llmProvi
 ```mermaid
 graph LR
     Agent[Galaxy AI Agent Runtime] --> ProviderSwitch[llmProviders]
-    ProviderSwitch --> Gemini[Google Gemini<br/>gemini-3.5-flash / gemini-3.6-flash / gemini-3.8-flash]
+    ProviderSwitch --> Gemini[Google Gemini<br/>gemini-3.5-flash / gemini-3.6-flash / gemini-3.8-flash (default)]
     ProviderSwitch --> Ollama[Local Ollama<br/>qwen3:8b]
     ProviderSwitch --> Mistral[Mistral AI<br/>mistral-small-latest]
 ```
@@ -67,7 +67,7 @@ models = {
 
 | Provider | Library Class | Supported Models | Configuration Required |
 |---|---|---|---|
-| **Google Gemini** | `ChatGoogleGenerativeAI` | `gemini-3.5-flash`<br/>`gemini-3.6-flash` *(Default)*<br/>`gemini-3.8-flash` | `GOOGLE_API_KEY` in `.env` ([Get / Copy Key](https://aistudio.google.com/app/apikey)) |
+| **Google Gemini** | `ChatGoogleGenerativeAI` | `gemini-3.5-flash`<br/>`gemini-3.6-flash`<br/>`gemini-3.8-flash` *(Default when `GOOGLE_API_KEY` is set)* | `GOOGLE_API_KEY` in `.env` ([Get / Copy Key](https://aistudio.google.com/app/apikey)) |
 | **Local Ollama** | `ChatOllama` | `qwen3:8b` | Local Ollama daemon running on default port (`11434`) ([Download](https://ollama.com/download)) |
 | **Mistral AI** | `ChatMistralAI` | `mistral-small-latest` | `MISTRAL_API_KEY` in `.env` ([Get / Copy Key](https://console.mistral.ai/api-keys/)) |
 
@@ -78,7 +78,7 @@ models = {
 Galaxy AI allows switching models and providers on the fly without stopping the agent or server.
 
 ### A. Terminal Interactive Model Switcher (`/change-model` or `/model`)
-Users can switch active providers and models at any point in the CLI chat by typing `/change-model` or `/model`. This invokes `showModelChangeDialogSync()` (`source/utils/Terminal/modelChangeDialog.py`):
+Users can switch active providers and models at any point in the CLI chat by typing `/change-model` or `/model`. The command handler lives under `source/terminal/cli/commands/changeModel.py` and opens the model selection flow:
 1. Displays current active provider and model in a Rich panel.
 2. Prompts user to select from available providers (Gemini, Ollama, Mistral) via `questionary`.
 3. Prompts user to choose from the selected provider's available models.

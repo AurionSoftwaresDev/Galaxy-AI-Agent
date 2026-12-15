@@ -29,6 +29,8 @@ python startGalaxy.py [OPTIONS]
 | `./build/server_cli_launcher server=false agent=true` | Starts only the agent; omits starting the server. |
 | `./build/server_cli_launcher -h` or `--help` | Prints the launcher help menu and exits immediately. |
 
+At startup, the launcher checks the local MapLibre JavaScript and stylesheet files. Missing or incomplete files are downloaded with a live CLI progress display; startup continues if the network download fails, and the map reports that its assets are unavailable.
+
 ---
 
 ## 2. Interactive Terminal Agent Interface
@@ -39,7 +41,7 @@ When launched with `agent=true` (or directly via `python main.py`):
 2. A background keyboard mapping thread initializes to register global hotkeys.
 3. The prompt displays a dynamic status header:
    ```text
-   ╭─ Galaxy • Gemini:gemini-3.6-flash • /help • /change-model
+   ╭─ Galaxy • Gemini:gemini-3.8-flash • /help • /change-model
    ╰─ User : 
    ```
 4. **Command Autocompletion**: Integrated via `prompt_toolkit.completion.WordCompleter`. Pressing `Tab` autocompletes all registered slash commands and keywords.
@@ -51,16 +53,16 @@ When launched with `agent=true` (or directly via `python main.py`):
 
 ---
 
-## 3. Built-in Slash Commands (12 Commands)
+## 3. Built-in Slash Commands (14 Commands)
 
-The agent parses slash commands entered at the `User : ` prompt via `source/cli/commandRegistry.py`:
+The agent parses slash commands entered at the `User : ` prompt via `source/terminal/cli/commandRegistry.py`:
 
 | Slash Command | Handler | Description |
 |---|---|---|
 | `/help` | `commands.help` | Lists all available slash commands and usage help. |
 | `/status` | `commands.status` | Displays the current runtime health and operational status. |
 | `/tools` | `commands.tools` | Renders an animated live table of all 24 active agent tools. |
-| `/version` | `commands.version` | Displays the release version (**v1.2**), maintainer (**Aurion-Dev**), active provider, active model, and tool count. |
+| `/version` | `commands.version` | Displays the release version (**v1.3**), maintainer (**Aurion-Dev**), active provider, active model, and tool count. |
 | `/exit` | `commands.exit` | Gracefully closes the interactive agent session. |
 | `/clear` | `commands.clear` | Clears the terminal screen buffer. |
 | `/providers` | `commands.provider` | Displays an animated live matrix of available providers, models, active provider, and active model. |
@@ -69,6 +71,8 @@ The agent parses slash commands entered at the `User : ` prompt via `source/cli/
 | `/start-server` | `commands.startServer` | Spawns or restarts the background FastAPI Uvicorn server. |
 | `/terminate-server` | `commands.terminateServer` | Terminates the running background FastAPI server process. |
 | `/cleanup-logs` | `commands.cleanUpLogs` | Rotates and purges old historical log files from `source/logs/`. |
+| `/download-maplibre` | `commands.downloadMapLibre` | Refreshes the local MapLibre JavaScript and stylesheet, showing live download progress. |
+| `/maplibre` | `commands.downloadMapLibre` | Alias for `/download-maplibre`. |
 
 ### Generated image display
 
@@ -97,7 +101,6 @@ Galaxy AI Agent registers system-wide global hotkeys via `source/constants/keybo
 | `Ctrl+Alt+Q` | `Cmd+Alt+Q` | **Agent Stop** | Immediately stops the current agent reasoning or streaming loop and exits. |
 | `Ctrl+Alt+R` | `Cmd+Alt+R` | **Start Recognition** | Activates voice/audio input recognition mode (`speakMode`). |
 | `Ctrl+Alt+Shift+C` | `Cmd+Alt+Shift+C` | **Chat Mode Trigger** | Focuses or initiates interactive terminal chat prompt (`chatMode`). |
-| `Ctrl+Shift+C` | `Cmd+Shift+C` | **Agent Shutdown** | Triggers graceful shutdown of the agent process. |
 
 > **Note for Linux Users**: The `keyboard` library requires root/superuser privileges or access to `/dev/input` for global key interception outside an active terminal window. Within the terminal window, all standard controls function out of the box.
 

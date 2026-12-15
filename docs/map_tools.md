@@ -4,6 +4,8 @@
 
 Galaxy AI Agent integrates a native, interactive geospatial map interface powered by **MapLibre GL JS** (`source/tools/mapTools.py` and `source/gui/map/`). The agent can open the map, navigate the camera to any coordinates, drop custom pins, and compute spherical distances between coordinate points.
 
+At launcher startup, Galaxy checks the local `static/maplibre-gl.js` and `static/maplibre-gl.css` assets under the backend directory. Missing, incomplete, or HTML response files are downloaded from the configured MapLibre CDN with a live CLI progress display. If that download fails, the rest of startup continues and the map window reports that its assets are unavailable. `/download-maplibre` refreshes both files on demand (`/maplibre` is an alias).
+
 ---
 
 ## 1. Map Architecture

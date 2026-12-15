@@ -5,7 +5,7 @@ from pathlib import Path
 from source.security.permissionManager import PermissionManager
 from source.tools.filesystemSafety import ensure_allowed_path
 from source.utils.logger import logger
-from source.utils.Terminal.TerminalContextShared import terminalUI
+from source.terminal.ui.context import terminalUI
 
 
 def deleteFolder(
