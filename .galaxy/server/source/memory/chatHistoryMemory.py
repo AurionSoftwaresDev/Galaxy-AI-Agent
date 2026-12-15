@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from source.config.databasePaths import CHAT_STORE_PATH
-from source.memory.cacheManager import persistent_cache
+from source.memory.cacheManager import invalidate_cache, persistent_cache
 from source.utils.logger import logger
 
 
@@ -61,6 +61,8 @@ def initializeChatAgentMemory() -> None:
 
             connection.commit()
 
+        invalidate_cache(database_path = CHAT_STORE_PATH, namespace = "chats")
+
         logger.info("Agent Chat History Initialized.")
 
 def createNewChat(title : str) -> int | None:
@@ -75,6 +77,8 @@ def createNewChat(title : str) -> int | None:
         connection.commit()
 
         chatId : int | None = cursor.lastrowid
+
+    invalidate_cache(database_path = CHAT_STORE_PATH, namespace = "chats")
 
     logger.info(f"Created New Chat : { chatId }")
 
@@ -104,6 +108,8 @@ def saveMessage(chatId : int, role : str, content : str) -> None:
         """, (chatId,))
 
         connection.commit()
+
+    invalidate_cache(database_path = CHAT_STORE_PATH, namespace = "chats")
 
     logger.info(f"Saved Message In Chat: {chatId}")
 
@@ -144,6 +150,8 @@ def updateChatTitle(chatId : int, title : str) -> None:
 
         connection.commit()
 
+    invalidate_cache(database_path = CHAT_STORE_PATH, namespace = "chats")
+
 def deleteChat(chatId : int | None = None, title : str | None = None) -> bool:
 
     with _connect() as connection:
@@ -174,6 +182,10 @@ def deleteChat(chatId : int | None = None, title : str | None = None) -> bool:
             return False
 
         connection.commit()
+
+    if cursor.rowcount > 0:
+
+        invalidate_cache(database_path = CHAT_STORE_PATH, namespace = "chats")
 
     if cursor.rowcount > 0:
 
@@ -228,8 +240,13 @@ def validateChatMemory() -> None:
 @persistent_cache(database_path = CHAT_STORE_PATH, namespace = "chats")
 def loadChat(
     chatId : int | None = None,
-    title : str | None = None
+    title : str | None = None,
+    messageLimit : int | None = None,
 ) -> dict[str, str | int | list[dict[str, str | int]]] | None:
+
+    if messageLimit is not None and messageLimit < 1:
+
+        raise ValueError("messageLimit must be greater than zero.")
 
     with _connect() as connection:
 
@@ -269,12 +286,26 @@ def loadChat(
 
             return None
 
-        messages = connection.execute("""
-            SELECT id, role, content, created_at
-            FROM messages
-            WHERE chat_id = ?
-            ORDER BY id ASC
-        """, (chat[0],)).fetchall()
+        if messageLimit is None:
+
+            messages = connection.execute("""
+                SELECT id, role, content, created_at
+                FROM messages
+                WHERE chat_id = ?
+                ORDER BY id ASC
+            """, (chat[0],)).fetchall()
+
+        else:
+
+            messages = connection.execute("""
+                SELECT id, role, content, created_at
+                FROM messages
+                WHERE chat_id = ?
+                ORDER BY id DESC
+                LIMIT ?
+            """, (chat[0], messageLimit)).fetchall()
+
+            messages.reverse()
 
     result : dict[str, str | int | list[dict[str, str | int]]] | None = {
         "id": chat[0],

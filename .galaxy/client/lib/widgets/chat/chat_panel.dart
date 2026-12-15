@@ -289,23 +289,32 @@ class _ChatPanelState extends State<ChatPanel> {
     @override
     void didUpdateWidget(covariant ChatPanel oldWidget) {
         super.didUpdateWidget(oldWidget);
-        if (widget.messages.length != oldWidget.messages.length ||
-            (widget.messages.isNotEmpty &&
-                oldWidget.messages.isNotEmpty &&
-                widget.messages.last.content !=
-                    oldWidget.messages.last.content)) {
+        final addedMessage = widget.messages.length != oldWidget.messages.length;
+        final lastMessageChanged = widget.messages.isNotEmpty &&
+            oldWidget.messages.isNotEmpty &&
+            widget.messages.last.content != oldWidget.messages.last.content;
+
+        if (addedMessage) {
             _scrollToBottom();
+        } else if (lastMessageChanged) {
+            // Streaming updates arrive in batches; avoid restarting an animation each time.
+            _scrollToBottom(animate: false);
         }
     }
 
-    void _scrollToBottom() {
+    void _scrollToBottom({bool animate = true}) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
             if (_scrollController.hasClients) {
-                _scrollController.animateTo(
-                    _scrollController.position.maxScrollExtent,
-                    duration: const Duration(milliseconds: 180),
-                    curve: Curves.easeOutCubic,
-                );
+                final bottom = _scrollController.position.maxScrollExtent;
+                if (animate) {
+                    _scrollController.animateTo(
+                        bottom,
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOutCubic,
+                    );
+                } else {
+                    _scrollController.jumpTo(bottom);
+                }
             }
         });
     }

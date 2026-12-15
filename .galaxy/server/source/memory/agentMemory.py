@@ -2,7 +2,7 @@ import sqlite3
 from typing import Any
 
 from source.config.databasePaths import MEMORY_STORE_PATH
-from source.memory.cacheManager import persistent_cache
+from source.memory.cacheManager import invalidate_cache, persistent_cache
 from source.utils.logger import logger
 
 
@@ -84,7 +84,11 @@ def initializeAgentMemory() -> None:
         checkMemoryIsNoCorrupted(connection)
 
 @persistent_cache(database_path = MEMORY_STORE_PATH, namespace = "agent_messages")
-def loadMessagesFromAgentMemory() -> list[dict[str, str]]:
+def loadMessagesFromAgentMemory(messageLimit : int | None = None) -> list[dict[str, str]]:
+
+    if messageLimit is not None and messageLimit < 1:
+
+        raise ValueError("messageLimit must be greater than zero.")
 
     if not MEMORY_STORE_PATH.exists():
 
@@ -94,11 +98,24 @@ def loadMessagesFromAgentMemory() -> list[dict[str, str]]:
 
     with sqlite3.connect(database = MEMORY_STORE_PATH) as memory:
 
-        rows = memory.execute("""
-            SELECT role, content
-            FROM messages
-            ORDER BY id ASC
-        """).fetchall()
+        if messageLimit is None:
+
+            rows = memory.execute("""
+                SELECT role, content
+                FROM messages
+                ORDER BY id ASC
+            """).fetchall()
+
+        else:
+
+            rows = memory.execute("""
+                SELECT role, content
+                FROM messages
+                ORDER BY id DESC
+                LIMIT ?
+            """, (messageLimit,)).fetchall()
+
+            rows.reverse()
 
     messages : list[dict[str, str]] = [
         {
@@ -140,5 +157,7 @@ def saveMessagesInAgentMemory(role : str, content : str) -> None:
         ))
 
         memory.commit()
+
+    invalidate_cache(database_path = MEMORY_STORE_PATH, namespace = "agent_messages")
 
     logger.info("AI Agent Memory Saved.")

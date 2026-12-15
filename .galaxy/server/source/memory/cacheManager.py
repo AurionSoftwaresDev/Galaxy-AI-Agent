@@ -1,12 +1,20 @@
-"""Small process-local read cache, invalidated by SQLite and WAL file changes."""
+"""Small, bounded process-local cache for SQLite-backed read operations."""
 
+from collections import OrderedDict
 from copy import deepcopy
 from functools import wraps
+from inspect import signature
 from pathlib import Path
 from threading import RLock
 
-_MEMORY_CACHE : dict[tuple, object] = {}
+_MAX_CACHE_ENTRIES = 128
+_MEMORY_CACHE : OrderedDict[tuple, object] = OrderedDict()
 _CACHE_LOCK = RLock()
+
+
+def _database_key(database_path : Path) -> str:
+
+    return str(database_path.resolve())
 
 
 def _database_signature(database_path : Path) -> tuple:
@@ -28,38 +36,78 @@ def _database_signature(database_path : Path) -> tuple:
     return tuple(parts)
 
 
+def invalidate_cache(database_path : Path, namespace : str | None = None) -> None:
+
+    """Remove cached reads after a write to the database."""
+    database = _database_key(database_path)
+
+    with _CACHE_LOCK:
+
+        for key in tuple(_MEMORY_CACHE):
+
+            if key[0] == database and (namespace is None or key[1] == namespace):
+
+                _MEMORY_CACHE.pop(key, None)
+
+
 def persistent_cache(database_path : Path, namespace : str):
 
-    """Cache reads only in memory; avoid unsafe pickle files and stale WAL results."""
+    """Cache reads in memory, with SQLite file changes as a cross-process fallback."""
+    database = _database_key(database_path)
+
     def decorator(function):
 
-        @wraps(wrapped = function)
+        function_id = (function.__module__, function.__qualname__)
+        function_signature = signature(function)
+
+        @wraps(function)
         def wrapper(*args, **kwargs):
 
-            signature = _database_signature(database_path)
-
-            cache_key = (str(database_path), namespace, signature, args, tuple(sorted(kwargs.items())))
+            bound_arguments = function_signature.bind(*args, **kwargs)
+            bound_arguments.apply_defaults()
+            call_key = tuple(bound_arguments.arguments.items())
+            signature_on_disk = _database_signature(database_path)
+            cache_key = (
+                database,
+                namespace,
+                function_id,
+                signature_on_disk,
+                call_key,
+            )
 
             with _CACHE_LOCK:
 
                 if cache_key in _MEMORY_CACHE:
+
+                    _MEMORY_CACHE.move_to_end(cache_key)
 
                     return deepcopy(_MEMORY_CACHE[cache_key])
 
             result = function(*args, **kwargs)
 
             with _CACHE_LOCK:
-                # Drop obsolete entries for this database/namespace on each refresh.
-                for old_key in [
-                    key for key in _MEMORY_CACHE
-                    if key[0] == str(database_path) and key[1] == namespace and key != cache_key
-                ]:
-                    _MEMORY_CACHE.pop(old_key, None)
+
+                # Keep only the newest database snapshot for this read operation.
+                for old_key in tuple(_MEMORY_CACHE):
+
+                    if (
+                        old_key[0] == database
+                        and old_key[1] == namespace
+                        and old_key[2] == function_id
+                        and old_key[3] != signature_on_disk
+                    ):
+
+                        _MEMORY_CACHE.pop(old_key, None)
 
                 _MEMORY_CACHE[cache_key] = deepcopy(result)
+                _MEMORY_CACHE.move_to_end(cache_key)
+
+                while len(_MEMORY_CACHE) > _MAX_CACHE_ENTRIES:
+
+                    _MEMORY_CACHE.popitem(last = False)
 
             return result
 
         return wrapper
-        
+
     return decorator

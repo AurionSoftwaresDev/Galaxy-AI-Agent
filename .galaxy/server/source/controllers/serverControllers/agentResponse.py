@@ -44,7 +44,10 @@ async def agentRequestResponse(
 
         if userRequest.chat_id is not None:
 
-            chat = loadChat(chatId=userRequest.chat_id)
+            chat = loadChat(
+                chatId = userRequest.chat_id,
+                messageLimit = _MAX_CONTEXT_MESSAGES,
+            )
 
             if chat is None:
 
@@ -52,7 +55,7 @@ async def agentRequestResponse(
 
                 return {"Status": 404, "Error": "The requested chat does not exist."}
 
-            history = chat["messages"][-_MAX_CONTEXT_MESSAGES:]
+            history = chat["messages"]
 
             messages = [{"role": item["role"], "content": item["content"]} for item in history]
 
@@ -63,11 +66,11 @@ async def agentRequestResponse(
                 messages.append({"role": "user", "content": userPrompt})
         else:
 
-            oldHistory = loadMessagesFromAgentMemory()
+            oldHistory = loadMessagesFromAgentMemory(messageLimit = _MAX_CONTEXT_MESSAGES)
             
             messages = [
                 {"role": item["role"], "content": item["content"]}
-                for item in oldHistory[-_MAX_CONTEXT_MESSAGES:]
+                for item in oldHistory
             ]
             messages.append(HumanMessage(content = userPrompt))
 

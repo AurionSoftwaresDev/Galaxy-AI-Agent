@@ -50,7 +50,8 @@ def saveMessageController(
         }
 
     chatIsExists : (dict[str, str | int | list[dict[str, str | int]]] | None) = loadChat(
-        chatId = chatId
+        chatId = chatId,
+        messageLimit = 1,
     )
 
     if not chatIsExists:

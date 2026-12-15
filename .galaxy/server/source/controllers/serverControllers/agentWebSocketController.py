@@ -42,17 +42,17 @@ def _chat_context(chat_id : int | None, prompt : str) -> list[dict[str, str]]:
 
     if chat_id is None:
 
-        history = loadMessagesFromAgentMemory()[-_MAX_CONTEXT_MESSAGES:]
+        history = loadMessagesFromAgentMemory(messageLimit = _MAX_CONTEXT_MESSAGES)
 
         return [{"role" : item["role"], "content" : item["content"]} for item in history]
 
-    chat = loadChat(chatId = chat_id)
+    chat = loadChat(chatId = chat_id, messageLimit = _MAX_CONTEXT_MESSAGES)
 
     if chat is None:
 
         raise ValueError("The requested chat does not exist.")
 
-    history = chat["messages"][-_MAX_CONTEXT_MESSAGES:]
+    history = chat["messages"]
 
     messages = [{"role" : item["role"], "content" : item["content"]} for item in history]
 

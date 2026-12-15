@@ -20,6 +20,9 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
     AgentSettingsSnapshot _settings = const AgentSettingsSnapshot();
     double _currentAmplitude = 0.0;
     String _streamingSubtitle = '';
+    final StringBuffer _pendingStreamingDelta = StringBuffer();
+    String? _pendingStreamingMessageId;
+    Timer? _streamingFlushTimer;
     bool _isChatPanelOpen = true;
     final List<ChatMessage> _messages = [];
     String? _activeStreamingMessageId;
@@ -79,6 +82,7 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
 
     /// Clears the local conversation transcript in the left chat panel.
     void clearChatHistory() {
+        _discardPendingStreamingText();
         _messages.clear();
         _activeStreamingMessageId = null;
         _streamingSubtitle = '';
@@ -114,6 +118,7 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
 
     /// Creates a new chat session via `POST /chats/create`.
     Future<void> createNewChat([String? title]) async {
+        _discardPendingStreamingText();
         final chatTitle = (title != null && title.trim().isNotEmpty)
             ? title.trim()
             : 'Untitled Chat';
@@ -147,6 +152,7 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
 
     /// Loads messages for a selected chat via `POST /chats/load-chat`.
     Future<void> selectChat(int chatId, String title) async {
+        _discardPendingStreamingText();
         _currentChatId = chatId;
         _currentChatTitle = title;
         _messages.clear();
@@ -287,6 +293,8 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
         final trimmed = prompt.trim();
         if (trimmed.isEmpty) return;
 
+        _flushPendingStreamingText();
+
         if (_currentChatId == null) {
             await createNewChat('Untitled Chat');
         }
@@ -425,12 +433,13 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
         }
     }
 
-    void _appendStreamingDeltaToChat(String delta) {
+    void _appendStreamingDeltaToChat(String delta, {String? messageId}) {
         if (delta.isEmpty) return;
 
-        if (_activeStreamingMessageId != null) {
+        final targetMessageId = messageId ?? _activeStreamingMessageId;
+        if (targetMessageId != null) {
             final index = _messages.indexWhere(
-                (m) => m.id == _activeStreamingMessageId,
+                (m) => m.id == targetMessageId,
             );
             if (index != -1) {
                 final existing = _messages[index];
@@ -440,6 +449,9 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
                 );
                 return;
             }
+
+            // The user switched or cleared chats while this delta was queued.
+            if (messageId != null) return;
         }
 
         final now = DateTime.now();
@@ -454,6 +466,43 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
                 isStreaming: true,
             ),
         );
+    }
+
+    void _queueStreamingDelta(String delta) {
+        if (delta.isEmpty) return;
+
+        if (_pendingStreamingDelta.isEmpty) {
+            _pendingStreamingMessageId = _activeStreamingMessageId;
+        }
+        _pendingStreamingDelta.write(delta);
+
+        _streamingFlushTimer ??= Timer(
+            const Duration(milliseconds: 40),
+            _flushPendingStreamingText,
+        );
+    }
+
+    void _flushPendingStreamingText() {
+        _streamingFlushTimer?.cancel();
+        _streamingFlushTimer = null;
+
+        if (_pendingStreamingDelta.isEmpty) return;
+
+        final delta = _pendingStreamingDelta.toString();
+        final messageId = _pendingStreamingMessageId;
+        _pendingStreamingDelta.clear();
+        _pendingStreamingMessageId = null;
+
+        _appendStreamingDeltaToChat(delta, messageId: messageId);
+        _streamingSubtitle += delta;
+        notifyListeners();
+    }
+
+    void _discardPendingStreamingText() {
+        _streamingFlushTimer?.cancel();
+        _streamingFlushTimer = null;
+        _pendingStreamingDelta.clear();
+        _pendingStreamingMessageId = null;
     }
 
     void _completeActiveStreamingMessage() {
@@ -506,6 +555,7 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
                 _permissionRequestController.add(event.permissionRequest!);
             }
             if (event.generatedImageId != null) {
+                _flushPendingStreamingText();
                 // Refresh the gallery as soon as the backend confirms an image was saved.
                 unawaited(fetchGeneratedImages());
                 // Store the marker in chat text so the image can be restored when history reloads.
@@ -528,8 +578,7 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
             }
 
             if (event.textDelta != null) {
-                _appendStreamingDeltaToChat(event.textDelta!);
-                _streamingSubtitle = (_streamingSubtitle + event.textDelta!);
+                _queueStreamingDelta(event.textDelta!);
                 _voiceService.onStreamingTextDelta(event.textDelta!);
             }
 
@@ -538,6 +587,7 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
             }
 
             if (event.isCompleted) {
+                _flushPendingStreamingText();
                 _completeActiveStreamingMessage();
                 _activeTool = null;
                 _streamingSubtitle = '';
@@ -545,10 +595,21 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
                 _setAssistantState(AssistantState.listening);
             }
 
-            notifyListeners();
+            final isPlainTextDelta = event.textDelta != null &&
+                event.assistantState != AssistantState.thinking &&
+                event.assistantState != AssistantState.error &&
+                event.assistantState != AssistantState.listening &&
+                !event.isCompleted &&
+                event.toolActivity == null &&
+                event.generatedImageId == null &&
+                event.permissionRequest == null;
+            if (!isPlainTextDelta) {
+                notifyListeners();
+            }
         });
 
         _backendErrorSub = _backendClient.errorStream.listen((err) {
+            _flushPendingStreamingText();
             _activeError = err;
             _finalizeStreamingMessageWithError(err.userMessage);
             _setAssistantState(AssistantState.error);
@@ -588,6 +649,7 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
 
     @override
     void dispose() {
+        _discardPendingStreamingText();
         _connectionSub?.cancel();
         _eventSub?.cancel();
         _backendErrorSub?.cancel();

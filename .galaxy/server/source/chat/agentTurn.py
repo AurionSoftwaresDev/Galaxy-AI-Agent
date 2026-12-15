@@ -37,16 +37,14 @@ async def runAgentTurn(userPrompt : str) -> str:
         Used by chat() and by speech mode so both share one Agent flow.
     """
 
-    oldHistory : list[dict[str, str]] = (
-        loadMessagesFromAgentMemory()
-    )
+    oldHistory : list[dict[str, str]] = loadMessagesFromAgentMemory(messageLimit = 40)
 
     messages = [
         {
             "role": message["role"],
             "content": message["content"]
         }
-        for message in oldHistory[-40:]
+        for message in oldHistory
     ]
 
     messages.append(

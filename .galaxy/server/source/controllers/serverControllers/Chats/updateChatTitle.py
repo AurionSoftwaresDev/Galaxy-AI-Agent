@@ -17,7 +17,8 @@ def updateChatTitleController(
 
     chatIsExists : (dict[str, str | int | list[dict[str, str | int]]] | None) = loadChat(
         chatId = chatId, 
-        title = newChatTitle if newChatTitle != "" else None
+        title = newChatTitle if newChatTitle != "" else None,
+        messageLimit = 1,
     )
 
     if not chatIsExists:
