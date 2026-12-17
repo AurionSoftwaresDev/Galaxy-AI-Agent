@@ -7,12 +7,12 @@ import threading
 from typing import Any
 
 from source.config.RootPaths import BACKEND_PATH, ICON_PATH
-from source.utils.logger import logger
 from source.terminal.terminalUtils import (
     launchMacOSCustomAppBundle,
     registerLinuxDesktopEntry,
     setWindowsTaskbarIcon,
 )
+from source.utils.logger import logger
 
 
 def startWindowsTerminal(

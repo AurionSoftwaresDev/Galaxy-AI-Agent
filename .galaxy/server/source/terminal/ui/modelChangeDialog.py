@@ -13,8 +13,8 @@ from rich.text import Text
 
 from source.agent.agent import getCurrentProviderAndModel, switchAgentModel
 from source.provider.models import models
-from source.utils.logger import logger
 from source.terminal.ui.context import terminalUI
+from source.utils.logger import logger
 
 console : Console = Console()
 

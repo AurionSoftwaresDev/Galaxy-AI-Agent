@@ -14,12 +14,14 @@ PROVIDER_CLASS_TO_FRIENDLY : dict[str, str] = {
     "ChatGoogleGenerativeAI": "Gemini",
     "ChatOllama": "Ollama",
     "ChatMistralAI": "Mistral",
+    "ChatOpenAI": "OpenAI",
 }
 
 FRIENDLY_TO_PROVIDER_CLASS : dict[str, str] = {
     "Gemini": "ChatGoogleGenerativeAI",
     "Ollama": "ChatOllama",
     "Mistral": "ChatMistralAI",
+    "OpenAI": "ChatOpenAI",
 }
 
 _providerDefinitions : list[tuple[str, str, object, Callable]] = [
@@ -40,6 +42,12 @@ _providerDefinitions : list[tuple[str, str, object, Callable]] = [
         "ChatMistralAI",
         llmProviders.TemplateLLMs.mistralLLMProvider,
         functionsProvider.createMistralLLMProvider,
+    ),
+    (
+        "OpenAI",
+        "ChatOpenAI",
+        llmProviders.TemplateLLMs.openaiLLMProvider,
+        functionsProvider.createOpenAILLMProvider,
     ),
 ]
 

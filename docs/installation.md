@@ -69,6 +69,7 @@ cp .galaxy/server/.env.example .galaxy/server/.env
 Generate and copy your keys directly from the official portals and paste them into `.galaxy/server/.env`:
 - **Google Gemini (`GOOGLE_API_KEY`)**: [**Generate / Copy in Google AI Studio**](https://aistudio.google.com/app/apikey) *(or [Google Cloud Credentials](https://console.cloud.google.com/apis/credentials))*
 - **Mistral AI (`MISTRAL_API_KEY`)**: [**Generate / Copy in Mistral Console**](https://console.mistral.ai/api-keys/)
+- **OpenAI (`OPENAI_API_KEY`, optional)**: [**Create an OpenAI API Key**](https://platform.openai.com/api-keys); the provider uses the pinned `langchain-openai` backend dependency.
 - **Gmail SMTP (`SMTP_SENDER_PASSWORD`, optional)**: [**Generate Google App Password**](https://myaccount.google.com/apppasswords) *(requires [2-Step Verification](https://myaccount.google.com/signinoptions/two-step-verification))*
 - **Local Ollama (No API Key Required)**: [**Download Ollama**](https://ollama.com/download) and run `ollama pull qwen3:8b` ([Model Page](https://ollama.com/library/qwen3:8b))
 

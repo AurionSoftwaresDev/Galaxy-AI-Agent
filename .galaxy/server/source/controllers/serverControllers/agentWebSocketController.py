@@ -14,9 +14,9 @@ from source.security.permissionBridge import (
     WebSocketPermissionBroker,
     set_active_permission_broker,
 )
+from source.terminal.ui.modelChangeDialog import isModelLimitError
 from source.tools.features.imageGeneration import extract_image_ids
 from source.utils.logger import logger
-from source.terminal.ui.modelChangeDialog import isModelLimitError
 
 _AGENT_TURN_LOCK : asyncio.Lock = asyncio.Lock()
 _MAX_CONTEXT_MESSAGES = 40
@@ -304,9 +304,12 @@ async def agentWebSocketController(webSocket : WebSocket) -> None:
     except WebSocketDisconnect:
 
         logger.info("WebSocket client disconnected")
+        
     finally:
 
-        set_active_permission_broker(None)
+        set_active_permission_broker(broker = None)
+
         broker.close()
         receiver.cancel()
+        
         await asyncio.gather(receiver, return_exceptions = True)

@@ -1,8 +1,17 @@
 import re
 from pathlib import Path
 
+from source.config.serviceUrls import (
+    GITHUB_HOME_URL,
+    GOOGLE_HOME_URL,
+    GOOGLE_SEARCH_ENDPOINT,
+    GOOGLE_SEARCH_PREFIX,
+    WIKIPEDIA_HOME_URL,
+    YOUTUBE_HOME_URL,
+)
+
 APP_NAME : str = "Galaxy Browser"
-SEARCH_URL : str = "https://www.google.com/search?q="
+SEARCH_URL : str = GOOGLE_SEARCH_PREFIX
 ACCENT : str = "#1a73e8"
 BASE_DIR : Path = Path(__file__).resolve().parent
 ICON_PATH : Path = Path("source/assets/app_icon.png")
@@ -189,7 +198,7 @@ START_TEMPLATE : str = """
             __LOGO__
             <h1>__NAME__</h1>
             <form
-                action="https://www.google.com/search"
+                action="__GOOGLE_SEARCH_ENDPOINT__"
                 method="get"
                 autocomplete="off"
             >
@@ -210,19 +219,19 @@ START_TEMPLATE : str = """
                 </div>
             </form>
             <div class="tiles">
-                <a class="tile" href="https://www.google.com"
+                <a class="tile" href="__GOOGLE_HOME_URL__"
                     ><span class="dot" style="background: #4285f4">G</span
                     >Google</a
                 >
-                <a class="tile" href="https://www.youtube.com"
+                <a class="tile" href="__YOUTUBE_HOME_URL__"
                     ><span class="dot" style="background: #ff0033">Y</span
                     >YouTube</a
                 >
-                <a class="tile" href="https://github.com"
+                <a class="tile" href="__GITHUB_HOME_URL__"
                     ><span class="dot" style="background: #24292f">Gh</span
                     >GitHub</a
                 >
-                <a class="tile" href="https://www.wikipedia.org"
+                <a class="tile" href="__WIKIPEDIA_HOME_URL__"
                     ><span class="dot" style="background: #6b7280">W</span
                     >Wikipedia</a
                 >
@@ -231,6 +240,15 @@ START_TEMPLATE : str = """
     </body>
 </html>
 """
+
+START_TEMPLATE = (
+    START_TEMPLATE
+    .replace("__GOOGLE_SEARCH_ENDPOINT__", GOOGLE_SEARCH_ENDPOINT)
+    .replace("__GOOGLE_HOME_URL__", GOOGLE_HOME_URL)
+    .replace("__YOUTUBE_HOME_URL__", YOUTUBE_HOME_URL)
+    .replace("__GITHUB_HOME_URL__", GITHUB_HOME_URL)
+    .replace("__WIKIPEDIA_HOME_URL__", WIKIPEDIA_HOME_URL)
+)
 
 
 STYLE : str = """

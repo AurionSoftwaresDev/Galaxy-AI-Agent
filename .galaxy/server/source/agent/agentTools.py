@@ -1,5 +1,6 @@
 from langchain_core.tools import BaseTool, StructuredTool
 
+from source.tools.actionHistoryTools import listToolActionHistoryTool
 from source.tools.BrowserTool import (
     close_own_galaxy_custom_browser_tool,
     open_own_galaxy_custom_browser_tool,
@@ -15,8 +16,12 @@ from source.tools.fileSystem.createFileTool import createFileTool
 from source.tools.fileSystem.createFolderTool import createFolderTool
 from source.tools.fileSystem.deleteFileTool import deleteFileTool
 from source.tools.fileSystem.deleteFolderTool import deleteFolderTool
+from source.tools.fileSystem.moveFileSystemItemTool import moveFileSystemItemTool
 from source.tools.fileSystem.readFileTool import readFileTool
+from source.tools.fileSystem.undoFileSystemMoveTool import undoFileSystemMoveTool
+from source.tools.googleCalendarTools import searchCalendarEventsTool
 from source.tools.imageGenerationTool import generateImageTool
+from source.tools.imapConnectorTools import listRecentEmailsTool
 from source.tools.inspectUserSystemTool import inspectUserSystemTool
 from source.tools.launchDesktopApplicationTool import launchApplicationTool
 from source.tools.mapTools import (
@@ -24,6 +29,25 @@ from source.tools.mapTools import (
     calculateCoordinateDistanceTool,
     flyToLocationTool,
     openMapTool,
+)
+from source.tools.mcpTools import (
+    callMCPTool,
+    discoverMCPToolsTool,
+    listMCPServersTool,
+)
+from source.tools.personalMemoryTools import (
+    forgetMemoryTool,
+    listMemoryTool,
+    rememberMemoryTool,
+    searchMemoryTool,
+)
+from source.tools.scheduledWorkflowTools import (
+    cancelScheduledWorkflowTool,
+    createScheduledWorkflowTool,
+    listScheduledWorkflowRunsTool,
+    listScheduledWorkflowsTool,
+    pauseScheduledWorkflowTool,
+    resumeScheduledWorkflowTool,
 )
 from source.tools.sendEmaillTool import sendEmailTool
 from source.tools.TypingTool import typingTool
@@ -43,6 +67,8 @@ AGENT_TOOLS : list[BaseTool | StructuredTool] = [
     createFileTool,
     readFileTool,
     deleteFileTool,
+    moveFileSystemItemTool,
+    undoFileSystemMoveTool,
     buildFileSystemTreeTool,
     archiveCompressorTool,
     archiveExtractorTool,
@@ -57,5 +83,21 @@ AGENT_TOOLS : list[BaseTool | StructuredTool] = [
 
     open_own_galaxy_custom_browser_tool,
     close_own_galaxy_custom_browser_tool,
-    openDefaultBrowserTool
+    openDefaultBrowserTool,
+    listMCPServersTool,
+    discoverMCPToolsTool,
+    callMCPTool,
+    rememberMemoryTool,
+    searchMemoryTool,
+    listMemoryTool,
+    forgetMemoryTool,
+    createScheduledWorkflowTool,
+    listScheduledWorkflowsTool,
+    pauseScheduledWorkflowTool,
+    resumeScheduledWorkflowTool,
+    cancelScheduledWorkflowTool,
+    listScheduledWorkflowRunsTool,
+    listToolActionHistoryTool,
+    listRecentEmailsTool,
+    searchCalendarEventsTool,
 ]

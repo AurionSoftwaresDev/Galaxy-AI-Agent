@@ -1,3 +1,5 @@
+import os
+
 models = {
     "Gemini": [
         # Gemini Model
@@ -13,4 +15,13 @@ models = {
         # Ollama Model
         "qwen3:8b"
     ],
+    "OpenAI": [
+        model.strip()
+        for model in os.getenv(
+            key = "GALAXY_OPENAI_MODELS", 
+            default = "gpt-6-luna"
+        ).split(",")
+        
+        if model.strip()
+    ] or ["gpt-6-luna"],
 }

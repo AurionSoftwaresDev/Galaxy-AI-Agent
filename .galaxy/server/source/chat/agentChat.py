@@ -3,11 +3,11 @@ from rich.console import Console
 from source.chat.agentTurn import exhaustedModels, runAgentTurn
 from source.chat.promptInput import readUserPromptAsync
 from source.terminal.cli.cli import CLI
-from source.utils.logger import logger
 from source.terminal.ui.modelChangeDialog import showModelChangeDialogAsync
+from source.utils.logger import logger
 
-console = Console()
-cli : CLI = CLI()
+console : Console = Console()
+cli     : CLI     = CLI()
 
 async def chat() -> bool:
 

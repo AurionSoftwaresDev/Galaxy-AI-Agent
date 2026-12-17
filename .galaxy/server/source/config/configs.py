@@ -2,6 +2,8 @@ import os
 
 from dotenv import load_dotenv
 
+from source.config.serviceUrls import LOCAL_SERVER_URL_TEMPLATE
+
 ### Load Variables From The .env File In The System Variable ###
 load_dotenv()
 
@@ -12,6 +14,10 @@ def getGeminiAPIKey() -> (str | None):
 def getMistralAPIKey() -> (str | None):
     
     return os.getenv(key = "MISTRAL_API_KEY")
+
+def getOpenAIAPIKey() -> (str | None):
+
+    return os.getenv(key = "OPENAI_API_KEY")
 
 def getSMTPSenderEmail() -> (str | None):
 
@@ -35,4 +41,6 @@ def getAgentServerRunningPort() -> int:
 
 def getServerURL() -> str:
 
-    return str(os.getenv(key = "SERVER_URL")) if os.getenv("SERVER_URL") != None else f"http://localhost:{ getAgentServerRunningPort() }"
+    return str(os.getenv(key = "SERVER_URL")) if os.getenv("SERVER_URL") != None else LOCAL_SERVER_URL_TEMPLATE.format(
+        port = getAgentServerRunningPort()
+    )

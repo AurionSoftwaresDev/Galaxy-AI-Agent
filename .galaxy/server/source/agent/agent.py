@@ -1,7 +1,7 @@
 import threading
 
 from source.agent.createNewAgent import createNewAgent
-from source.config.configs import getGeminiAPIKey, getMistralAPIKey
+from source.config.configs import getGeminiAPIKey, getMistralAPIKey, getOpenAIAPIKey
 from source.provider.llmProviders import llmProviders
 from source.provider.llmTemperatures import llmTemperature
 from source.provider.models import models
@@ -25,6 +25,10 @@ def _createInitialProvider():
     if getMistralAPIKey():
 
         return llmProviders.createMistralLLMProvider(model_name = models["Mistral"][0])
+
+    if getOpenAIAPIKey():
+
+        return llmProviders.createOpenAILLMProvider(model_name = models["OpenAI"][0])
 
     return llmProviders.createOllamaLLMProvider(model_name = models["Ollama"][0])
 

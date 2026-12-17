@@ -34,6 +34,9 @@ createFileTool : StructuredTool = StructuredTool.from_function(
                 - "a": Append content to an existing file or create it if missing.
                 - "x": Create a new file and fail if the file already exists.
 
+            dry_run:
+                If True, validate the destination and return a JSON preview without writing.
+
         Important:
             Always provide the correct file path, file name, content, and mode.
             Prefer "w" when creating or completely replacing a file.

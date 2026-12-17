@@ -4,6 +4,10 @@
 
 This document details all configuration options, environment variables, browser constants, database locations, and logging conventions across Galaxy AI Agent.
 
+## Backend endpoint constants
+
+Integration URLs used by backend features are collected in `.galaxy/server/source/config/serviceUrls.py` (Google OAuth and Calendar API, DuckDuckGo research search, and browser search/home links). Map library and tile endpoints remain in `.galaxy/server/source/config/Urls.py`. The local Qwen image API URL is configurable through `GALAXY_QWEN_IMAGE_API_URL`; its default is held in `.galaxy/server/source/config/toolConfigurations/imageGenerationConfig.py`.
+
 ---
 
 ## 1. Environment Variables (`.env`)
@@ -18,7 +22,10 @@ Click any direct link below to navigate straight to the provider's dashboard to 
 |---|---|---|
 | **`GOOGLE_API_KEY`** | 🔑 [**Get / Copy Gemini API Key (Google AI Studio)**](https://aistudio.google.com/app/apikey) | • [Google AI Studio Home](https://aistudio.google.com/)<br/>• [Google Cloud API Credentials](https://console.cloud.google.com/apis/credentials)<br/>• [Google Cloud API Library](https://console.cloud.google.com/apis/library/generativelanguage.googleapis.com)<br/>• [Gemini API Usage & Quotas](https://aistudio.google.com/app/usage) / [Plan Info](https://aistudio.google.com/app/plan_information)<br/>• [Gemini API Key Setup Guide](https://ai.google.dev/gemini-api/docs/api-key) |
 | **`MISTRAL_API_KEY`** | 🔑 [**Get / Copy Mistral API Key (La Plateforme)**](https://console.mistral.ai/api-keys/) | • [Mistral AI Console Home](https://console.mistral.ai/)<br/>• [Mistral Billing & Plans](https://console.mistral.ai/billing/)<br/>• [Mistral Usage & Limits](https://console.mistral.ai/usage/)<br/>• [Mistral API Quickstart Docs](https://docs.mistral.ai/getting-started/quickstart/) |
+| **`OPENAI_API_KEY`** | 🔑 [**Create an OpenAI API Key**](https://platform.openai.com/api-keys) | • [OpenAI API Documentation](https://platform.openai.com/docs/overview) |
 | **Local Ollama** *(No Key Needed)* | ⬇️ [**Download Ollama Runtime**](https://ollama.com/download) | • [Ollama Model Library (`qwen3:8b`)](https://ollama.com/library/qwen3:8b)<br/>• [Ollama Official Models Catalog](https://ollama.com/search)<br/>• [Ollama GitHub & Docs](https://github.com/ollama/ollama/blob/main/README.md) |
+| **`GOOGLE_CALENDAR_*`** *(Optional)* | 🗓️ [**Google Calendar API OAuth Quickstart**](https://developers.google.com/workspace/calendar/api/quickstart/python) | • [Create OAuth credentials](https://console.cloud.google.com/apis/credentials)<br/>• [OAuth offline access / refresh tokens](https://developers.google.com/identity/protocols/oauth2/web-server)<br/>• [OAuth Playground](https://developers.google.com/oauthplayground/) |
+| **`IMAP_*`** *(Optional)* | ✉️ [**Gmail IMAP setup**](https://support.google.com/mail/answer/7126229) | • [Google App Passwords](https://support.google.com/accounts/answer/185833)<br/>• [Yahoo IMAP settings](https://help.yahoo.com/kb/imap-settings-sln4075.html)<br/>• [Microsoft mail server settings](https://support.microsoft.com/en-us/outlook/install-mobile/server-settings-you-ll-need-from-your-email-provider) |
 | **`SMTP_SENDER_PASSWORD`** *(Gmail)* | 🔐 [**Generate Gmail App Password**](https://myaccount.google.com/apppasswords) | • [Enable Google 2-Step Verification *(Required First)*](https://myaccount.google.com/signinoptions/two-step-verification)<br/>• [Google Account Security Hub](https://myaccount.google.com/security)<br/>• [Gmail SMTP Server Reference](https://support.google.com/mail/answer/7126229) |
 | **`SMTP_SENDER_PASSWORD`** *(Other)* | 🔐 [**Outlook / Microsoft App Passwords**](https://account.live.com/proofs/Manage/additional) | • [Yahoo Mail App Passwords & Security](https://login.yahoo.com/myaccount/security/)<br/>• [Zoho Mail App-Specific Passwords](https://accounts.zoho.com/home#security/app_password)<br/>• [iCloud Mail App-Specific Passwords](https://appleid.apple.com/account/manage) |
 
@@ -60,8 +67,13 @@ Click any direct link below to navigate straight to the provider's dashboard to 
 |---|---|---|---|---|
 | `GOOGLE_API_KEY` | String | Conditional* | Google AI Studio API key. Required when using Gemini models (`gemini-3.5-flash`, `gemini-3.6-flash`, `gemini-3.8-flash`). | [AI Studio Keys](https://aistudio.google.com/app/apikey) |
 | `MISTRAL_API_KEY` | String | Conditional* | Mistral AI API key. Required when using Mistral models (`mistral-small-latest`). | [Mistral Console Keys](https://console.mistral.ai/api-keys/) |
+| `OPENAI_API_KEY` | String | Optional | OpenAI API key. Required when selecting the OpenAI provider. | [OpenAI API Keys](https://platform.openai.com/api-keys) |
+| `GALAXY_OPENAI_MODELS` | Comma-separated strings | `gpt-6-luna` | Optional OpenAI model list exposed through the provider switcher. Defaults to `gpt-6-luna`; set only models enabled for your API account. |
+| `OLLAMA_BASE_URL` | String | `http://localhost:11434` | Optional Ollama server base URL; used by the provider and `/settings/provider-readiness` diagnostics. |
 
-*At launcher startup, `validateUserEnviromentVariables()` requires at least one of `GOOGLE_API_KEY` or `MISTRAL_API_KEY`. Gemini is selected first when its key is configured; otherwise Mistral is selected. Ollama is available for model switching when its local service is running.*
+Use `GET /settings/discover-models` to query account-visible model IDs from configured hosted providers and local Ollama. This makes read-only API requests; it does not alter the provider switcher's configured model list. Configure selected OpenAI IDs using `GALAXY_OPENAI_MODELS`.
+
+*At launcher startup, `validateUserEnviromentVariables()` requires at least one of `GOOGLE_API_KEY`, `MISTRAL_API_KEY`, or `OPENAI_API_KEY`. Gemini is selected first, followed by Mistral and OpenAI when their keys are configured; Ollama remains available for switching when its local service is running.*
 
 ### Network & Server Configuration
 
@@ -70,6 +82,8 @@ Click any direct link below to navigate straight to the provider's dashboard to 
 | `AGENT_SERVER_RUNNING_PORT` | Integer | `8000` | The network port on which Uvicorn binds the FastAPI server (`127.0.0.1:<PORT>`). |
 | `SERVER_URL` | String | `http://localhost:<PORT>` | The external or base URL used to construct client connection links. |
 | `GALAXY_ALLOWED_FILESYSTEM_ROOTS` | Path list | Home, app and project folders | Optional additional folders agent file/archive tools may access. Separate paths with `;` on Windows and `:` on Linux/macOS. |
+| `MCP_HTTP_ALLOWED_HOSTS` | Comma-separated exact hostnames | `mcp.example.com` | Hostnames permitted for remote MCP Streamable HTTP connections. Remote endpoints must use HTTPS. |
+| `MCP_REMOTE_AUTHORIZATION` | Secret string | `Bearer <token>` | Example environment variable for an MCP HTTP auth header referenced by the local MCP config. |
 
 ### SMTP Email Configuration (Optional for `send_email` Tool)
 
@@ -82,6 +96,37 @@ These settings are used by `source/services/sendEmail.py` when the agent invokes
 | `SMTP_SERVER_HOST` | String | `smtp.gmail.com` | Hostname of the outgoing SMTP mail server (`smtp.gmail.com`, `smtp.office365.com`, `smtp.mail.yahoo.com`). | [SMTP Reference](https://support.google.com/mail/answer/7126229) |
 | `SMTP_SENDER_PASSWORD` | String | `your-app-password` | 16-character App-specific password or authentication credential. | [Gmail App Passwords](https://myaccount.google.com/apppasswords) • [Outlook](https://account.live.com/proofs/Manage/additional) |
 
+### Read-only IMAP Connector (Optional for `list_recent_emails`)
+
+The connector requires an IMAP-enabled mailbox. It uses TLS and fetches message headers only; each tool request asks for user approval. This connector currently authenticates with a mailbox username and password/app password; it does not implement OAuth IMAP sign-in. Check that your provider allows this type of IMAP login before creating credentials.
+
+| Variable Name | Type | Example | Description / Where to get it |
+|---|---|---|---|
+| `IMAP_SERVER_HOST` | String | `imap.gmail.com` | Provider's incoming IMAP hostname. [Gmail IMAP setup](https://support.google.com/mail/answer/7126229), [Yahoo IMAP settings](https://help.yahoo.com/kb/imap-settings-sln4075.html), [Microsoft server settings](https://support.microsoft.com/en-us/outlook/install-mobile/server-settings-you-ll-need-from-your-email-provider). |
+| `IMAP_SERVER_PORT` | Integer | `993` | TLS IMAP port for the provider; Gmail and Yahoo use 993. See the provider settings above. |
+| `IMAP_USERNAME` | String | `user@example.com` | Usually the full mailbox email address; use the account you enabled/configured for IMAP. |
+| `IMAP_PASSWORD` | String | App password | Create an app password if your provider requires one: [Google App Passwords](https://support.google.com/accounts/answer/185833), [Microsoft app passwords](https://support.microsoft.com/en-us/accounts-billing/manage/how-to-get-and-use-app-passwords), [Yahoo IMAP/app-password guidance](https://help.yahoo.com/kb/imap-settings-sln4075.html). Keep it in the ignored backend `.env`. |
+
+For Gmail, IMAP is enabled automatically for personal accounts; Google recommends “Sign in with Google” where available, but this connector currently accepts a password/app password. See [Gmail's current IMAP guidance](https://support.google.com/mail/answer/7126229?hl=en).
+
+### Read-only Google Calendar connector (Optional)
+
+Configure an OAuth refresh token that was granted the `https://www.googleapis.com/auth/calendar.events.readonly` scope. Galaxy refreshes the access token over HTTPS and calls the Google Calendar events list API. Follow Google's [Calendar API quickstart](https://developers.google.com/workspace/calendar/api/quickstart/python) to create a Cloud project, enable the API, configure the consent screen, and create an OAuth client with application type **Desktop app**. Then run this local helper from `.galaxy/server`:
+
+```powershell
+python -m source.services.googleCalendarOAuthSetup C:\path\to\client_secret.json
+```
+
+It opens Google's consent page for read-only Calendar access, receives the callback on a temporary loopback port, and stores the client ID, client secret, and refresh token in `.galaxy/server/.env` without printing the token. Restart Galaxy afterward. The helper uses Google's [OAuth offline-access flow](https://developers.google.com/identity/protocols/oauth2/web-server); its browser consent and refresh-token setup are now local to Galaxy. Do not share the downloaded client JSON or `.env` file.
+
+| Variable Name | Type | Description / Where to get it |
+|---|---|---|
+| `GOOGLE_CALENDAR_CLIENT_ID` | String | OAuth client ID created in [Google Cloud Console → APIs & Services → Credentials](https://console.cloud.google.com/apis/credentials). |
+| `GOOGLE_CALENDAR_CLIENT_SECRET` | Secret | Secret belonging to that OAuth client; available with the client in [Google Cloud Credentials](https://console.cloud.google.com/apis/credentials). |
+| `GOOGLE_CALENDAR_REFRESH_TOKEN` | Secret | Offline-access refresh token with the read-only Calendar events scope. Generate it during OAuth authorization as described in Google's [OAuth guide](https://developers.google.com/identity/protocols/oauth2/web-server) or with the [OAuth Playground](https://developers.google.com/oauthplayground/). |
+
+If you prefer manual setup, keep all three values in `.galaxy/server/.env`; do not commit or paste them into chat. OAuth verification/testing requirements depend on how the Google consent screen is configured.
+
 ### Complete `.env` Template Example
 
 ```dotenv
@@ -91,6 +136,8 @@ GOOGLE_API_KEY="AIzaSy..."
 
 # Generate Mistral Key: https://console.mistral.ai/api-keys/
 MISTRAL_API_KEY="your-mistral-api-key"
+OPENAI_API_KEY="your-openai-api-key"
+GALAXY_OPENAI_MODELS="gpt-6-luna"
 
 ### Network Configurations (Optional) ###
 AGENT_SERVER_RUNNING_PORT="8000"
@@ -102,6 +149,17 @@ SMTP_SENDER_EMAIL="agentgalaxyai@gmail.com"
 SMTP_PORT="587"
 SMTP_SENDER_PASSWORD="your-16-char-app-password"
 SMTP_SERVER_HOST="smtp.gmail.com"
+
+### Read-only IMAP Connector (optional) ###
+# IMAP_SERVER_HOST="imap.gmail.com"
+# IMAP_SERVER_PORT="993"
+# IMAP_USERNAME="your-address@example.com"
+# IMAP_PASSWORD="your-app-password"
+
+### Read-only Google Calendar connector (optional) ###
+# GOOGLE_CALENDAR_CLIENT_ID="your-oauth-client-id"
+# GOOGLE_CALENDAR_CLIENT_SECRET="your-oauth-client-secret"
+# GOOGLE_CALENDAR_REFRESH_TOKEN="your-readonly-refresh-token"
 
 ### Owner Identity ###
 OWNER="Made By Aurion"

@@ -40,19 +40,43 @@ def archiveExtractor(
             return json.dumps({"Status": "Invalid Output Folder Name"})
         ensure_allowed_path(baseOutputPath / (archiveOutputNameFolder or Path(archiveSourceFullPath).stem))
         archiveExtractOutputPath = str(baseOutputPath)
-    except OSError as error:
-        return json.dumps({"Status": "Path Not Allowed", "Error": str(error)})
+    except Exception as error:
+        logger.warning("Archive extraction path validation failed: %s", type(error).__name__)
+        return json.dumps({"success": False, "status": "path_error", "error": str(error)})
 
-    archiveExtractor = ArchiveExtractor()
-
-    extractorJSONResponse = archiveExtractor.extract(
-        format                            =     format,
-        archiveSourceFullPath             =     archiveSourceFullPath,
-        archiveExtractOutputPath          =     archiveExtractOutputPath,
-        archiveOutputNameFolder           =     archiveOutputNameFolder,
-        archivePassword                   =     archivePassword,
-    )
-
-    logger.info(f"AI Agent Successfully Extracted \"{ archiveSourceFullPath }\" At : \"{ archiveExtractOutputPath }\"")
-
-    return extractorJSONResponse
+    try:
+        archiveExtractor = ArchiveExtractor()
+        extractorJSONResponse = archiveExtractor.extract(
+            format=format,
+            archiveSourceFullPath=archiveSourceFullPath,
+            archiveExtractOutputPath=archiveExtractOutputPath,
+            archiveOutputNameFolder=archiveOutputNameFolder,
+            archivePassword=archivePassword,
+        )
+        result = json.loads(extractorJSONResponse)
+        extracted_path = Path(archiveExtractOutputPath) / (
+            archiveOutputNameFolder or Path(archiveSourceFullPath).stem
+        )
+        entries = result if isinstance(result, list) else [result]
+        reported_success = any(
+            isinstance(entry, dict)
+            and str(entry.get("Status", entry.get("status", ""))).casefold()
+            in {"archive extracted", "success", "sent"}
+            for entry in entries
+        )
+        if reported_success and not extracted_path.is_dir():
+            return json.dumps({
+                "success": False,
+                "status": "verification_failed",
+                "error": "Extractor reported success, but the output directory was not created.",
+                "output_path": str(extracted_path),
+            })
+        return extractorJSONResponse
+    except Exception as error:
+        logger.exception("Archive extraction failed")
+        return json.dumps({
+            "success": False,
+            "status": "failed",
+            "error": type(error).__name__,
+            "message": str(error),
+        })

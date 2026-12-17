@@ -8,14 +8,14 @@ import threading
 import uuid
 
 from source.security.permissionManager import PermissionManager
-from source.utils.logger import logger
 from source.terminal.ui.context import terminalUI
+from source.utils.logger import logger
 
 
 class CommandExecutor:
 
     def __init__(self):
-        
+
         logger.info("AI Agent Initialize Command Executor")
 
         self.userOperatingSystem = platform.system()
@@ -27,8 +27,11 @@ class CommandExecutor:
         self.process = self._createProcess()
 
         self.stdoutLock = threading.Lock()
+        
         self.currentDirectory = os.getcwd()
+        
         self.timeoutSeconds = 45
+        
         self.maxOutputCharacters = 64_000
 
     def _createProcess(self):
@@ -42,19 +45,19 @@ class CommandExecutor:
                 "/K",
                 "chcp 65001>nul",
             ]
-            
+
         else:
 
-            shellCommand = [
-                "/bin/bash"
-            ]
+            shellCommand = ["/bin/bash"]
 
         popen_options = {}
 
         if self.isWindows:
 
             popen_options["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+            
             popen_options["encoding"] = "utf-8"
+            
             popen_options["errors"] = "replace"
 
         else:
@@ -62,12 +65,12 @@ class CommandExecutor:
             popen_options["start_new_session"] = True
 
         return subprocess.Popen(
-            args    =   shellCommand,
-            stdin   =   subprocess.PIPE,
-            stdout  =   subprocess.PIPE,
-            stderr  =   subprocess.STDOUT,
-            text    =   True,
-            bufsize =   1,
+            args = shellCommand,
+            stdin = subprocess.PIPE,
+            stdout = subprocess.PIPE,
+            stderr = subprocess.STDOUT,
+            text = True,
+            bufsize = 1,
             **popen_options,
         )
 
@@ -91,15 +94,16 @@ class CommandExecutor:
 
         return line
 
-    def _writeCommand(self, command: str) -> None:
+    def _writeCommand(self, command : str) -> None:
 
         self.process.stdin.write(f"{ command }\n")
 
         self.process.stdin.flush()
 
-    def _readUntilMarker(self, marker: str, outputStream) -> tuple[list[str], int | None]:
+    def _readUntilMarker(self, marker : str, outputStream) -> tuple[list[str], int | None]:
 
         output = []
+        
         outputSize = 0
 
         exitCode = None
@@ -121,7 +125,7 @@ class CommandExecutor:
                 try:
 
                     exitCode = int(parts[-1])
-
+                
                 except (ValueError, IndexError):
 
                     exitCode = None
@@ -131,11 +135,16 @@ class CommandExecutor:
             line = self._cleanOutputLine(line)
 
             if line is not None:
+                
                 if outputSize < self.maxOutputCharacters:
-                    clipped = line[: self.maxOutputCharacters - outputSize]
+                    
+                    clipped = line[:self.maxOutputCharacters - outputSize]
+                    
                     output.append(clipped)
+                    
                     outputSize += len(clipped)
                 elif not output or output[-1] != "[Output truncated at 64,000 characters]":
+                    
                     output.append("[Output truncated at 64,000 characters]")
 
         return output, exitCode
@@ -175,12 +184,15 @@ class CommandExecutor:
             line = self._cleanOutputLine(line)
 
             if line is not None:
-                
+
                 currentDirectory.append(line)
 
         resolved = "\n".join(currentDirectory).strip()
+        
         if resolved:
+            
             self.currentDirectory = resolved
+        
         return self.currentDirectory
 
     def _executeCommand(self, command : str) -> dict:
@@ -189,77 +201,94 @@ class CommandExecutor:
 
         if self.isWindows:
 
-            wrappedCommand = (
-                f"{ command }\n"
-                f"echo { marker } %errorlevel%\n"
-            )
+            wrappedCommand = (f"{ command }\n"
+                              f"echo { marker } %errorlevel%\n")
         else:
-            wrappedCommand = (
-                f"{ command }\n"
-                f"echo { marker } $?\n"
-            )
+            
+            wrappedCommand = (f"{ command }\n"
+                              f"echo { marker } $?\n")
 
         self.process.stdin.write(wrappedCommand)
+        
         self.process.stdin.flush()
 
-        result_queue: queue.Queue[tuple[list[str], int | None]] = queue.Queue(maxsize=1)
+        result_queue : queue.Queue[tuple[list[str], int | None]] = queue.Queue(maxsize = 1)
+        
         process = self.process
+        
         reader = threading.Thread(
-            target=lambda: result_queue.put(self._readUntilMarker(marker=marker, outputStream=process.stdout)),
-            daemon=True,
+            target = lambda: result_queue.
+            put(self._readUntilMarker(marker = marker, outputStream = process.stdout)),
+            daemon = True,
         )
+        
         reader.start()
-        reader.join(timeout=self.timeoutSeconds)
+        
+        reader.join(timeout = self.timeoutSeconds)
+        
         if reader.is_alive():
+            
             if self.isWindows:
+                
                 try:
+                    
                     subprocess.run(
-                        ["taskkill", "/T", "/F", "/PID", str(self.process.pid)],
-                        capture_output=True,
-                        timeout=5,
-                        check=False,
+                        ["taskkill",
+                         "/T",
+                         "/F",
+                         "/PID",
+                         str(self.process.pid)],
+                        capture_output = True,
+                        timeout = 5,
+                        check = False,
                     )
+                
                 except (OSError, subprocess.TimeoutExpired):
+                    
                     self.process.kill()
             else:
+                
                 try:
+                    
                     os.killpg(self.process.pid, signal.SIGKILL)
+                
                 except OSError:
+                    
                     self.process.kill()
-            self.process.wait(timeout=5)
-            reader.join(timeout=1)
+            
+            self.process.wait(timeout = 5)
+            
+            reader.join(timeout = 1)
+            
             self.process = self._createProcess()
+            
             self.currentDirectory = os.getcwd()
+            
             return {
-                "Command": command,
-                "Current Directory": self.currentDirectory,
-                "Success": False,
-                "Exit Code": None,
-                "Command Output": f"Command timed out after {self.timeoutSeconds} seconds.",
+                "Command" : command,
+                "Current Directory" : self.currentDirectory,
+                "Success" : False,
+                "Exit Code" : None,
+                "Command Output" : f"Command timed out after {self.timeoutSeconds} seconds.",
             }
+        
         output, exitCode = result_queue.get_nowait()
 
         currentDirectory = self._getCurrentDirectory()
 
         return {
-            "Command": command,
-            "Current Directory": currentDirectory,
-            "Success": exitCode == 0,
-            "Exit Code": exitCode,
-            "Command Output": "\n".join(output).strip()
+            "Command" : command,
+            "Current Directory" : currentDirectory,
+            "Success" : exitCode == 0,
+            "Exit Code" : exitCode,
+            "Command Output" : "\n".join(output).strip()
         }
 
     def execute(self, commands : list[str]) -> str:
 
         if not commands:
 
-            return json.dumps(
-                obj = {
-                    "Status": "No Commands Provided",
-                    "Commands": []
-                },
-                indent = 4
-            )
+            return json.dumps(obj = {"Status" : "No Commands Provided", "Commands" : []}, indent = 4)
 
         commandsOutput = []
 
@@ -268,35 +297,33 @@ class CommandExecutor:
             for command in commands:
 
                 if not command or not command.strip():
-                    
+
                     continue
 
                 try:
 
-                    commandOutput = self._executeCommand(
-                        command = command
-                    )
+                    commandOutput = self._executeCommand(command = command)
 
                     commandsOutput.append(commandOutput)
-
+                
                 except Exception as exception:
 
                     logger.exception(f"AI Agent Problem Command Execution : { exception }")
 
                     commandsOutput.append(
                         {
-                            "Command": command,
-                            "Current Directory": self._getCurrentDirectory(),
-                            "Success": False,
-                            "Exit Code": None,
-                            "Command Output": str(object = exception)
+                            "Command" : command,
+                            "Current Directory" : self._getCurrentDirectory(),
+                            "Success" : False,
+                            "Exit Code" : None,
+                            "Command Output" : str(object = exception)
                         }
                     )
 
         return json.dumps(
             {
-                "Command Executed": len(commandsOutput),
-                "Commands Outputs": commandsOutput
+                "Command Executed" : len(commandsOutput),
+                "Commands Outputs" : commandsOutput
             },
             indent = 4
         )
@@ -308,19 +335,21 @@ class CommandExecutor:
             return
 
         try:
-            
+
             self.process.stdin.write("exit\n")
 
             self.process.stdin.flush()
 
             self.process.wait(timeout = 5)
-
+        
         except subprocess.TimeoutExpired:
 
-            logger.warning("AI Agent Problem Command Executor did not close gracefully. Force terminating process.")
+            logger.warning(
+                "AI Agent Problem Command Executor did not close gracefully. Force terminating process."
+            )
 
             self.process.kill()
-
+        
         except Exception as exception:
 
             logger.exception(f"AI Agent Problem Closing Command Executor : { exception }")
@@ -328,14 +357,24 @@ class CommandExecutor:
             self.process.kill()
 
 
+def commandsExecutor(commands : list[str], dry_run : bool = False):
 
-def commandsExecutor(commands : list[str]):
+    if dry_run:
+        return json.dumps(
+            {
+                "success": True,
+                "status": "preview",
+                "executed": False,
+                "commands": [command for command in commands if command and command.strip()],
+            },
+            indent=2,
+        )
 
     permissionManager = PermissionManager(
         data = {
-            "tool_name": "commands_executor",
-            "title": "AI Agent Wants To Run Commands : ",
-            "details": commands
+            "tool_name" : "commands_executor",
+            "title" : "AI Agent Wants To Run Commands : ",
+            "details" : commands
         },
         beforePrompt = terminalUI.pause,
         afterPrompt = terminalUI.resume
@@ -345,10 +384,7 @@ def commandsExecutor(commands : list[str]):
 
     if isinstance(userPermission, dict):
 
-        return json.dumps(
-            obj = userPermission,
-            indent = 4
-        )
+        return json.dumps(obj = userPermission, indent = 4)
 
     commandExecutor = CommandExecutor()
 

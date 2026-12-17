@@ -1,0 +1,10 @@
+import os
+
+PROVIDER_OLLAMA_BASE_URL : str = os.getenv(
+    key="OLLAMA_BASE_URL",
+    default="http://localhost:11434",
+).strip().rstrip("/") or "http://localhost:11434"
+PROVIDER_OLLAMA_HEALTH_TIMEOUT_SECONDS : float = 2.0
+PROVIDER_MODEL_DISCOVERY_TIMEOUT_SECONDS : float = 8.0
+PROVIDER_MODEL_DISCOVERY_MAX_RESPONSE_BYTES : int = 1_000_000
+PROVIDER_MODEL_DISCOVERY_MAX_MODELS : int = 500

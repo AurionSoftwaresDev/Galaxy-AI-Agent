@@ -5,6 +5,7 @@ from urllib.parse import parse_qs, urlparse
 
 import httpx
 
+from source.config.serviceUrls import DUCKDUCKGO_HTML_SEARCH_URL
 from source.utils.logger import logger
 
 
@@ -197,7 +198,7 @@ def deepSearch(query : str, max_results : int = 5, pages_to_fetch : int = 3) -> 
 
             search_response = _read_limited_html(
                 client,
-                "https://html.duckduckgo.com/html/",
+                DUCKDUCKGO_HTML_SEARCH_URL,
                 params = {"q" : query},
                 max_bytes = 2_000_000,
             )

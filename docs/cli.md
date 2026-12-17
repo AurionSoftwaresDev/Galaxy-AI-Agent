@@ -61,7 +61,7 @@ The agent parses slash commands entered at the `User : ` prompt via `source/term
 |---|---|---|
 | `/help` | `commands.help` | Lists all available slash commands and usage help. |
 | `/status` | `commands.status` | Displays the current runtime health and operational status. |
-| `/tools` | `commands.tools` | Renders an animated live table of all 24 active agent tools. |
+| `/tools` | `commands.tools` | Renders an animated live table of all 41 active agent tools. |
 | `/version` | `commands.version` | Displays the release version (**v1.3**), maintainer (**Aurion-Dev**), active provider, active model, and tool count. |
 | `/exit` | `commands.exit` | Gracefully closes the interactive agent session. |
 | `/clear` | `commands.clear` | Clears the terminal screen buffer. |
@@ -83,7 +83,7 @@ When `generate_image` runs, the CLI shows a cyan framed image card with its dime
 ## 4. Interactive Model Switcher & Quota Fallback
 
 Typing `/change-model` or `/model` launches `modelChangeDialog.py`:
-- Presents an interactive dropdown menu of configured providers: **Gemini**, **Ollama**, and **Mistral**.
+- Presents an interactive dropdown menu of configured providers: **Gemini**, **Ollama**, **Mistral**, and **OpenAI**.
 - Lists models available under the chosen provider (e.g., `gemini-3.5-flash`, `gemini-3.6-flash`, `gemini-3.8-flash`).
 - Automatically intercepts rate-limit and quota errors (`ResourceExhausted`, HTTP 429) during chat turns and prompts the operator to switch models without losing conversation context.
 

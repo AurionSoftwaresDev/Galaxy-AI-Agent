@@ -1,0 +1,18 @@
+import os
+
+GOOGLE_CALENDAR_CLIENT_ID : str = os.getenv(
+    key = "GOOGLE_CALENDAR_CLIENT_ID",
+    default = "",
+    ).strip()
+GOOGLE_CALENDAR_CLIENT_SECRET : str = os.getenv(
+    key = "GOOGLE_CALENDAR_CLIENT_SECRET",
+    default = "",
+    )
+GOOGLE_CALENDAR_REFRESH_TOKEN : str = os.getenv(
+    key = "GOOGLE_CALENDAR_REFRESH_TOKEN",
+    default = "",
+    )
+GOOGLE_CALENDAR_TIMEOUT_SECONDS : int = 15
+GOOGLE_CALENDAR_MAX_RESULTS : int = 100
+GOOGLE_CALENDAR_MAX_RESPONSE_BYTES : int = 1_000_000
+GOOGLE_CALENDAR_MAX_RANGE_DAYS : int = 31

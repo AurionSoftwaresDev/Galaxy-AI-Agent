@@ -50,6 +50,9 @@ memory.db
 databases
 /databases
 
+### Private, local-only agent context (share manually; never publish) ###
+/.local-memory/
+
 ### Testing Directories ###
 test
 tests

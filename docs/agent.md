@@ -25,7 +25,7 @@ def createNewAgent(llmProviderModel):
 1. **Prompt Ingestion**: A user message arrives via the terminal input (`main.py` / `agentChat.py`) or the WebSocket endpoint (`/ws/assistant`).
 2. **Context Assembly**: Historic messages are loaded from `memory.db` and converted into LangChain message primitives (`HumanMessage`, `AIMessageChunk`).
 3. **Inference & Reasoning**: The agent invokes `agent.astream({"messages": messages}, stream_mode="messages")`.
-4. **Tool Dispatching**: When the model decides to call any of the **24 registered tools**:
+4. **Tool Dispatching**: When the model decides to call any of the **41 registered tools**:
    - LangChain generates a `ToolMessage` with the tool name and arguments.
    - If the tool requires permission (`commands_executor`), the `PermissionManager` pauses the stream and requests user approval.
    - The tool executes and its return payload is fed back into the reasoning loop.
@@ -43,6 +43,7 @@ graph LR
     ProviderSwitch --> Gemini[Google Gemini<br/>gemini-3.5-flash / gemini-3.6-flash / gemini-3.8-flash (default)]
     ProviderSwitch --> Ollama[Local Ollama<br/>qwen3:8b]
     ProviderSwitch --> Mistral[Mistral AI<br/>mistral-small-latest]
+    ProviderSwitch --> OpenAI[OpenAI<br/>configured model list]
 ```
 
 ### Supported Providers & Models Dictionary
@@ -62,6 +63,9 @@ models = {
     "Ollama": [
         "qwen3:8b"
     ],
+    "OpenAI": [
+        "gpt-6-luna"
+    ],
 }
 ```
 
@@ -70,6 +74,7 @@ models = {
 | **Google Gemini** | `ChatGoogleGenerativeAI` | `gemini-3.5-flash`<br/>`gemini-3.6-flash`<br/>`gemini-3.8-flash` *(Default when `GOOGLE_API_KEY` is set)* | `GOOGLE_API_KEY` in `.env` ([Get / Copy Key](https://aistudio.google.com/app/apikey)) |
 | **Local Ollama** | `ChatOllama` | `qwen3:8b` | Local Ollama daemon running on default port (`11434`) ([Download](https://ollama.com/download)) |
 | **Mistral AI** | `ChatMistralAI` | `mistral-small-latest` | `MISTRAL_API_KEY` in `.env` ([Get / Copy Key](https://console.mistral.ai/api-keys/)) |
+| **OpenAI** | `ChatOpenAI` | Configured by `GALAXY_OPENAI_MODELS` (default `gpt-6-luna`) | `OPENAI_API_KEY` in `.env` ([Create API Key](https://platform.openai.com/api-keys)); install backend requirements |
 
 ---
 
@@ -77,10 +82,12 @@ models = {
 
 Galaxy AI allows switching models and providers on the fly without stopping the agent or server.
 
+`GET /settings/provider-readiness` reports whether provider credentials/packages are configured and checks locally installed Ollama models. It does not make live hosted-provider API calls, so a configured cloud provider still needs a successful request to confirm account access/quota.
+
 ### A. Terminal Interactive Model Switcher (`/change-model` or `/model`)
 Users can switch active providers and models at any point in the CLI chat by typing `/change-model` or `/model`. The command handler lives under `source/terminal/cli/commands/changeModel.py` and opens the model selection flow:
 1. Displays current active provider and model in a Rich panel.
-2. Prompts user to select from available providers (Gemini, Ollama, Mistral) via `questionary`.
+2. Prompts user to select from available providers (Gemini, Ollama, Mistral, OpenAI) via `questionary`.
 3. Prompts user to choose from the selected provider's available models.
 4. Hot-swaps the underlying model and updates the prompt status header.
 
@@ -130,6 +137,6 @@ If an active model exhausts its API quota (HTTP 429, `ResourceExhausted`, `TooMa
 
 ## 🔗 Cross-Document Reference
 - [Architecture Guide](architecture.md) — System-wide component structure
-- [Tools Reference](tools.md) — Detailed catalog of all 24 agent tools
+- [Tools Reference](tools.md) — Detailed catalog of all 41 agent tools
 - [API Reference](api.md) — Endpoints for model and provider switching
 - [Configuration Guide](configuration.md) — API keys and database parameters

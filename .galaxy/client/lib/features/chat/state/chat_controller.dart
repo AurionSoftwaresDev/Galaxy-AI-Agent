@@ -180,7 +180,7 @@ class ChatController extends ChangeNotifier {
     }
 
     void beginAssistantTurn(String prompt) {
-        _flushPendingStreamingText();
+        flushPendingStreamingText();
 
         final now = DateTime.now();
         final assistantMessageId = 'assistant_${now.microsecondsSinceEpoch + 1}';

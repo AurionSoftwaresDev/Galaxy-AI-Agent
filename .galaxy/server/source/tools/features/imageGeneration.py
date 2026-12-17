@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import base64
 import json
-import os
-import re
 import uuid
 from functools import lru_cache
 from io import BytesIO
@@ -14,19 +12,21 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 from source.config.configs import getGeminiAPIKey
+from source.config.toolConfigurations.imageGenerationConfig import (
+    GEMINI_IMAGE_MODEL,
+    GENERATED_IMAGES_ROOT,
+    IMAGE_ID_PATTERN,
+    IMAGE_MARKER_PATTERN,
+    QWEN_IMAGE_API_URL,
+    QWEN_IMAGE_MODEL,
+)
 from source.utils.logger import logger
-
-GENERATED_IMAGES_ROOT = Path.home() / ".galaxy" / "server" / "databases" / "generated_images"
-GEMINI_IMAGE_MODEL = os.getenv(key = "GALAXY_GEMINI_IMAGE_MODEL", default = "gemini-3.1-flash-image")
-QWEN_IMAGE_MODEL = os.getenv(key = "GALAXY_QWEN_IMAGE_MODEL",default =  "Qwen/Qwen-Image-2.1")
-_IMAGE_ID_PATTERN = re.compile(pattern = r"^[0-9a-f]{32}$")
-IMAGE_MARKER_PATTERN = re.compile(pattern = r"\[\[GALAXY_IMAGE:([0-9a-f]{32})\]\]")
 
 
 def generated_image_path(image_id : str) -> Path:
     """Resolve a validated image ID inside the private generated-image folder."""
 
-    if not _IMAGE_ID_PATTERN.fullmatch(string = image_id):
+    if not IMAGE_ID_PATTERN.fullmatch(string = image_id):
 
         raise ValueError("Invalid generated image ID")
 
@@ -143,10 +143,7 @@ def _generate_with_qwen(prompt : str, aspect_ratio : str) -> str:
 
     # Qwen Image is a separate image model/runtime; qwen3:8b remains the agent's
     # text model and is not incorrectly treated as an image generator.
-    endpoint = os.getenv(
-        key = "GALAXY_QWEN_IMAGE_API_URL",
-        default = "http://127.0.0.1:8091/v1/images/generations"
-    )
+    endpoint = QWEN_IMAGE_API_URL
 
     request_body = json.dumps(obj = {
         "model" : QWEN_IMAGE_MODEL,
@@ -173,8 +170,9 @@ def _generate_with_qwen(prompt : str, aspect_ratio : str) -> str:
         OSError
     ) as error:
 
-        raise RuntimeError("Local Qwen Image service is unavailable. Start a compatible image API "
-                           "(default: http://127.0.0.1:8091) or select Gemini.") from error
+        raise RuntimeError(
+            "Configured Qwen Image service is unavailable. Start its compatible image API or select Gemini."
+        ) from error
 
     try:
 

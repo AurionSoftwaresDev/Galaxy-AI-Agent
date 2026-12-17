@@ -1,8 +1,12 @@
 import os
 import shutil
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
+from source.config.toolConfigurations.archiveExtractionConfig import (
+    MAX_ARCHIVE_MEMBERS,
+    MAX_ARCHIVE_UNPACKED_BYTES,
+)
 from source.utils.logger import logger
 
 
@@ -119,3 +123,52 @@ def extractNameOrPath(
         archiveOutputNameFolder,
         archiveExtractOutputPath
     ]
+def _validate_archive_member_names(names : list[str], destination : str) -> None:
+    
+    if len(names) > MAX_ARCHIVE_MEMBERS:
+        
+        raise ValueError(f"Archive contains more than {MAX_ARCHIVE_MEMBERS} entries.")
+    
+    root = os.path.realpath(destination)
+    
+    for name in names:
+        
+        posix_name = PurePosixPath(name)
+        
+        windows_name = PureWindowsPath(name)
+        
+        if (
+            posix_name.is_absolute() or windows_name.is_absolute() or ".." in posix_name.parts
+            or ".." in windows_name.parts or windows_name.drive or ":" in name
+        ):
+            
+            raise ValueError(f"Unsafe archive entry path: {name}")
+        
+        target = os.path.realpath(os.path.join(root, name))
+        
+        if os.path.commonpath((root, target)) != root:
+            
+            raise ValueError(f"Archive entry escapes the destination: {name}")
+
+
+def _validate_unpacked_size(sizes : list[int]) -> None:
+    
+    if any(size < 0 or size > MAX_ARCHIVE_UNPACKED_BYTES for size in sizes):
+        
+        max_megabytes = MAX_ARCHIVE_UNPACKED_BYTES // (1024 * 1024)
+        
+        raise ValueError(f"An archive entry exceeds the {max_megabytes} MB extraction limit.")
+    
+    if sum(sizes) > MAX_ARCHIVE_UNPACKED_BYTES:
+        
+        max_megabytes = MAX_ARCHIVE_UNPACKED_BYTES // (1024 * 1024)
+        
+        raise ValueError(f"Archive exceeds the {max_megabytes} MB total extraction limit.")
+
+
+def _is_symlink(info) -> bool:
+    
+    value = getattr(info, "is_symlink", False)
+    
+    return bool(value() if callable(value) else value)
+

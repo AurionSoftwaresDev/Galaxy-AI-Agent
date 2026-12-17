@@ -4,9 +4,9 @@ import time
 from source.agent.runAgent import startAgent
 from source.constants.keyboardShortcuts import KEY_MODIFIER
 from source.speech.speechState import requestStop as requestSpeechStop
+from source.terminal.ui.context import terminalUI
 from source.utils.agentUtils.startupUtils.typingAnimation import typingTextOnTerminal
 from source.utils.logger import logger
-from source.terminal.ui.context import terminalUI
 
 
 def handleAgentShortcuts(shortcut):

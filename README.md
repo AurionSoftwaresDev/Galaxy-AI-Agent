@@ -1,6 +1,6 @@
 # Galaxy AI Agent — Master Documentation & Project Hub
 
-An extensible, cross-platform personal AI desktop agent and local server ecosystem built with **FastAPI**, **LangChain**, and **Flutter Desktop**. Galaxy AI integrates a local agent runtime with multi-provider LLM support (Google Gemini, local Ollama, Mistral AI), **24 native operating-system automation, image generation, search, geospatial & dedicated browser tools**, interactive permission guards, persistent SQLite session memory, and real-time streaming WebSocket communication.
+An extensible, cross-platform personal AI desktop agent and local server ecosystem built with **FastAPI**, **LangChain**, and **Flutter Desktop**. Galaxy AI integrates a local agent runtime with multi-provider LLM support (Google Gemini, local Ollama, Mistral AI, and OpenAI), **42 native tools for operating-system automation, image generation, search, geospatial, browser, personal memory, MCP integrations, scheduled workflow management, action history, reversible file moves, and read-only email and calendar metadata**, interactive permission guards, persistent SQLite session memory, and real-time streaming WebSocket communication.
 
 > **Single-Source Documentation Control**: This root `README.md` serves as the central connection hub for the entire project. All technical guides in [`docs/`](docs/) are cataloged, summarized, and directly linked from this file, with reverse navigation breadcrumbs in every document.
 
@@ -17,8 +17,8 @@ Eliminate manual file checks with this single-source documentation map. Every gu
 | 3 | [**Configuration Guide**](docs/configuration.md) | Environment Variables & Paths | • [**Direct API Key Generator Links**](docs/configuration.md#quick-direct-links--generate--copy-api-keys)<br/>• [LLM Credentials (`GOOGLE_API_KEY`, `MISTRAL_API_KEY`)](docs/configuration.md#1-environment-variables-env)<br/>• [Network Ports (`AGENT_SERVER_RUNNING_PORT`)](docs/configuration.md#network--server-configuration)<br/>• [SMTP Credentials & App Passwords](docs/configuration.md#smtp-email-configuration-optional-for-send_email-tool)<br/>• [Browser Constants](docs/configuration.md#2-browser--gui-configurations)<br/>• [SQLite File Paths & Log Stores](docs/configuration.md#3-sqlite-database-configuration) |
 | 4 | [**REST & WebSocket API**](docs/api.md) | HTTP & Streaming Contracts | • [Health Check (`GET /health`)](docs/api.md#2-health--status)<br/>• [Single Turn Agent (`POST /agent/generate`)](docs/api.md#3-agent-execution-endpoints)<br/>• [WebSocket Streaming (`ws://.../ws/assistant`)](docs/api.md#4-websocket-assistant-controller)<br/>• [Chat Session Management (`/chats/*`)](docs/api.md#5-chat-session-management-chats)<br/>• [Dynamic Provider & Model Switching (`/settings/*`)](docs/api.md#6-provider--settings-endpoints-settings)<br/>• [Server Disconnect (`GET /server/disconnect`)](docs/api.md#7-server-lifecycle-termination-server) |
 | 5 | [**CLI & Hotkeys**](docs/cli.md) | Terminal Interface & Hotkeys | • [Startup Arguments (`server=true`, `agent=true`)](docs/cli.md#1-startup-arguments-startgalaxy)<br/>• [Interactive Terminal Agent (`prompt_toolkit`)](docs/cli.md#2-interactive-terminal-agent-interface)<br/>• [14 Terminal Slash Commands (`/help`, `/tools`, `/change-model`, etc.)](docs/cli.md#3-built-in-slash-commands-14-commands)<br/>• [Global Shortcuts (`Ctrl+Shift+L`, `Ctrl+Alt+Q`, `Ctrl+Alt+R`, `Ctrl+Alt+Shift+C`)](docs/cli.md#5-global-keyboard-shortcuts) |
-| 6 | [**Agent & LLM Engine**](docs/agent.md) | ReAct Loop, Providers & Memory | • [LangChain `create_agent` Mechanics](docs/agent.md#1-agent-engine--react-loop)<br/>• [Provider Abstraction (Gemini, Ollama, Mistral)](docs/agent.md#2-multi-provider-llm-system)<br/>• [Dynamic Model Switcher & Quota Fallback](docs/agent.md#3-dynamic-model-switching--rate-limit-recovery)<br/>• [Dual SQLite Storage Architecture](docs/agent.md#4-dual-memory-architecture) |
-| 7 | [**24 Native Tools & Security**](docs/tools.md) | Tool Catalog & Security Guards | • [Complete 24-Tool Catalog Matrix](docs/tools.md#1-tool-catalog-summary)<br/>• [Filesystem & Archive Tools (8 Tools)](docs/tools.md#file-system-tools)<br/>• [Geospatial Tools (4 Tools)](docs/tools.md#map--geospatial-tools-maplibre-gl-js)<br/>• [Dedicated Browser Tools (3 Tools)](docs/tools.md#browser-tools-galaxy-custom--system)<br/>• [Interactive `PermissionManager` Guard](docs/tools.md#3-permission-manager--interactive-guard) |
+| 6 | [**Agent & LLM Engine**](docs/agent.md) | ReAct Loop, Providers & Memory | • [LangChain `create_agent` Mechanics](docs/agent.md#1-agent-engine--react-loop)<br/>• [Provider Abstraction (Gemini, Ollama, Mistral, OpenAI)](docs/agent.md#2-multi-provider-llm-system)<br/>• [Dynamic Model Switcher & Quota Fallback](docs/agent.md#3-dynamic-model-switching--rate-limit-recovery)<br/>• [Dual SQLite Storage Architecture](docs/agent.md#4-dual-memory-architecture) |
+| 7 | [**42 Native Tools & Security**](docs/tools.md) | Tool Catalog & Security Guards | • [Complete 42-Tool Catalog Matrix](docs/tools.md#1-tool-catalog-summary)<br/>• [Filesystem & Archive Tools (9 Tools)](docs/tools.md#file-system-tools)<br/>• [Geospatial Tools (4 Tools)](docs/tools.md#map--geospatial-tools-maplibre-gl-js)<br/>• [Dedicated Browser Tools (3 Tools)](docs/tools.md#browser-tools-galaxy-custom--system)<br/>• [Interactive `PermissionManager` Guard](docs/tools.md#3-permission-manager--interactive-guard) |
 | 8 | [**Galaxy Custom Browser**](docs/browser.md) | PyQt6 / QtWebEngine Subsystem | • [Browser Window & WebEngine Page](docs/browser.md#1-browser-subsystem-architecture)<br/>• [Progressive Line & Animated Toasts](docs/browser.md#2-key-capabilities--user-experience)<br/>• [Tool Integration (`open_own_galaxy_custom_browser`)](docs/browser.md#3-tool-specifications--usage)<br/>• [Configuration & Keyboard Shortcuts](docs/browser.md#4-configuration--styling) |
 | 9 | [**Interactive Map Tools**](docs/map_tools.md) | MapLibre GL JS Integration | • [MapLibre GL JS Architecture](docs/map_tools.md#1-map-architecture)<br/>• [Visualization Modes (Globe, Terrain, 3D Buildings)](docs/map_tools.md#2-visualization-modes--themes)<br/>• [Camera Navigation & Coordinate Markers](docs/map_tools.md#3-tool-signatures--usage)<br/>• [Great-Circle Distance Calculations](docs/map_tools.md#4-calculate_coordinate_distance_on_map) |
 | 10 | [**Build & Packaging**](docs/build.md) | Unified C++ Builder & Release | • [Build Architecture Pipeline](docs/build.md#1-build-architecture)<br/>• [The C++ Builder (`tools/builder/build.cpp`)](docs/build.md#2-the-unified-c-builder-toolsbuilder)<br/>• [Nuitka Server Compilation (`buildServer.sh/bat`)](docs/build.md#3-server-packaging-buildserversh--buildserverbat)<br/>• [Flutter Desktop Release Bundling (`buildAgent.sh/bat`)](docs/build.md#4-client-packaging-buildagentsh--buildagentbat)<br/>• [Running Project Binaries](docs/build.md#5-running-the-project-output) |
@@ -35,7 +35,7 @@ Use this matrix to instantly jump to the exact document for common tasks without
 | **Build everything with a single command** | [Setup & One-Command Build](#setup--project-run-one-command-build) & [`docs/build.md`](docs/build.md#2-the-unified-c-builder-toolsbuilder) |
 | **Generate or copy API keys for `.env` (Gemini, Mistral, SMTP)** | [Google AI Studio Keys](https://aistudio.google.com/app/apikey) • [Mistral Keys](https://console.mistral.ai/api-keys/) • [Gmail App Passwords](https://myaccount.google.com/apppasswords) • [`docs/configuration.md`](docs/configuration.md#quick-direct-links--generate--copy-api-keys) |
 | **Inspect or call the streaming WebSocket endpoint** | [`docs/api.md`](docs/api.md#4-websocket-assistant-controller) |
-| **Inspect all 24 built-in desktop agent tools** | [`docs/tools.md`](docs/tools.md#1-tool-catalog-summary) |
+| **Inspect all 42 built-in agent tools** | [`docs/tools.md`](docs/tools.md#1-tool-catalog-summary) |
 | **Learn about Galaxy's custom dedicated browser** | [`docs/browser.md`](docs/browser.md) & [`docs/tools.md`](docs/tools.md#browser-tools-galaxy-custom--system) |
 | **Learn about Galaxy's 4 MapLibre GL JS map tools** | [`docs/map_tools.md`](docs/map_tools.md) & [`docs/tools.md`](docs/tools.md#map--geospatial-tools-maplibre-gl-js) |
 | **Understand the interactive shell permission prompt** | [`docs/tools.md`](docs/tools.md#3-permission-manager--interactive-guard) |
@@ -65,6 +65,7 @@ Generate and copy your keys directly from the provider dashboards, then paste th
 |---|---|---|
 | **Google Gemini** | 🔑 [**Google AI Studio API Keys**](https://aistudio.google.com/app/apikey) ([Cloud Credentials](https://console.cloud.google.com/apis/credentials)) | `GOOGLE_API_KEY` |
 | **Mistral AI** *(Optional)* | 🔑 [**Mistral La Plateforme API Keys**](https://console.mistral.ai/api-keys/) | `MISTRAL_API_KEY` |
+| **OpenAI** *(Optional)* | 🔑 [**OpenAI API Keys**](https://platform.openai.com/api-keys) | `OPENAI_API_KEY` |
 | **Gmail SMTP** *(Optional)* | 🔐 [**Google App Passwords**](https://myaccount.google.com/apppasswords) ([2FA Setup](https://myaccount.google.com/signinoptions/two-step-verification)) | `SMTP_SENDER_PASSWORD` |
 | **Ollama Local** *(No Key)* | ⬇️ [**Download Ollama**](https://ollama.com/download) ([`qwen3:8b`](https://ollama.com/library/qwen3:8b)) | Local (`11434`) |
 
@@ -142,9 +143,9 @@ flowchart TD
 
         subgraph AgentEngine["LangChain Agentic Runtime"]
             Agent["ReAct Agent (create_agent)"]
-            Provider["LLM Provider (Gemini / Ollama / Mistral)"]
+            Provider["LLM Provider (Gemini / Ollama / Mistral / OpenAI)"]
             ModelWatcher["Model Switcher & Quota Watcher"]
-            Tools["24 Built-in Native Tools"]
+            Tools["42 Built-in Native Tools"]
             PermMgr["PermissionManager (Flutter / Terminal Approval)"]
             BrowserContext["Browser Controller (browser.py)"]
             MapContext["MapLibre GL JS Shared Context"]
@@ -177,9 +178,9 @@ For complete technical specifications on dataflows, sequence diagrams, and proce
 
 ---
 
-## 🛠️ Built-in Agent Tools (24 Tools)
+## 🛠️ Built-in Agent Tools (42 Tools)
 
-All 24 tools are registered in `source/agent/agentTools.py` and exposed to the model. Detailed schemas are available in the [**Tools Reference**](docs/tools.md), [**Custom Browser Guide**](docs/browser.md), and [**Map Tools Guide**](docs/map_tools.md):
+All 42 built-in tools are registered in `source/agent/agentTools.py` and exposed to the model. Dynamically discovered MCP tools can also be loaded after approval. Detailed schemas are available in the [**Tools Reference**](docs/tools.md), [**Custom Browser Guide**](docs/browser.md), and [**Map Tools Guide**](docs/map_tools.md):
 
 | Tool Identifier | Category | Purpose | Security Gate |
 |---|---|---|:---:|
@@ -206,6 +207,24 @@ All 24 tools are registered in `source/agent/agentTools.py` and exposed to the m
 | `open_own_galaxy_custom_browser` | Dedicated Browser | Launches dedicated PyQt6 / QtWebEngine Galaxy Browser | Autonomous |
 | `close_own_galaxy_custom_browser` | Dedicated Browser | Closes Galaxy Browser application cleanly | Autonomous |
 | `open_default_browser` | System Browser | Opens URL in user's OS-configured default browser | Autonomous |
+| `move_file_system_item` | File System | Moves a file or folder, optionally renaming it | Approval required |
+| `undo_file_system_move` | File System | Restores a recent move using its single-use undo token | Approval required |
+| `create_scheduled_workflow` | Workflows | Schedules a read-only research task | Approval required |
+| `list_scheduled_workflows` | Workflows | Lists saved workflow definitions | Autonomous |
+| `pause_scheduled_workflow` | Workflows | Pauses a saved definition | Autonomous |
+| `resume_scheduled_workflow` | Workflows | Resumes a paused definition | Autonomous |
+| `cancel_scheduled_workflow` | Workflows | Cancels a saved definition | Autonomous |
+| `list_scheduled_workflow_runs` | Workflows | Reviews recent run status and result | Autonomous |
+| `list_tool_action_history` | Audit | Reviews recent redacted tool-call records | Autonomous |
+| `list_recent_emails` | Email / IMAP | Lists approved read-only email headers | Approval required |
+| `search_calendar_events` | Calendar | Searches read-only Google Calendar events | Approval required |
+| `remember_personal_fact` | Personal Memory | Stores an explicitly requested personal memory | User-requested |
+| `search_personal_memory` | Personal Memory | Searches the local personal memory store | Autonomous |
+| `list_personal_memories` | Personal Memory | Lists saved local personal memories | Autonomous |
+| `forget_personal_memory` | Personal Memory | Deletes a selected personal memory | Approval required |
+| `list_mcp_servers` | MCP | Lists configured, allowlisted MCP servers | Autonomous |
+| `discover_mcp_tools` | MCP | Discovers available tools from an allowlisted MCP server | Approval required |
+| `call_mcp_tool` | MCP | Calls an approved tool on an allowlisted MCP server | Approval required |
 
 ---
 
@@ -221,7 +240,7 @@ All 24 tools are registered in `source/agent/agentTools.py` and exposed to the m
 │   ├── api.md                   # REST endpoints & WebSocket streaming specs
 │   ├── cli.md                   # Launch arguments, 14 slash commands & hotkeys
 │   ├── agent.md                 # LangChain ReAct loop, model switching & providers
-│   ├── tools.md                 # 24 agent tools & PermissionManager
+│   ├── tools.md                 # 42 agent tools & PermissionManager
 │   ├── browser.md               # Galaxy Custom Browser (PyQt6 / QtWebEngine)
 │   ├── map_tools.md             # MapLibre GL JS 3D map tools & coordinate system
 │   ├── build.md                 # Unified C++ build system documentation
@@ -239,10 +258,10 @@ All 24 tools are registered in `source/agent/agentTools.py` and exposed to the m
 │           ├── terminal/        # CLI runtime, 14 slash commands & download progress UI
 │           ├── config/          # Browser configs, paths & environment
 │           ├── memory/          # SQLite database managers (memory.db & chats.db)
-│           ├── provider/        # Multi-provider LLM abstraction (Gemini, Ollama, Mistral)
+│           ├── provider/        # Multi-provider LLM abstraction (Gemini, Ollama, Mistral, OpenAI)
 │           ├── routes/          # API route definitions (/agent, /chats, /settings, /server)
 │           ├── security/        # PermissionManager interactive guard
-│           └── tools/           # 24 native system, image, research, geospatial & browser tools
+│           └── tools/           # 42 native system, image, research, memory, MCP, map & browser tools
 │           └── terminal         # CLI runtime, 14 slash commands & terminal/cli desgin 
 
 ├── scripts/                     # Platform build scripts

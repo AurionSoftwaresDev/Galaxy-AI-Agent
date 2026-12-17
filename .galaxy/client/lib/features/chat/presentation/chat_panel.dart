@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../models/assistant_state.dart';
 import '../models/chat_message.dart';
+import '../models/generated_image.dart';
 import 'components/chat_composer.dart';
 import 'components/chat_image_gallery.dart';
 import 'components/chat_messages_view.dart';

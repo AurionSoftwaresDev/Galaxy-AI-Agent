@@ -14,3 +14,5 @@ class DeleteFileModel(BaseModel):
             "The name of the file that needs to be deleted."
         )
     )
+
+    dry_run : bool = Field(default = False, description = "Preview the deletion without asking for approval or changing files.")

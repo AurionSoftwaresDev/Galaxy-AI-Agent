@@ -30,3 +30,5 @@ class CreateFileModel(BaseModel):
         )
     )
 
+    dry_run : bool = Field(default = False, description = "Preview the file write without changing the filesystem.")
+

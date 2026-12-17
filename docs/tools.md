@@ -2,7 +2,9 @@
 
 > **Galaxy AI Documentation Hub**: [🏠 Root README / Master Index](../README.md) • [📂 Docs Directory](./)
 
-Galaxy AI Agent equips the LLM with **24 native desktop, system, image generation, geospatial, and browser tools** registered in `source/agent/agentTools.py`. This document covers tool signatures, execution mechanics, parameters, and security controls.
+Galaxy AI Agent equips the LLM with **42 native tools** registered in `source/agent/agentTools.py`. They cover desktop, system, image generation, geospatial, browser, local personal memory, allowlisted MCP servers, scheduled workflow management, local action history, read-only email metadata, read-only calendar search, and undo for recorded file moves. Dynamically discovered MCP tools are added at runtime after approval. This document covers tool signatures, execution mechanics, parameters, and security controls.
+
+Tool settings and limits live in `source/config/toolConfigurations/`; input schemas live in `source/models/toolModels/`; feature modules contain implementation logic.
 
 ---
 
@@ -34,6 +36,52 @@ Galaxy AI Agent equips the LLM with **24 native desktop, system, image generatio
 | 22 | Close Galaxy Browser | `close_own_galaxy_custom_browser` | Dedicated Browser | Autonomous |
 | 23 | Open Default Browser | `open_default_browser` | System Browser | Autonomous |
 | 24 | Generate Image | `generate_image` | Image Generation | User-requested |
+| 25 | Remember Personal Fact | `remember_personal_fact` | Personal Memory | User-requested |
+| 26 | Search Personal Memory | `search_personal_memory` | Personal Memory | Autonomous |
+| 27 | List Personal Memories | `list_personal_memories` | Personal Memory | Autonomous |
+| 28 | Forget Personal Memory | `forget_personal_memory` | Personal Memory | Approval required |
+| 29 | List MCP Servers | `list_mcp_servers` | MCP | Read-only |
+| 30 | Discover MCP Tools | `discover_mcp_tools` | MCP | Approval required |
+| 31 | Call MCP Tool | `call_mcp_tool` | MCP | Approval required |
+| 32 | Move File or Folder | `move_file_system_item` | File System | Approval required |
+| 33 | Create Scheduled Workflow | `create_scheduled_workflow` | Workflows | Approval required |
+| 34 | List Scheduled Workflows | `list_scheduled_workflows` | Workflows | Read-only |
+| 35 | Pause Scheduled Workflow | `pause_scheduled_workflow` | Workflows | Autonomous |
+| 36 | Resume Scheduled Workflow | `resume_scheduled_workflow` | Workflows | Autonomous |
+| 37 | Cancel Scheduled Workflow | `cancel_scheduled_workflow` | Workflows | Autonomous |
+| 38 | List Scheduled Workflow Runs | `list_scheduled_workflow_runs` | Workflows | Read-only |
+| 39 | List Tool Action History | `list_tool_action_history` | Audit | Read-only |
+| 40 | List Recent Emails | `list_recent_emails` | Email / IMAP | Approval required |
+| 41 | Search Calendar Events | `search_calendar_events` | Calendar | Approval required |
+| 42 | Undo File or Folder Move | `undo_file_system_move` | File System | Approval required |
+
+### Local tool action history
+
+All agent tool calls are recorded in `databases/tool_action_history.db` by LangChain middleware. Records include tool name, redacted/bounded arguments, success/failure status, start time, duration, and exception class when applicable. Sensitive argument keys and long content fields are redacted; results are not copied into the audit log. Storage is bounded to 10,000 recent entries. Use `list_tool_action_history` to review recent records.
+
+### Read-only email connector
+
+`list_recent_emails` connects to an explicitly configured IMAP server over TLS. It defaults to unread headers in INBOX, fetches sender/subject/date only using `BODY.PEEK`, and does not fetch bodies or mark messages read. Each request requires approval. Configure `IMAP_SERVER_HOST`, `IMAP_SERVER_PORT`, `IMAP_USERNAME`, and `IMAP_PASSWORD` in the backend environment; never pass credentials to the tool. The account must have IMAP enabled and should use an app password or a credential with read-only mailbox access where supported.
+
+### Read-only Google Calendar connector
+
+`search_calendar_events` refreshes a Google OAuth access token and calls the Calendar events list endpoint with a bounded RFC3339 range. It requires the `calendar.events.readonly` scope, user approval per request, and local OAuth settings. It does not create, edit, or delete events. Event content is untrusted external data. Use `python -m source.services.googleCalendarOAuthSetup <path-to-desktop-client-json>` from `.galaxy/server` to complete local consent and store credentials in `.env`.
+
+### Scheduled workflow definitions
+
+Workflow definitions and run history are persisted in `databases/scheduled_workflows.db`. Schedules execute while the FastAPI server is running; due work is recovered after restart. Tasks use a restricted agent with only date/time, news/web research, and system inspection tools; filesystem, shell, email, desktop, MCP, and other side-effect tools are unavailable to unattended runs. Creating a definition requires approval. Runs execute sequentially with a timeout and result-size limit; recurring schedules advance once per claimed interval. Supply an optional IANA timezone such as `America/New_York` to preserve local recurrence across daylight-saving changes; otherwise the offset in `run_at` is used. Failed runs retry up to two times with a short increasing delay, and run history records the attempt count. Finished run history is pruned after 90 days.
+
+Shell (`commands_executor`) and email (`send_email`) accept `dry_run=true` to return a command/message preview without requesting approval or performing the action. Set `dry_run=false` (the default) to use their existing approval and execution flow.
+
+`send_email` returns JSON with `success`, `status`, and `sent` fields. SMTP recipient rejections are listed, and sent/failed results no longer include the full HTML body.
+
+### Personal Memory
+
+Personal memories are stored locally in `databases/personal_memory.db`, separate from chat transcripts. SQLite FTS5 is used when available, with a bounded `LIKE` search fallback. Memory content is limited to 4,000 characters; likely credentials and long token-like strings are rejected. The agent should save facts only on explicit user request. Deletion uses the existing permission bridge.
+
+### MCP integration
+
+MCP server definitions are read from `.galaxy/server/databases/mcp_servers.json`; a template is in `.galaxy/server/mcp_servers.example.json`. Explicitly configured `stdio` and Streamable HTTP servers are supported. HTTP endpoints must use HTTPS except loopback and their exact hostnames must be listed in `MCP_HTTP_ALLOWED_HOSTS`. Credentials in HTTP headers must come from environment references such as `${MCP_REMOTE_AUTHORIZATION}`; headers and credential values are never shown in server listings or approval details. After approved discovery, compatible tool schemas are loaded into the main agent for the next turn. Each direct MCP tool call still requires approval, and server-provided descriptions are treated as untrusted. Discovered tools are held only for the current process and must be discovered again after restart. Stdio commands run as executable-plus-argument lists (never through a shell). No server is enabled by default. Scheduled agents do not receive dynamically discovered MCP tools.
 
 ---
 
@@ -82,9 +130,10 @@ File and archive tools can only access the current user's home folder, the app/p
 - **File**: `source/tools/sendEmaillTool.py`
 - **Purpose**: Sends emails via SMTP using the credentials configured in `.env`.
 - **Parameters**:
-  - `receiver_email` (str): Recipient email address.
+  - `to` (str): Recipient email address.
   - `subject` (str): Email subject line.
-  - `body` (str): Plain text or HTML email body.
+  - `html` (str): HTML email body.
+  - `dry_run` (bool, default: false): Preview the recipient, subject, and body without approval or sending.
 - **Configuration**: Requires `SMTP_SENDER_EMAIL`, `SMTP_PORT`, `SMTP_SERVER_HOST`, and `SMTP_SENDER_PASSWORD` in `.env`.
 
 #### 5. `typing_text`
@@ -110,6 +159,8 @@ File and archive tools can only access the current user's home folder, the app/p
 - **Purpose**: Recursively deletes a directory and its contents.
 - **Parameters**:
   - `folder_path` (str): Target directory path.
+  - `recursive` (bool, default: false): Delete contents recursively only when true.
+  - `dry_run` (bool, default: false): Validate and preview the deletion without changing files.
 
 #### 9. `create_file`
 - **File**: `source/tools/fileSystem/createFileTool.py`
@@ -117,6 +168,7 @@ File and archive tools can only access the current user's home folder, the app/p
 - **Parameters**:
   - `file_path` (str): Target file path.
   - `content` (str): UTF-8 text string to write.
+  - `dry_run` (bool, default: false): Validate and preview the destination without writing.
 
 #### 10. `read_file`
 - **File**: `source/tools/fileSystem/readFileTool.py`
@@ -129,6 +181,25 @@ File and archive tools can only access the current user's home folder, the app/p
 - **Purpose**: Deletes an individual file from the filesystem.
 - **Parameters**:
   - `file_path` (str): Target file path.
+  - `dry_run` (bool, default: false): Validate and preview the deletion without changing files.
+
+#### 32. `move_file_system_item`
+- **File**: `source/tools/fileSystem/moveFileSystemItemTool.py` -> `source/tools/features/fileSystemFeatures/fileSystem/moveFileSystemItem.py`
+- **Purpose**: Moves one file or folder to an existing destination directory, optionally changing its name.
+- **Parameters**:
+  - `sourcePath` (str): Parent directory containing the item.
+  - `sourceName` (str): Existing file or folder name.
+  - `destinationPath` (str): Existing destination directory.
+  - `newName` (str, optional): New name to apply while moving.
+  - `dry_run` (bool, default: false): Return the planned move without approval or filesystem changes.
+- **Output**: JSON object with `success`, `status`, and source/destination details. Missing paths, path restrictions, duplicate destinations, denied approval, and filesystem failures are returned as JSON results.
+- **Safety**: Both paths are checked against allowed filesystem roots; destination collisions and moving a folder into itself are rejected. Every move requires approval.
+
+#### 42. `undo_file_system_move`
+- **File**: `source/tools/fileSystem/undoFileSystemMoveTool.py` -> `source/tools/features/fileSystemFeatures/fileSystem/undoFileSystemMove.py`
+- **Purpose**: Restore a file or folder moved by `move_file_system_item`, using the `undo_token` returned with a successful move.
+- **Parameters**: `undo_token` (str); optional `dry_run` (bool) previews the restore.
+- **Safety**: The token is single-use, expires after seven days, and is stored locally. Undo requires approval, rechecks both paths against allowed roots, verifies that the moved item exists and the original path is still vacant, and confirms the restored state. It cannot undo edits or unrelated actions.
 
 #### 12. `build_file_system_tree`
 - **File**: `source/tools/fileSystem/buildFileSystemTreeTool.py`
@@ -150,6 +221,8 @@ File and archive tools can only access the current user's home folder, the app/p
   - `format` (str, default: `"zip"`): Compression format (`zip`, `tar`, `gztar`).
 
 #### 14. `archive_extractor`
+
+Extraction failures are returned as JSON. The tool verifies that a successful extraction created the requested output directory.
 - **File**: `source/tools/fileSystem/archive/archiveExtractorTool.py`
 - **Purpose**: Unpacks archive files into a destination directory.
 - **Parameters**:
@@ -170,7 +243,8 @@ File and archive tools can only access the current user's home folder, the app/p
 - **File**: `source/tools/commandsExecutorTool.py`
 - **Purpose**: Executes shell commands in `/bin/bash` or `cmd.exe` and captures standard output and standard error.
 - **Parameters**:
-  - `command` (str): Shell command line string.
+  - `commands` (list[str]): Shell command lines to execute sequentially.
+  - `dry_run` (bool, default: false): Preview the commands without approval or execution.
 - **Security Guard**: **Requires explicit user approval**. See [Section 3](#3-permission-manager--interactive-guard).
 
 ---

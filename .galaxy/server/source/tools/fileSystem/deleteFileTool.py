@@ -20,6 +20,9 @@ deleteFileTool : StructuredTool = StructuredTool.from_function(
             fileName:
                 The name of the file that should be deleted.
 
+            dry_run:
+                When true, validate and preview the file deletion without changing it.
+
         Important:
             Always provide the correct file path and file name before calling
             this tool.

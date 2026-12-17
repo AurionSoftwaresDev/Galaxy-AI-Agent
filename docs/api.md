@@ -64,7 +64,7 @@ Synchronous single-turn agent execution. Takes a user prompt, processes historic
 ---
 
 ### `GET /generated-images/{image_id}`
-Returns a PNG created by the agent. The server accepts only generated-image IDs and keeps files in the user's `~/.galaxy/generated_images` folder.
+Returns a PNG created by the agent. The server accepts only generated-image IDs and keeps files in the server's configured `databases/generated_images` folder.
 
 The image-generation tool call is lazy: Gemini's image client is initialized only when that tool is first used. Set `GALAXY_GEMINI_IMAGE_MODEL` to select the configured Gemini image model. An optional local Qwen Image API can be configured with `GALAXY_QWEN_IMAGE_API_URL` and `GALAXY_QWEN_IMAGE_MODEL`.
 
@@ -256,7 +256,7 @@ Loads all historical messages for a specific chat ID.
       "id": 2,
       "chat_id": 2,
       "role": "assistant",
-      "content": "All 24 agent tools and the custom Galaxy Browser are active.",
+      "content": "All 41 agent tools and the custom Galaxy Browser are active.",
       "created_at": "2026-12-03 04:35:15"
     }
   ]
@@ -309,7 +309,7 @@ Returns a list of supported and configured LLM providers.
 ```json
 {
   "Status": 200,
-  "providers": ["Gemini", "Ollama", "Mistral"]
+  "providers": ["Gemini", "Ollama", "Mistral", "OpenAI"]
 }
 ```
 
@@ -333,6 +333,15 @@ Lists available model names across all providers.
   }
 }
 ```
+
+### `GET /settings/provider-readiness`
+Returns configuration/package readiness for Gemini, Mistral, OpenAI, and Ollama. It never returns credential values and does not send probe requests to hosted providers. It checks the configured Ollama server's `/api/tags` endpoint (bounded by a two-second timeout) and reports locally installed models.
+
+- **Response**: `200 OK`; includes `configured`, `package_installed` or `reachable`, model lists, and a note clarifying that hosted API health was not checked.
+- Set `OLLAMA_BASE_URL` if Ollama is not listening at the default `http://localhost:11434`.
+
+### `GET /settings/discover-models`
+Queries each configured provider's read-only model-list endpoint and returns account-visible IDs; it does not update the active model or selectable-model configuration. Requires the corresponding provider API key, except for local Ollama. Requests have an 8-second timeout and 1 MB response limit. Model visibility does not guarantee that a model supports LangChain tool calling.
 
 ### `PATCH /settings/change-agent-provider`
 Dynamically changes the active LLM provider and optional target model.

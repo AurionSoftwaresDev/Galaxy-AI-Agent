@@ -6,14 +6,14 @@ from rich.console import Console
 from source.config.RootPaths import BACKEND_PATH
 from source.memory.agentMemory import initializeAgentMemory
 from source.memory.chatHistoryMemory import initializeChatAgentMemory
+from source.terminal.cli.commands.downloadMapLibre import ensureMapLibreAssets
+from source.terminal.openTerminal import startNewTerminal
 from source.utils.helper import (
     getArguments,
     startServer,
     validateUserEnviromentVariables,
 )
 from source.utils.logger import logger
-from source.terminal.cli.commands.downloadMapLibre import ensureMapLibreAssets
-from source.terminal.openTerminal import startNewTerminal
 
 serverPID : int
 console : Console = Console()

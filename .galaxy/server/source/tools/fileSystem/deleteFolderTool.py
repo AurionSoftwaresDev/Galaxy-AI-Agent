@@ -33,6 +33,9 @@ deleteFolderTool : StructuredTool = StructuredTool.from_function(
                     The folder and all files and subfolders inside it are deleted
                     recursively.
 
+            dry_run:
+                When true, validate and preview the folder deletion without changing it.
+
         Important:
             Always verify the folder path and folder name before deleting it.
 

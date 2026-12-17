@@ -70,9 +70,9 @@ def validateUserEnviromentVariables():
 
             avaliableAPIKeys[key] = True
 
-    if foundedEmptyKeys.get("geminiAPIKey") and foundedEmptyKeys.get("mistralAPIKey"):
+    if all(foundedEmptyKeys.get(key) for key in ("geminiAPIKey", "mistralAPIKey", "openaiAPIKey")):
 
-        logger.exception("AI Agent Provider Keys Not Found 1 Key Is IMPORTANT Your Choose In This Keys \"GOOGLE_API_KEY\" OR \"MISTRAL_API_KEY\" ")
+        logger.exception("AI Agent Provider Keys Not Found. Configure GOOGLE_API_KEY, MISTRAL_API_KEY, or OPENAI_API_KEY.")
 
         print("[Exception] Providers Keys Not Found Check Logs.")
 
@@ -84,7 +84,7 @@ def validateUserEnviromentVariables():
 
             dialog = NeonPremiumDialog(
                 title_text = "CRTICAL AI Agent Error",
-                error_text = "Your Environment Variables Are Missing Both \"GOOGLE_API_KEY\" And \"MISTRAL_API_KEY\". At Least One Of These API Keys Must Be Configured To Continue"
+                error_text = "Configure at least one provider key: GOOGLE_API_KEY, MISTRAL_API_KEY, or OPENAI_API_KEY."
             )
 
             dialog.show()

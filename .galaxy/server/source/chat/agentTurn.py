@@ -10,13 +10,13 @@ from source.memory.agentMemory import (
     loadMessagesFromAgentMemory,
     saveMessagesInAgentMemory,
 )
-from source.tools.features.imageGeneration import extract_image_ids
-from source.utils.logger import logger
+from source.terminal.ui.context import terminalUI
 from source.terminal.ui.modelChangeDialog import (
     isModelLimitError,
     showModelChangeDialogAsync,
 )
-from source.terminal.ui.context import terminalUI
+from source.tools.features.imageGeneration import extract_image_ids
+from source.utils.logger import logger
 
 warnings.filterwarnings(
     action = "ignore",

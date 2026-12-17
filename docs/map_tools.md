@@ -113,7 +113,7 @@ The map interface supports six real-time rendering modes and four appearance sty
 ---
 
 ## 🔗 Cross-Document Reference
-- [Tools Reference](tools.md) — Comprehensive catalog of all 24 agent tools
+- [Tools Reference](tools.md) — Comprehensive catalog of all 41 agent tools
 - [Custom Browser Guide](browser.md) — Dedicated Galaxy Browser guide
 - [Architecture Guide](architecture.md) — Map subsystem shared context design
 - [API Reference](api.md) — Invoking geospatial tools via HTTP and WebSockets

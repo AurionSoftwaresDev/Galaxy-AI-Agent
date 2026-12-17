@@ -1,12 +1,27 @@
+import asyncio
 import time
 import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 
 from source.routers.allRoutes import rootRouter
 from source.utils.logger import server_logger
 
-agentServer = FastAPI()
+
+@asynccontextmanager
+async def application_lifespan(_app: FastAPI):
+    from source.tools.features.scheduledWorkflowRunner import run_scheduled_workflows
+
+    scheduled_workflow_task = asyncio.create_task(run_scheduled_workflows())
+    try:
+        yield
+    finally:
+        scheduled_workflow_task.cancel()
+        await asyncio.gather(scheduled_workflow_task, return_exceptions=True)
+
+
+agentServer = FastAPI(lifespan=application_lifespan)
 
 agentServer.include_router(
     router = rootRouter

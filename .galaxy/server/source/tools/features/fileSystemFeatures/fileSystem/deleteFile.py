@@ -2,106 +2,116 @@ import json
 from pathlib import Path
 
 from source.security.permissionManager import PermissionManager
+from source.terminal.ui.context import terminalUI
 from source.tools.filesystemSafety import ensure_allowed_path
 from source.utils.logger import logger
-from source.terminal.ui.context import terminalUI
 
 
-def deleteFile(filePath : str, fileName : str) -> str:
-
-    logger.info("AI Agent Called delete_file Tool..")
-
-    permissionManager = PermissionManager(
-        data = {
-            "tool_name": "delete_file",
-            "title": "Agent Wants To Delete A File :",
-            "details": f"\"{ filePath }/{ fileName }\""
+def _result(success : bool, status : str, **details) -> str:
+    
+    return json.dumps(
+        obj = {
+            "success" : success,
+            "status" : status,
+            **details
         },
-        beforePrompt = terminalUI.pause,
-        afterPrompt  = terminalUI.resume
+        ensure_ascii = False,
+        indent = 2
     )
 
-    userPermission : bool | dict[str, str | bool] = permissionManager.askPermission()
 
-    if isinstance(userPermission, dict) and not userPermission["Success"]:
-
-        return json.dumps(
-            obj = userPermission,
-            indent = 4
-        )
-
+def deleteFile(filePath : str, fileName : str, dry_run : bool = False) -> str:
+    
+    path : Path | None = None
+    
     try:
-
+        
         path = ensure_allowed_path(Path(filePath) / fileName)
+        
+        if not path.exists():
+            
+            return _result(
+                success = False, status = "file_not_found", path = str(path))
+        
+        if not path.is_file():
+            
+            return _result(
+                success = False, 
+                status = "not_a_file", 
+                path = str(object = path))
+        
+        if dry_run:
+            
+            return _result(
+                success = True, 
+                status = "preview", 
+                path = str(object = path), 
+                actionPerformed = False
+            )
+
+        permission = PermissionManager(
+            data = {
+                "tool_name" : "delete_file",
+                "title" : "Agent Wants To Delete A File:",
+                "details" : f'"{path}"',
+            },
+            beforePrompt = terminalUI.pause,
+            afterPrompt = terminalUI.resume,
+        ).askPermission()
+        
+        if permission is not True:
+            
+            return _result(False, "approval_denied", path = str(path))
 
         path.unlink()
         
-        logger.info(f"AI Agent Successfully Delete The File At : \"{ path }\"")
+        if path.exists():
+            
+            return _result(
+                success = False,
+                status = "verification_failed",
+                path = str(path),
+                error = "File still exists after delete."
+            )
+        
+        logger.info("Deleted file at %s", path)
+        
+        return _result(
+            success = True, 
+            status = "deleted", 
+            path = str(object = path), 
+            verified = True
+        )
 
-        return json.dumps(obj = [
-            {
-                "Status": "File Deleted",
-                "Path": str(path),
-                "File Name": fileName
-            }
-        ], indent = 4)
+    except PermissionError as exception:
+        
+        logger.warning("File deletion blocked: %s", exception)
+        
+        return _result(
+            success = False,
+            status = "permission_denied",
+            path = str(path) if path else None,
+            error = str(exception)
+        )
 
-    except FileNotFoundError:
+    except OSError as exception:
+        
+        logger.exception("File deletion failed")
+        
+        return _result(
+            success = False,
+            status = "filesystem_error",
+            path = str(path) if path else None,
+            error = str(exception)
+        )
 
-        logger.exception("AI Agent Not Found File To Delete")
-
-        return json.dumps(obj = [
-            {
-                "Status": "File Not Found",
-                "Path": str(path),
-                "File Name": fileName
-            }
-        ], indent = 4)
-
-    except PermissionError:
-
-        logger.info("AI Agent Permission Deind To Delete File")
-
-        return json.dumps(obj = [
-            {
-                "Status": "Permission Denied",
-                "Path": str(path),
-                "File Name": fileName
-            }
-        ], indent = 4)
-
-    except IsADirectoryError:
-
-        logger.info("AI Agent Can't Delete File Because It's Folder")
-
-        return json.dumps(obj = [
-            {
-                "Status": "Its Directory. Not A File",
-                "Path": str(path),
-                "File Name": fileName
-            }
-        ], indent = 4)
-
-    except OSError:
-
-        logger.info("AI Agent Can't Delete File Operating System Issue")
-
-        return json.dumps(obj = [
-            {
-                "Status": "OS Error To Delete File",
-                "Path": str(path),
-                "File Name": fileName
-            }
-        ], indent = 4)
-
-    except Exception:
-
-        logger.info("AI Agent Unexpected Error To Deleting File")
-
-        return json.dumps(obj = [
-            {
-                "Status": "Unexpected Error",
-                "Path": str(path),
-                "File Name": fileName
-            }
-        ], indent = 4)
+    except Exception as exception:
+        
+        logger.exception("Unexpected file deletion error")
+        
+        return _result(
+            success = False,
+            status = "unexpected_error",
+            path = str(object = path) if path else None,
+            error = type(exception).__name__
+        )
