@@ -54,52 +54,77 @@ class WorkspaceSidebar extends StatelessWidget {
                 ),
               ),
             ),
-            _item(
-              Icons.dashboard_rounded,
-              'Overview',
-              WorkspaceSection.overview,
-              accent,
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    _item(
+                      Icons.dashboard_rounded,
+                      'Overview',
+                      WorkspaceSection.overview,
+                      accent,
+                    ),
+                    _item(
+                      Icons.grid_view_rounded,
+                      'Tools',
+                      WorkspaceSection.tools,
+                      accent,
+                    ),
+                    _item(
+                      Icons.cloud_rounded,
+                      'Weather',
+                      WorkspaceSection.weather,
+                      accent,
+                    ),
+                    _item(
+                      Icons.tune_rounded,
+                      'Environment',
+                      WorkspaceSection.environment,
+                      accent,
+                    ),
+                    _item(
+                      Icons.bolt_rounded,
+                      'Activity',
+                      WorkspaceSection.activity,
+                      accent,
+                    ),
+                    _item(
+                      Icons.graphic_eq_rounded,
+                      'Voice',
+                      WorkspaceSection.voice,
+                      accent,
+                    ),
+                    _item(
+                      Icons.record_voice_over_rounded,
+                      'Voice & TTS',
+                      WorkspaceSection.voiceTts,
+                      accent,
+                    ),
+                    _item(
+                      Icons.palette_rounded,
+                      'Style Studio',
+                      WorkspaceSection.styleStudio,
+                      accent,
+                    ),
+                    _entry(
+                      Icons.forum_rounded,
+                      'Chat',
+                      chatOpen,
+                      onChat,
+                      accent,
+                    ),
+                    _action(
+                      compact
+                          ? Icons.keyboard_double_arrow_right_rounded
+                          : Icons.keyboard_double_arrow_left_rounded,
+                      compact ? 'Expand sidebar' : 'Collapse sidebar',
+                      onToggleCollapse,
+                      palette.textSecondary,
+                    ),
+                  ],
+                ),
+              ),
             ),
-            _item(
-              Icons.grid_view_rounded,
-              'Tools',
-              WorkspaceSection.tools,
-              accent,
-            ),
-            _item(
-              Icons.bolt_rounded,
-              'Activity',
-              WorkspaceSection.activity,
-              accent,
-            ),
-            _item(
-              Icons.graphic_eq_rounded,
-              'Voice',
-              WorkspaceSection.voice,
-              accent,
-            ),
-            _item(
-              Icons.record_voice_over_rounded,
-              'Voice & TTS',
-              WorkspaceSection.voiceTts,
-              accent,
-            ),
-            _item(
-              Icons.palette_rounded,
-              'Style Studio',
-              WorkspaceSection.styleStudio,
-              accent,
-            ),
-            _entry(Icons.forum_rounded, 'Chat', chatOpen, onChat, accent),
-            _action(
-              compact
-                  ? Icons.keyboard_double_arrow_right_rounded
-                  : Icons.keyboard_double_arrow_left_rounded,
-              compact ? 'Expand sidebar' : 'Collapse sidebar',
-              onToggleCollapse,
-              palette.textSecondary,
-            ),
-            const Spacer(),
             _action(
               Icons.settings_rounded,
               'Settings',

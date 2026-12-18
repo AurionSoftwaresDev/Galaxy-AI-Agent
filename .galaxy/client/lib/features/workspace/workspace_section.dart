@@ -1,1 +1,10 @@
-enum WorkspaceSection { overview, tools, activity, voice, voiceTts, styleStudio }
+enum WorkspaceSection {
+  overview,
+  tools,
+  weather,
+  environment,
+  activity,
+  voice,
+  voiceTts,
+  styleStudio,
+}

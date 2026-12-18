@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/assistant_state.dart';
 import '../../theme/galaxy_theme.dart';
 import 'style_studio_page.dart';
+import 'weather_page.dart';
 import 'workspace_section.dart';
 import 'voice_tts_page.dart';
 
@@ -62,14 +63,10 @@ class _WorkspacePageState extends State<WorkspacePage> {
   final ScrollController _logsScrollController = ScrollController();
   bool _autoScrollLogs = true;
   bool _initialLogPositionSet = false;
-  final TextEditingController _locationController = TextEditingController(
-    text: 'Delhi',
-  );
   String _logSource = 'agent';
 
   @override
   void dispose() {
-    _locationController.dispose();
     _logsScrollController.dispose();
     super.dispose();
   }
@@ -208,8 +205,6 @@ class _WorkspacePageState extends State<WorkspacePage> {
               'Choose a task; Galaxy will select the relevant backend tools.',
             ),
             const SizedBox(height: 24),
-            _environmentPanel(),
-            const SizedBox(height: 18),
             _actionGrid(wide),
             const SizedBox(height: 18),
             _liveCard(
@@ -218,6 +213,23 @@ class _WorkspacePageState extends State<WorkspacePage> {
               Icons.verified_user_rounded,
               const Color(0xFF34D399),
             ),
+          ],
+        );
+      case WorkspaceSection.weather:
+        return WeatherPage(
+          snapshot: widget.weatherSnapshot,
+          onRefresh: widget.onRefreshWeather,
+        );
+      case WorkspaceSection.environment:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _heading(
+              'Environment',
+              'Manage API keys and local integration configuration.',
+            ),
+            const SizedBox(height: 22),
+            _environmentPanel(),
           ],
         );
       case WorkspaceSection.activity:
@@ -324,10 +336,6 @@ class _WorkspacePageState extends State<WorkspacePage> {
     final network = usage?['network'] as Map<String, dynamic>? ?? const {};
     final interfaces = network['interfaces'] as List? ?? const [];
     final gpus = usage?['gpu'] as List? ?? const [];
-    final weather = widget.weatherSnapshot;
-    final currentWeather =
-        weather?['current_weather'] as Map<String, dynamic>? ?? const {};
-    final location = weather?['location'] as Map<String, dynamic>? ?? const {};
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -464,86 +472,6 @@ class _WorkspacePageState extends State<WorkspacePage> {
             'Received ${_formatBytes(network['total_bytes_received'])} · Sent ${_formatBytes(network['total_bytes_sent'])}',
           ),
         ]),
-        const SizedBox(height: 22),
-        Row(
-          children: [
-            Expanded(
-              child: _sectionTitle(
-                'Weather & air',
-                'Live provider snapshot for a chosen location',
-              ),
-            ),
-            IconButton(
-              onPressed: () =>
-                  widget.onRefreshWeather(_locationController.text.trim()),
-              tooltip: 'Refresh weather',
-              icon: const Icon(Icons.refresh_rounded, color: Color(0xFF22D3EE)),
-            ),
-          ],
-        ),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final compact = constraints.maxWidth < 460;
-            final field = TextField(
-              controller: _locationController,
-              textInputAction: TextInputAction.search,
-              style: const TextStyle(color: Color(0xFFE2E8F0), fontSize: 13),
-              decoration: _fieldDecoration('City or location').copyWith(
-                hintText: 'e.g. Delhi',
-                floatingLabelBehavior: FloatingLabelBehavior.always,
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 16,
-                ),
-              ),
-              onSubmitted: (value) => widget.onRefreshWeather(value.trim()),
-            );
-            final load = FilledButton.icon(
-              onPressed: () =>
-                  widget.onRefreshWeather(_locationController.text.trim()),
-              icon: const Icon(Icons.cloud_download_rounded, size: 17),
-              label: const Text('Load'),
-            );
-            return compact
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [field, const SizedBox(height: 8), load],
-                  )
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: field),
-                      const SizedBox(width: 8),
-                      load,
-                    ],
-                  );
-          },
-        ),
-        const SizedBox(height: 10),
-        if (weather == null)
-          _liveCard(
-            'Weather panel',
-            'Enter a city to load current weather, forecast and air quality.',
-            Icons.wb_cloudy_rounded,
-            const Color(0xFF22D3EE),
-          )
-        else if (weather['success'] != true)
-          _liveCard(
-            'Weather unavailable',
-            '${weather['status'] ?? 'Provider error'}',
-            Icons.cloud_off_rounded,
-            const Color(0xFFFBBF24),
-          )
-        else
-          _liveCard(
-            '${location['name'] ?? _locationController.text} · ${location['country'] ?? ''}',
-            'Now ${currentWeather['temperature_2m'] ?? '—'}° · Feels ${currentWeather['apparent_temperature'] ?? '—'}° · AQI ${((weather['air_quality'] as Map<String, dynamic>?)?['us_aqi']) ?? '—'}',
-            Icons.wb_sunny_rounded,
-            const Color(0xFFFBBF24),
-          ),
-        const SizedBox(height: 22),
-        _environmentPanel(),
       ],
     );
   }
@@ -1252,12 +1180,6 @@ class _WorkspacePageState extends State<WorkspacePage> {
 
   Widget _actionGrid(bool wide) {
     final actions = <(String, String, IconData, String)>[
-      (
-        'Weather & air',
-        'Current conditions, forecast, and AQI',
-        Icons.wb_cloudy_rounded,
-        'Check current weather and air quality for my location',
-      ),
       (
         'Route estimate',
         'Distance and travel time between places',

@@ -122,6 +122,9 @@ class _ChatPanelState extends State<ChatPanel> {
     _inputFocusNode.addListener(_handleFocusChange);
     _inputController.addListener(_handleTextChange);
     _searchController.addListener(_handleTextChange);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _scrollToBottom(animate: false);
+    });
   }
 
   void _handleTextChange() {
@@ -141,12 +144,14 @@ class _ChatPanelState extends State<ChatPanel> {
   void didUpdateWidget(covariant ChatPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     final addedMessage = widget.messages.length != oldWidget.messages.length;
-    final lastMessageChanged =
-        widget.messages.isNotEmpty &&
+    final lastMessageChanged = widget.messages.isNotEmpty &&
         oldWidget.messages.isNotEmpty &&
         widget.messages.last.content != oldWidget.messages.last.content;
 
-    if (addedMessage) {
+    final chatChanged = widget.currentChatId != oldWidget.currentChatId;
+    if (chatChanged) {
+      _scrollToBottom(animate: false);
+    } else if (addedMessage) {
       _scrollToBottom();
     } else if (lastMessageChanged) {
       // Streaming updates arrive in batches; avoid restarting an animation each time.
@@ -666,8 +671,8 @@ class _ChatPanelState extends State<ChatPanel> {
                             vertical: 3.5,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF06B6D4)
-                                .withValues(alpha: 0.12),
+                            color:
+                                const Color(0xFF06B6D4).withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(
                               color: const Color(0xFF06B6D4)
@@ -781,8 +786,7 @@ class _ChatPanelState extends State<ChatPanel> {
               inputFocusNode: _inputFocusNode,
               onSubmit: _handleSubmit,
               onCancel: widget.onInterrupt,
-              isGenerating:
-                  widget.assistantState == AssistantState.thinking ||
+              isGenerating: widget.assistantState == AssistantState.thinking ||
                   widget.messages.any((message) => message.isStreaming),
             ),
         ],

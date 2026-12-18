@@ -50,7 +50,7 @@ These loopback-only routes provide the Flutter dashboard with system usage, boun
 - `GET /system/logs?source=agent|server&limit=100`: latest bounded agent/server log lines.
 - `GET /system/environment`: configuration groups and configured/not-configured status.
 - `PUT /system/environment`: body `{"name":"TOMTOM_TRAFFIC_API_KEY","value":"…"}`; allowlisted only, writes `.galaxy/server/.env`, returns no value.
-- `GET /system/weather?location=Delhi`: current conditions, short forecast and air quality from the existing Open-Meteo integration.
+- `GET /system/weather?location=Delhi`: accepts a city/place or a `latitude,longitude` pair from device location. Returns resolved location; current temperature, humidity, apparent temperature, weather code, wind, precipitation, pressure, visibility, and UV; hourly forecast arrays for temperature, apparent temperature, humidity, rain probability, weather code, wind and UV; up to three daily forecast rows with high/low, precipitation probability, sunrise and sunset; and current air-quality index/pollutants. Weather variables/endpoints are configured in `source/config/toolConfigurations/weatherTravelConfig.py` and fetched by the existing Open-Meteo integration.
 
 The environment editor is for desktop-local configuration. Do not expose these routes through a public reverse proxy.
 
