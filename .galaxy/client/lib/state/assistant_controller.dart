@@ -28,8 +28,15 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
   Map<String, dynamic>? _systemLogs;
   Map<String, dynamic>? _environmentStatus;
   Map<String, dynamic>? _weatherSnapshot;
-  Map<String, dynamic>? _toolsCatalog;
-  Map<String, dynamic>? _systemConnections;
+  Map<String, dynamic>? _ttsStatus;
+  String _speechLanguage = 'hinglish';
+  List<Map<String, dynamic>> _speechLanguages = const [];
+  final StringBuffer _voiceReplyBuffer = StringBuffer();
+  bool _speakNextReply = false;
+  bool _assistantCompletionHandled = false;
+  bool _disposed = false;
+  int _recognitionToken = 0;
+  int _voicePlaybackToken = 0;
   String _dashboardLogSource = 'agent';
   final StreamController<PermissionRequest> _permissionRequestController =
       StreamController<PermissionRequest>.broadcast();
@@ -74,9 +81,10 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
   Map<String, dynamic>? get systemLogs => _systemLogs;
   Map<String, dynamic>? get environmentStatus => _environmentStatus;
   Map<String, dynamic>? get weatherSnapshot => _weatherSnapshot;
-  Map<String, dynamic>? get toolsCatalog => _toolsCatalog;
-  Map<String, dynamic>? get systemConnections => _systemConnections;
   String get dashboardLogSource => _dashboardLogSource;
+  Map<String, dynamic>? get ttsStatus => _ttsStatus;
+  String get speechLanguage => _speechLanguage;
+  List<Map<String, dynamic>> get speechLanguages => _speechLanguages;
   List<ChatMessage> get messages => _chatController.messages;
   List<Map<String, dynamic>> get chatSessions => _chatController.chatSessions;
   List<GeneratedImage> get generatedImages => _chatController.generatedImages;
@@ -103,25 +111,6 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
     notifyListeners();
   }
 
-  Future<void> refreshToolsAndConnections() async {
-    final results = await Future.wait([
-      _backendClient.fetchToolsCatalog(),
-      _backendClient.fetchSystemConnections(),
-    ]);
-    _toolsCatalog = results[0] ?? _toolsCatalog;
-    _systemConnections = results[1] ?? _systemConnections;
-    notifyListeners();
-  }
-
-  Future<bool> discoverMcpServer(String serverName) async {
-    final result = await _backendClient.discoverMcpServer(serverName);
-    if (result?['success'] == true) {
-      await refreshToolsAndConnections();
-      return true;
-    }
-    return false;
-  }
-
   Future<void> refreshSystemLogs({String source = 'agent'}) async {
     _dashboardLogSource = source;
     _systemLogs =
@@ -138,6 +127,48 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
   Future<void> refreshWeather(String location) async {
     _weatherSnapshot = await _backendClient.fetchWeather(location);
     notifyListeners();
+  }
+
+  Future<void> refreshTtsStatus() async {
+    _ttsStatus = await _backendClient.fetchTtsStatus() ?? _ttsStatus;
+    notifyListeners();
+  }
+
+  Future<bool> updateTtsSettings(Map<String, dynamic> settings) async {
+    final updated = await _backendClient.updateTtsSettings(settings);
+    if (updated == null) return false;
+    _ttsStatus = updated;
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> updateTtsCredential(String apiKey) async {
+    final saved = await _backendClient.updateTtsCredential(apiKey);
+    if (saved) await refreshTtsStatus();
+    return saved;
+  }
+
+  Future<void> refreshSpeechLanguage() async {
+    final result = await _backendClient.fetchSpeechPreferences();
+    if (result == null) return;
+    _speechLanguage = result['language']?.toString() ?? _speechLanguage;
+    _speechLanguages = (result['languages'] as List? ?? const [])
+        .whereType<Map>()
+        .map((entry) => Map<String, dynamic>.from(entry))
+        .toList();
+    notifyListeners();
+  }
+
+  Future<bool> updateSpeechLanguage(String language) async {
+    final result = await _backendClient.updateSpeechPreferences(language);
+    if (result == null) return false;
+    _speechLanguage = result['language']?.toString() ?? language;
+    _speechLanguages = (result['languages'] as List? ?? _speechLanguages)
+        .whereType<Map>()
+        .map((entry) => Map<String, dynamic>.from(entry))
+        .toList();
+    notifyListeners();
+    return true;
   }
 
   Future<bool> updateEnvironmentValue(String name, String value) async {
@@ -180,6 +211,8 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
     if (_connectionStatus == ConnectionStatus.connected) {
       await refreshAgentSettings();
       await fetchAllChats();
+      await refreshSpeechLanguage();
+      await refreshTtsStatus();
     }
   }
 
@@ -228,7 +261,10 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
 
   /// Sends a chat or voice prompt to `/ws/assistant` (or `/agent/generate` fallback)
   /// and appends it to the left-side chat panel.
-  Future<void> sendVoicePrompt(String prompt) async {
+  Future<void> sendVoicePrompt(String prompt) =>
+      _sendPrompt(prompt, speakReply: false);
+
+  Future<void> _sendPrompt(String prompt, {required bool speakReply}) async {
     final trimmed = prompt.trim();
     if (trimmed.isEmpty) return;
 
@@ -237,6 +273,9 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
     }
 
     _chatController.beginAssistantTurn(trimmed);
+    _voiceReplyBuffer.clear();
+    _speakNextReply = speakReply;
+    _assistantCompletionHandled = false;
     _activeError = null;
     _activeTool = null;
     _setAssistantState(AssistantState.thinking);
@@ -258,7 +297,8 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
   }
 
   /// Alias for sending message from chat panel input bar.
-  Future<void> sendTextMessage(String text) => sendVoicePrompt(text);
+  Future<void> sendTextMessage(String text) =>
+      _sendPrompt(text, speakReply: false);
 
   /// Toggles between active voice listening and muted state, or interrupts assistant speech.
   Future<void> toggleVoiceInteraction() async {
@@ -269,34 +309,144 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
       return;
     }
 
+    if (_assistantState == AssistantState.recognizing) {
+      _recognitionToken++;
+      _setAssistantState(AssistantState.listening);
+      await _voiceService.startListening();
+      return;
+    }
+
     if (_assistantState == AssistantState.speaking) {
+      await _backendClient.stopSpeechResponse();
+      _voiceService.setMuted(false);
+      _setAssistantState(AssistantState.listening);
+      await _voiceService.startListening();
+      return;
+    }
+
+    if (_assistantState == AssistantState.thinking) {
       await interruptAssistant();
       return;
     }
 
-    if (_voiceService.isMuted) {
+    if (_assistantState != AssistantState.listening || _voiceService.isMuted) {
       _voiceService.setMuted(false);
       await _voiceService.startListening();
       _setAssistantState(AssistantState.listening);
-    } else {
-      _voiceService.setMuted(true);
-      notifyListeners();
+      return;
     }
+
+    _setAssistantState(AssistantState.recognizing);
+    final token = ++_recognitionToken;
+    final wavBytes = await _voiceService.stopAndGetRecording();
+    if (token != _recognitionToken || _disposed) return;
+    if (wavBytes == null || wavBytes.isEmpty) {
+      _setAssistantState(AssistantState.listening);
+      await _voiceService.startListening();
+      return;
+    }
+
+    final transcript = await _backendClient.transcribeSpeechAudio(
+      wavBytes,
+      language: _speechLanguage,
+    );
+    if (token != _recognitionToken || _disposed) return;
+    final text = transcript?['text']?.toString().trim() ?? '';
+    if (text.isEmpty) {
+      _setAssistantState(AssistantState.listening);
+      await _voiceService.startListening();
+      return;
+    }
+    await _sendPrompt(text, speakReply: true);
   }
 
-  /// Explicitly toggles microphone mute state.
+  /// Explicitly toggles microphone capture, discarding any paused recording.
   Future<void> toggleMute() async {
     final nextMuted = !_voiceService.isMuted;
     _voiceService.setMuted(nextMuted);
+    if (nextMuted) {
+      await _voiceService.cancelRecording();
+    } else if (_assistantState == AssistantState.listening ||
+        _assistantState == AssistantState.paused) {
+      await _voiceService.startListening();
+      _setAssistantState(AssistantState.listening);
+    }
     notifyListeners();
   }
 
-  /// Interrupts the assistant while speaking and returns to listening mode.
+  /// Interrupts agent generation or current spoken playback and resumes capture.
   Future<void> interruptAssistant() async {
-    if (_connectionStatus != ConnectionStatus.connected) return;
-    unawaited(_backendClient.interruptGeneration());
+    _voicePlaybackToken++;
+    if (_assistantState == AssistantState.speaking) {
+      await _backendClient.stopSpeechResponse();
+    } else if (_connectionStatus == ConnectionStatus.connected) {
+      unawaited(_backendClient.interruptGeneration());
+    }
+    _speakNextReply = false;
+    _recognitionToken++;
     _activeTool = null;
     _chatController.completeAssistantTurn();
+    _voiceService.setMuted(false);
+    _setAssistantState(AssistantState.listening);
+    await _voiceService.startListening();
+  }
+
+  /// Stops voice activity and keeps the microphone muted until resumed manually.
+  Future<void> stopVoiceActivity() async {
+    final wasSpeaking = _assistantState == AssistantState.speaking;
+    final wasThinking = _assistantState == AssistantState.thinking;
+
+    _recognitionToken++;
+    _voicePlaybackToken++;
+    _speakNextReply = false;
+    _voiceService.setMuted(true);
+
+    if (wasThinking) {
+      _assistantCompletionHandled = true;
+      if (_connectionStatus == ConnectionStatus.connected) {
+        unawaited(_backendClient.interruptGeneration());
+      }
+      _chatController.completeAssistantTurn();
+    }
+
+    final stopPlayback =
+        wasSpeaking ? _backendClient.stopSpeechResponse() : null;
+    _activeTool = null;
+
+    if (_connectionStatus == ConnectionStatus.offline) {
+      _setAssistantState(AssistantState.disconnected);
+    } else {
+      _setAssistantState(AssistantState.paused);
+    }
+
+    await _voiceService.cancelRecording();
+
+    if (stopPlayback != null) {
+      final stopped = await stopPlayback;
+      if (!stopped && !_disposed) {
+        _activeError = const AssistantError(
+          type: AssistantErrorType.requestFailure,
+          userMessage: 'Could not confirm that speech playback stopped.',
+        );
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> _speakAgentResponse(String text) async {
+    if (_disposed || text.trim().isEmpty) return;
+    final playbackToken = ++_voicePlaybackToken;
+    _setAssistantState(AssistantState.speaking);
+    _voiceService.syncAssistantState(AssistantState.speaking);
+    final result = await _backendClient.speakSpeechResponse(text);
+    if (_disposed || playbackToken != _voicePlaybackToken) return;
+    if (result == null) {
+      if (_assistantState != AssistantState.error) {
+        _setAssistantState(AssistantState.listening);
+        await _voiceService.startListening();
+      }
+      return;
+    }
     _setAssistantState(AssistantState.listening);
     await _voiceService.startListening();
   }
@@ -363,7 +513,8 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
         _setAssistantState(AssistantState.connecting);
       } else if (status == ConnectionStatus.connected &&
           _assistantState != AssistantState.speaking &&
-          _assistantState != AssistantState.thinking) {
+          _assistantState != AssistantState.thinking &&
+          _assistantState != AssistantState.paused) {
         _setAssistantState(AssistantState.listening);
       }
       notifyListeners();
@@ -386,18 +537,30 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
 
       if (event.textDelta != null) {
         _chatController.queueStreamingDelta(event.textDelta!);
-        _voiceService.onStreamingTextDelta(event.textDelta!);
+        if (_assistantState != AssistantState.paused) {
+          _voiceService.onStreamingTextDelta(event.textDelta!);
+        }
+        _voiceReplyBuffer.write(event.textDelta!);
       }
 
-      if (event.assistantState != null) {
+      if (event.assistantState != null &&
+          _assistantState != AssistantState.paused) {
         _setAssistantState(event.assistantState!);
       }
 
-      if (event.isCompleted) {
+      if (event.isCompleted && !_assistantCompletionHandled) {
+        _assistantCompletionHandled = true;
         _chatController.completeAssistantTurn();
         _activeTool = null;
-        _voiceService.onBackendStreamDone();
-        _setAssistantState(AssistantState.listening);
+        final response = _voiceReplyBuffer.toString();
+        final shouldSpeak = _speakNextReply;
+        _speakNextReply = false;
+        if (shouldSpeak && response.trim().isNotEmpty) {
+          unawaited(_speakAgentResponse(response));
+        } else {
+          _voiceService.onBackendStreamDone();
+          _setAssistantState(AssistantState.listening);
+        }
       }
 
       final isPlainTextDelta =
@@ -415,6 +578,8 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
     });
 
     _backendErrorSub = _backendClient.errorStream.listen((err) {
+      if (_assistantState == AssistantState.paused) return;
+      _speakNextReply = false;
       _activeError = err;
       _chatController.finalizeAssistantTurnWithError(err.userMessage);
       _setAssistantState(AssistantState.error);
@@ -422,6 +587,7 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
     });
 
     _voiceErrorSub = _voiceService.errorStream.listen((err) {
+      if (_assistantState == AssistantState.paused) return;
       _activeError = err;
       _setAssistantState(AssistantState.error);
       notifyListeners();
@@ -449,11 +615,13 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
   void _setAssistantState(AssistantState next) {
     if (_assistantState == next) return;
     _assistantState = next;
+    _voiceService.syncAssistantState(next);
     notifyListeners();
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _connectionSub?.cancel();
     _eventSub?.cancel();
     _backendErrorSub?.cancel();

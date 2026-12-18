@@ -79,6 +79,12 @@ class WorkspaceSidebar extends StatelessWidget {
               accent,
             ),
             _item(
+              Icons.record_voice_over_rounded,
+              'Voice & TTS',
+              WorkspaceSection.voiceTts,
+              accent,
+            ),
+            _item(
               Icons.palette_rounded,
               'Style Studio',
               WorkspaceSection.styleStudio,

@@ -160,6 +160,13 @@ sounddevice==0.5.6
 # Audio buffers for recording / transcription
 numpy==2.5.5
 
+# Cache-only Hugging Face lookup used to detect locally installed Kokoro assets.
+huggingface-hub==2.7.0
+
+# OPTIONAL: Kokoro-82M local TTS provider; uncomment to install its PyTorch/runtime stack.
+# Current Kokoro supports Python >=3.10,<3.14; model/voice files are downloaded separately.
+# kokoro==0.9.4
+
 # OPTIONAL: Devanagari -> Roman transliteration (only used when SPEECH_ROMANIZE_HINDI=1)
 # indic-transliteration==2.3.110
 

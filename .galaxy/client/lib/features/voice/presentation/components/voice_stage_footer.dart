@@ -14,6 +14,7 @@ class VoiceStageFooter extends StatelessWidget {
     final FrontendShortcutsConfig shortcuts;
     final VoidCallback onToggleVoice;
     final VoidCallback onToggleMute;
+    final VoidCallback onStopVoice;
     final VoidCallback onOpenShortcutsDialog;
     final VoidCallback? onOpenSettings;
 
@@ -27,6 +28,7 @@ class VoiceStageFooter extends StatelessWidget {
         required this.shortcuts,
         required this.onToggleVoice,
         required this.onToggleMute,
+        required this.onStopVoice,
         required this.onOpenShortcutsDialog,
         this.onOpenSettings,
     });
@@ -50,7 +52,24 @@ class VoiceStageFooter extends StatelessWidget {
                                 toggleVoiceShortcutLabel: toggleVoiceKeyLabel,
                                 muteShortcutLabel: muteKeyLabel,
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 8),
+                            OutlinedButton.icon(
+                                onPressed: onStopVoice,
+                                icon: const Icon(Icons.volume_off_rounded, size: 16),
+                                label: const Text('Stop voice'),
+                                style: OutlinedButton.styleFrom(
+                                    foregroundColor: const Color(0xFFFDA4AF),
+                                    side: const BorderSide(
+                                        color: Color(0x66FB7185),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 7,
+                                    ),
+                                    visualDensity: VisualDensity.compact,
+                                ),
+                            ),
+                            const SizedBox(height: 8),
                             Text(
                                 connection.label,
                                 style: const TextStyle(

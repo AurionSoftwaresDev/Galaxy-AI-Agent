@@ -1,8 +1,8 @@
 """
     Local speech-to-text using faster-whisper (CTranslate2 build of OpenAI's
     open-source Whisper). Free, runs on CPU or NVIDIA GPU, works offline once the
-    model files are on disk, detects the spoken language automatically and copes
-    with Hindi / English code-switching (Hinglish).
+    model files are on disk, and supports automatic detection, Hinglish-focused
+    detection, or a user-selected language.
 
     The RAW transcript produced here is never modified; polishing happens in
     transcriptPolisher.py and the two are kept separate.
@@ -13,18 +13,19 @@ import threading
 from dataclasses import dataclass
 
 from rich.console import Console
+from source.speech.core.speechConfig import SpeechConfig
 
-from source.speech.speechConfig import SpeechConfig
 from source.utils.logger import logger
 
 console : Console = Console()
 
-# Short Roman-script Hinglish + technical sample. Whisper uses it as "previous
-# text", which nudges code-switched speech toward Roman letters and keeps
-# technical words spelled the way developers write them.
+# Balanced Hindi-English examples. Whisper uses this as context, so keep both
+# languages represented and ask it to transcribe the speaker's actual words
+# instead of translating or preferring Roman-script Hinglish.
 _HINGLISH_PRIMER : str = (
-    "Haan bhai, main Python mein ek function likh raha hoon. "
-    "Isko API se call karo aur JSON response check karna."
+    "Transcribe the speaker's Hindi and English words exactly. Write Hindi in "
+    "Roman script and keep English words in English. Do not translate. Example: "
+    "mujhe weather batao. Please check the weather."
 )
 
 _DEVANAGARI : re.Pattern = re.compile(r"[\u0900-\u097F]")
@@ -198,7 +199,11 @@ def _romanize(text : str) -> str:
         return text
 
 
-def transcribe(audio, config : SpeechConfig) -> RawTranscript:
+def transcribe(
+    audio,
+    config : SpeechConfig,
+    languagePreference : str = "hinglish",
+) -> RawTranscript:
 
     """
         `audio` is a mono float32 numpy array at config.sampleRate.
@@ -207,20 +212,30 @@ def transcribe(audio, config : SpeechConfig) -> RawTranscript:
 
     model = loadModel(config)
 
+    preference = languagePreference.strip().casefold()
+    language = None if preference in ("auto", "hinglish") else preference
+    initialPrompt = (
+        _HINGLISH_PRIMER if preference == "hinglish"
+        else None
+    )
+
     segments, info = model.transcribe(
         audio,
-        language = None,                               # automatic language detection
+        language = language,                           # auto/Hinglish or selected language
         task = "transcribe",
         beam_size = 5,
         vad_filter = True,                             # drops silence, avoids hallucinated text
         condition_on_previous_text = False,
-        initial_prompt = _HINGLISH_PRIMER if config.hinglishPrimer else None,
+        initial_prompt = initialPrompt if config.hinglishPrimer else None,
     )
 
     text : str = " ".join(segment.text.strip() for segment in segments).strip()
 
     # Whisper sometimes parrots the primer when there is no real speech.
-    if config.hinglishPrimer and text and text.strip() in (_HINGLISH_PRIMER, _HINGLISH_PRIMER.strip(".")):
+    if config.hinglishPrimer and text and text.strip() in (
+        _HINGLISH_PRIMER,
+        _HINGLISH_PRIMER.strip("."),
+    ):
 
         text = ""
 

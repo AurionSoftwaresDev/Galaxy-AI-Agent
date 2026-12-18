@@ -12,8 +12,7 @@ from typing import Literal
 
 from rich.console import Console
 from rich.panel import Panel
-
-from source.speech.transcriber import RawTranscript
+from source.speech.asr.transcriber import RawTranscript
 
 console : Console = Console()
 

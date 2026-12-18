@@ -33,6 +33,7 @@ class _MicrophoneControlState extends State<MicrophoneControl> {
         final isOffline = widget.state == AssistantState.disconnected ||
             widget.state == AssistantState.error;
         final isSpeaking = widget.state == AssistantState.speaking;
+        final isRecognizing = widget.state == AssistantState.recognizing;
         final isActiveMic = widget.state == AssistantState.listening && !widget.isMuted;
 
         final Color accentColor = isOffline
@@ -51,6 +52,8 @@ class _MicrophoneControlState extends State<MicrophoneControl> {
                     child: Tooltip(
                         message: isOffline
                             ? 'Reconnect microphone'
+                            : isRecognizing
+                                ? 'Cancel recognition'
                             : widget.isMuted
                                 ? 'Unmute Microphone (${widget.toggleVoiceShortcutLabel} / ${widget.muteShortcutLabel})'
                                 : 'Mute Microphone (${widget.toggleVoiceShortcutLabel} / ${widget.muteShortcutLabel})',
@@ -58,6 +61,8 @@ class _MicrophoneControlState extends State<MicrophoneControl> {
                             button: true,
                             label: isOffline
                                 ? 'Reconnect microphone'
+                                : isRecognizing
+                                    ? 'Cancel recognition'
                                 : widget.isMuted
                                     ? 'Unmute microphone'
                                     : 'Mute microphone',
@@ -91,7 +96,7 @@ class _MicrophoneControlState extends State<MicrophoneControl> {
                                 child: Icon(
                                     isOffline
                                         ? Icons.refresh_rounded
-                                        : isSpeaking
+                                    : isSpeaking || isRecognizing
                                             ? Icons.stop_rounded
                                             : widget.isMuted
                                                 ? Icons.mic_off_rounded

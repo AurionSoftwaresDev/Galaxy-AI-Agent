@@ -16,7 +16,7 @@ This guide walks you through setting up Galaxy AI Agent on Linux, macOS, and Win
 ### Software Prerequisites
 - **Python**: Version `3.10` or higher (`3.11+` recommended; verify via `python3 --version`).
 - **Git**: Latest stable release.
-- **Flutter SDK** *(Optional, required only if compiling the Flutter desktop client)*: Version `3.19.0` or higher.
+- **Flutter SDK** *(Optional, required only if compiling the Flutter desktop client)*: Version `3.27.0` or higher (Dart `3.6+`).
 - **C++ Compiler** *(For the one-command builder `tools/builder/build.cpp`)*: `g++` (GCC), `clang++`, or `MSVC` with C++17 support.
 
 ---

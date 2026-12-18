@@ -48,8 +48,12 @@ class _WaveformVisualizerState extends State<WaveformVisualizer>
             return const Color(0xFF475569);
         }
         switch (widget.state) {
+            case AssistantState.paused:
+                return const Color(0xFF475569);
             case AssistantState.listening:
                 return const Color(0xFF06B6D4);
+            case AssistantState.recognizing:
+                return const Color(0xFFFBBF24);
             case AssistantState.thinking:
                 return const Color(0xFF818CF8);
             case AssistantState.speaking:
@@ -68,7 +72,8 @@ class _WaveformVisualizerState extends State<WaveformVisualizer>
         final color = _waveColor();
         final isActive = (widget.state == AssistantState.listening && !widget.isMuted) ||
             widget.state == AssistantState.speaking ||
-            widget.state == AssistantState.thinking;
+            widget.state == AssistantState.thinking ||
+            widget.state == AssistantState.recognizing;
 
         return SizedBox(
             width: widget.width,

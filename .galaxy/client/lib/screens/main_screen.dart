@@ -54,16 +54,12 @@ class _MainScreenState extends State<MainScreen> {
     unawaited(widget.controller.refreshSystemUsage());
     unawaited(widget.controller.refreshSystemLogs());
     unawaited(widget.controller.refreshEnvironmentStatus());
-    unawaited(widget.controller.refreshToolsAndConnections());
     _dashboardTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       unawaited(widget.controller.refreshSystemUsage());
       _dashboardRefreshCount++;
       if (widget.controller.environmentStatus == null ||
           _dashboardRefreshCount % 6 == 0) {
         unawaited(widget.controller.refreshEnvironmentStatus());
-      }
-      if (_dashboardRefreshCount % 6 == 0) {
-        unawaited(widget.controller.refreshToolsAndConnections());
       }
       if (_dashboardRefreshCount % 3 == 0) {
         unawaited(
@@ -324,6 +320,9 @@ class _MainScreenState extends State<MainScreen> {
               subtitleText = tool != null
                   ? tool.statusText
                   : 'Galaxy AI is reasoning...';
+            } else if (state == AssistantState.recognizing) {
+              titleText = 'Recognizing';
+              subtitleText = 'Transcribing your recording with the backend...';
             } else if (state == AssistantState.listening) {
               subtitleText = isMuted
                   ? 'Click the orb or press $toggleVoiceKeyLabel to unmute microphone'
@@ -479,6 +478,8 @@ class _MainScreenState extends State<MainScreen> {
                                           .toggleVoiceInteraction,
                                       onToggleMute:
                                           widget.controller.toggleMute,
+                                      onStopVoice:
+                                          widget.controller.stopVoiceActivity,
                                       onOpenShortcutsDialog:
                                           _openKeyboardShortcutsDialog,
                                       onOpenSettings: _openSettingsDialog,
@@ -501,6 +502,12 @@ class _MainScreenState extends State<MainScreen> {
                           environmentStatus:
                               widget.controller.environmentStatus,
                           weatherSnapshot: widget.controller.weatherSnapshot,
+                          ttsStatus: widget.controller.ttsStatus,
+                          onRefreshTts: widget.controller.refreshTtsStatus,
+                          onSaveTtsSettings:
+                              widget.controller.updateTtsSettings,
+                          onSaveElevenLabsKey:
+                              widget.controller.updateTtsCredential,
                           onRunPrompt: _runWorkspacePrompt,
                           onReconnect: widget.controller.reconnect,
                           onRefreshWeather: widget.controller.refreshWeather,
@@ -511,11 +518,6 @@ class _MainScreenState extends State<MainScreen> {
                           onRefreshEnvironment:
                               widget.controller.refreshEnvironmentStatus,
                           themeController: widget.themeController,
-                          toolsCatalog: widget.controller.toolsCatalog,
-                          systemConnections:
-                              widget.controller.systemConnections,
-                          onDiscoverMcpServer:
-                              widget.controller.discoverMcpServer,
                         ),
                 ),
                 if (showChatPanel)

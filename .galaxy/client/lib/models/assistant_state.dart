@@ -9,6 +9,8 @@ enum AssistantState {
     disconnected,
     connecting,
     listening,
+    paused,
+    recognizing,
     thinking,
     speaking,
     error;
@@ -24,6 +26,10 @@ enum AssistantState {
                 return 'Connecting';
             case AssistantState.listening:
                 return 'Listening';
+            case AssistantState.paused:
+                return 'Voice paused';
+            case AssistantState.recognizing:
+                return 'Recognizing';
             case AssistantState.thinking:
                 return 'Thinking';
             case AssistantState.speaking:
@@ -41,6 +47,10 @@ enum AssistantState {
                 return 'Connecting to Galaxy AI server...';
             case AssistantState.listening:
                 return 'Speak naturally or type in the left chat panel';
+            case AssistantState.paused:
+                return 'Voice is stopped. Use the microphone to resume.';
+            case AssistantState.recognizing:
+                return 'Transcribing your recording locally...';
             case AssistantState.thinking:
                 return 'Galaxy AI is reasoning...';
             case AssistantState.speaking:

@@ -88,10 +88,14 @@ class _AIOrbState extends State<AIOrb> with TickerProviderStateMixin {
     switch (widget.state) {
       case AssistantState.disconnected:
         return const Color(0xFF475569);
+      case AssistantState.paused:
+        return const Color(0xFF64748B);
       case AssistantState.connecting:
         return const Color(0xFF38BDF8);
       case AssistantState.listening:
         return palette.accent;
+      case AssistantState.recognizing:
+        return const Color(0xFFFBBF24);
       case AssistantState.thinking:
         return const Color(0xFF818CF8);
       case AssistantState.speaking:
@@ -106,10 +110,14 @@ class _AIOrbState extends State<AIOrb> with TickerProviderStateMixin {
     switch (widget.state) {
       case AssistantState.disconnected:
         return const Color(0xFF1E293B);
+      case AssistantState.paused:
+        return const Color(0xFF334155);
       case AssistantState.connecting:
         return const Color(0xFF0284C7);
       case AssistantState.listening:
         return const Color(0xFF0EA5E9);
+      case AssistantState.recognizing:
+        return const Color(0xFFF59E0B);
       case AssistantState.thinking:
         return const Color(0xFF6366F1);
       case AssistantState.speaking:
@@ -200,6 +208,8 @@ class _AIOrbState extends State<AIOrb> with TickerProviderStateMixin {
       icon = Icons.graphic_eq_rounded;
     } else if (widget.state == AssistantState.thinking) {
       icon = Icons.auto_awesome_motion_rounded;
+    } else if (widget.state == AssistantState.recognizing) {
+      icon = Icons.graphic_eq_rounded;
     } else {
       icon = Icons.mic_none_rounded;
     }

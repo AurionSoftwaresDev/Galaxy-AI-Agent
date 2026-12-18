@@ -51,13 +51,23 @@ abstract class BackendClient {
   Future<List<GeneratedImage>> fetchGeneratedImages();
 
   Future<Map<String, dynamic>?> fetchSystemUsage();
-  Future<Map<String, dynamic>?> fetchToolsCatalog();
-  Future<Map<String, dynamic>?> fetchSystemConnections();
-  Future<Map<String, dynamic>?> discoverMcpServer(String serverName);
   Future<Map<String, dynamic>?> fetchSystemLogs({String source = 'agent'});
   Future<Map<String, dynamic>?> fetchEnvironmentStatus();
   Future<bool> updateEnvironmentValue(String name, String value);
   Future<Map<String, dynamic>?> fetchWeather(String location);
+  Future<Map<String, dynamic>?> transcribeSpeechAudio(
+    List<int> wavBytes, {
+    required String language,
+  });
+  Future<Map<String, dynamic>?> fetchSpeechPreferences();
+  Future<Map<String, dynamic>?> updateSpeechPreferences(String language);
+  Future<Map<String, dynamic>?> speakSpeechResponse(String text);
+  Future<bool> stopSpeechResponse();
+  Future<Map<String, dynamic>?> fetchTtsStatus();
+  Future<Map<String, dynamic>?> updateTtsSettings(
+    Map<String, dynamic> settings,
+  );
+  Future<bool> updateTtsCredential(String apiKey);
 
   /// Calls `POST /chats/create` with `{"title": title}` -> returns created chat details.
   Future<Map<String, dynamic>?> createChat(String title);

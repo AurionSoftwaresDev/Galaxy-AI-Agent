@@ -367,33 +367,6 @@ class HttpWebSocketBackendClient
       _getDashboardJson(_config.systemUsageUri);
 
   @override
-  Future<Map<String, dynamic>?> fetchToolsCatalog() =>
-      _getDashboardJson(_config.systemToolsUri);
-
-  @override
-  Future<Map<String, dynamic>?> fetchSystemConnections() =>
-      _getDashboardJson(_config.systemConnectionsUri);
-
-  @override
-  Future<Map<String, dynamic>?> discoverMcpServer(String serverName) async {
-    if (_isDisposed) return null;
-    try {
-      final response = await _httpClient
-          .post(
-            _config.systemMcpDiscoverUri,
-            headers: const {'Content-Type': 'application/json'},
-            body: jsonEncode({'server_name': serverName}),
-          )
-          .timeout(const Duration(seconds: 75));
-      if (response.statusCode != 200) return null;
-      final decoded = jsonDecode(response.body);
-      return decoded is Map<String, dynamic> ? decoded : null;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  @override
   Future<Map<String, dynamic>?> fetchSystemLogs({String source = 'agent'}) =>
       _getDashboardJson(
         _config.systemLogsUri.replace(queryParameters: {'source': source}),
@@ -422,6 +395,170 @@ class HttpWebSocketBackendClient
     } catch (_) {
       return false;
     }
+  }
+
+  @override
+  Future<Map<String, dynamic>?> transcribeSpeechAudio(
+    List<int> wavBytes, {
+    required String language,
+  }) async {
+    if (_isDisposed || wavBytes.isEmpty) return null;
+    try {
+      final response = await _httpClient
+          .post(
+            _config.systemSpeechTranscribeUri.replace(
+              queryParameters: {'language': language},
+            ),
+            headers: const {'Content-Type': 'audio/wav'},
+            body: wavBytes,
+          )
+          .timeout(const Duration(seconds: 150));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode == 200 && decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+      final detail = decoded is Map<String, dynamic>
+          ? decoded['detail']?.toString()
+          : null;
+      _emitSpeechRequestError(detail ?? 'Speech transcription failed.');
+    } catch (_) {
+      _emitSpeechRequestError('Could not connect to local speech recognition.');
+    }
+    return null;
+  }
+
+  @override
+  Future<Map<String, dynamic>?> fetchSpeechPreferences() =>
+      _getDashboardJson(_config.systemSpeechPreferencesUri);
+
+  @override
+  Future<Map<String, dynamic>?> updateSpeechPreferences(
+    String language,
+  ) async {
+    if (_isDisposed) return null;
+    try {
+      final response = await _httpClient
+          .put(
+            _config.systemSpeechPreferencesUri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({'language': language}),
+          )
+          .timeout(_config.requestTimeout);
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode == 200 && decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+      final detail = decoded is Map<String, dynamic>
+          ? decoded['detail']?.toString()
+          : null;
+      _emitSpeechRequestError(detail ?? 'Could not save the speech language.');
+    } catch (_) {
+      _emitSpeechRequestError('Could not connect to speech language settings.');
+    }
+    return null;
+  }
+
+  @override
+  Future<Map<String, dynamic>?> speakSpeechResponse(String text) async {
+    if (_isDisposed || text.trim().isEmpty) return null;
+    try {
+      final response = await _httpClient
+          .post(
+            _config.systemSpeechSpeakUri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({'text': text}),
+          )
+          .timeout(const Duration(minutes: 3));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode == 200 && decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+      final detail = decoded is Map<String, dynamic>
+          ? decoded['detail']?.toString()
+          : null;
+      _emitSpeechRequestError(detail ?? 'Speech playback failed.');
+    } catch (_) {
+      _emitSpeechRequestError('Could not play the spoken agent response.');
+    }
+    return null;
+  }
+
+  @override
+  Future<bool> stopSpeechResponse() async {
+    if (_isDisposed) return false;
+    try {
+      final response = await _httpClient
+          .post(_config.systemSpeechStopUri)
+          .timeout(_config.requestTimeout);
+      return response.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>?> fetchTtsStatus() =>
+      _getDashboardJson(_config.systemTtsUri);
+
+  @override
+  Future<Map<String, dynamic>?> updateTtsSettings(
+    Map<String, dynamic> settings,
+  ) async {
+    if (_isDisposed) return null;
+    try {
+      final response = await _httpClient
+          .put(
+            _config.systemTtsUri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode(settings),
+          )
+          .timeout(_config.requestTimeout);
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode == 200 && decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+      final detail = decoded is Map<String, dynamic>
+          ? decoded['detail']?.toString()
+          : null;
+      _emitSpeechRequestError(detail ?? 'Could not save voice settings.');
+    } catch (_) {
+      _emitSpeechRequestError('Could not connect to voice provider settings.');
+    }
+    return null;
+  }
+
+  @override
+  Future<bool> updateTtsCredential(String apiKey) async {
+    if (_isDisposed || apiKey.trim().isEmpty) return false;
+    try {
+      final response = await _httpClient
+          .put(
+            _config.systemTtsCredentialUri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({'elevenlabs_api_key': apiKey}),
+          )
+          .timeout(_config.requestTimeout);
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode == 200 && decoded is Map<String, dynamic>) {
+        return decoded['success'] == true;
+      }
+      final detail = decoded is Map<String, dynamic>
+          ? decoded['detail']?.toString()
+          : null;
+      _emitSpeechRequestError(detail ?? 'Could not save the ElevenLabs key.');
+    } catch (_) {
+      _emitSpeechRequestError('Could not save the ElevenLabs key.');
+    }
+    return false;
+  }
+
+  void _emitSpeechRequestError(String message) {
+    _emitError(
+      AssistantError(
+        type: AssistantErrorType.requestFailure,
+        userMessage: message,
+      ),
+    );
   }
 
   void _handleWebSocketMessage(dynamic rawData) {

@@ -1,203 +1,200 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:record/record.dart';
 
 import '../../../models/assistant_state.dart';
 
-/// Frontend-side voice communication service.
-///
-/// Coordinates microphone capture, speech-to-text utterance forwarding,
-/// streaming response vocalization cadence, and normalized amplitude metering.
+/// Captures a WAV utterance and reports real microphone amplitude for the UI.
 class VoiceService {
-    final StreamController<double> _amplitudeController =
-        StreamController<double>.broadcast();
-    final StreamController<String> _recognizedSpeechController =
-        StreamController<String>.broadcast();
-    final StreamController<void> _speakingCompletedController =
-        StreamController<void>.broadcast();
-    final StreamController<AssistantError> _errorController =
-        StreamController<AssistantError>.broadcast();
+  final AudioRecorder _recorder = AudioRecorder();
+  final StreamController<double> _amplitudeController =
+      StreamController<double>.broadcast();
+  final StreamController<String> _recognizedSpeechController =
+      StreamController<String>.broadcast();
+  final StreamController<void> _speakingCompletedController =
+      StreamController<void>.broadcast();
+  final StreamController<AssistantError> _errorController =
+      StreamController<AssistantError>.broadcast();
 
-    Timer? _meteringTimer;
-    Timer? _speakingCompletionTimer;
+  StreamSubscription<Amplitude>? _meteringSubscription;
+  Timer? _meteringTimer;
+  bool _isInitialized = false;
+  bool _isCapturing = false;
+  bool _isMuted = false;
+  double _externalAmplitude = 0;
+  double _smoothedAmplitude = 0;
+  double _phase = 0;
+  AssistantState _activeMode = AssistantState.disconnected;
 
-    bool _isInitialized = false;
-    bool _isCapturing = false;
-    bool _isMuted = false;
-    double _externalAmplitude = 0.0;
-    double _smoothedAmplitude = 0.0;
-    double _phase = 0.0;
-    int _pendingSpeechCharacters = 0;
-    AssistantState _activeMode = AssistantState.disconnected;
+  bool get isInitialized => _isInitialized;
+  bool get isCapturing => _isCapturing;
+  bool get isMuted => _isMuted;
+  Stream<double> get amplitudeStream => _amplitudeController.stream;
+  Stream<String> get recognizedSpeechStream =>
+      _recognizedSpeechController.stream;
+  Stream<void> get speakingCompletedStream =>
+      _speakingCompletedController.stream;
+  Stream<void> get speakingDoneStream => speakingCompletedStream;
+  Stream<AssistantError> get errorStream => _errorController.stream;
 
-    bool get isInitialized => _isInitialized;
-    bool get isCapturing => _isCapturing;
-    bool get isMuted => _isMuted;
-
-    /// Normalized [0.0, 1.0] acoustic amplitude stream for the waveform & orb.
-    Stream<double> get amplitudeStream => _amplitudeController.stream;
-
-    /// Recognized voice utterances ready to be sent to `/ws/assistant` (`{"content": ...}`).
-    Stream<String> get recognizedSpeechStream => _recognizedSpeechController.stream;
-
-    /// Emits when assistant speech vocalization finishes after receiving `done` from backend.
-    Stream<void> get speakingCompletedStream => _speakingCompletedController.stream;
-
-    /// Alias for speakingCompletedStream
-    Stream<void> get speakingDoneStream => speakingCompletedStream;
-
-    /// Audio hardware errors surfaced with clean user-facing messages.
-    Stream<AssistantError> get errorStream => _errorController.stream;
-
-    /// Initializes the voice interface on startup.
-    Future<bool> initialize() async {
-        try {
-            _isInitialized = true;
-            _startMeteringLoop();
-            return true;
-        } catch (_) {
-            _isInitialized = false;
-            _errorController.add(
-                const AssistantError(
-                    type: AssistantErrorType.audioInitializationFailure,
-                    userMessage: 'Audio subsystem failed to initialize.',
-                ),
-            );
-            return false;
-        }
+  Future<bool> initialize() async {
+    try {
+      _isInitialized = await _recorder.hasPermission();
+      if (!_isInitialized) {
+        _emitAudioError('Allow microphone access to use Voice.');
+      }
+      return _isInitialized;
+    } catch (_) {
+      _isInitialized = false;
+      _emitAudioError('Microphone is unavailable. Check device permissions.');
+      return false;
     }
+  }
 
-    /// Starts capturing microphone input for the backend voice pipeline.
-    Future<void> startListening() async {
-        if (!_isInitialized) {
-            final ok = await initialize();
-            if (!ok) return;
-        }
-        _speakingCompletionTimer?.cancel();
-        _pendingSpeechCharacters = 0;
-        _isCapturing = true;
-        _activeMode = AssistantState.listening;
+  Future<void> startListening() async {
+    if (_isMuted || _isCapturing) return;
+    if (!_isInitialized && !await initialize()) return;
+    try {
+      final filePath = '${Directory.systemTemp.path}${Platform.pathSeparator}'
+          'galaxy_voice_${DateTime.now().microsecondsSinceEpoch}.wav';
+      await _recorder.start(
+        const RecordConfig(
+          encoder: AudioEncoder.wav,
+          sampleRate: 16000,
+          numChannels: 1,
+          autoGain: true,
+          echoCancel: true,
+          noiseSuppress: true,
+        ),
+        path: filePath,
+      );
+      _isCapturing = true;
+      _activeMode = AssistantState.listening;
+      await _meteringSubscription?.cancel();
+      _meteringSubscription = _recorder
+          .onAmplitudeChanged(const Duration(milliseconds: 50))
+          .listen((level) {
+        _externalAmplitude = ((level.current + 60) / 60).clamp(0.0, 1.0);
+      });
+      _startMeteringLoop();
+    } catch (_) {
+      _isCapturing = false;
+      _emitAudioError('Could not start microphone recording.');
     }
+  }
 
-    /// Stops active microphone capture.
-    Future<void> stopListening() async {
-        _isCapturing = false;
-        _externalAmplitude = 0.0;
+  Future<Uint8List?> stopAndGetRecording() async {
+    if (!_isCapturing) return null;
+    _isCapturing = false;
+    await _meteringSubscription?.cancel();
+    _meteringSubscription = null;
+    try {
+      final filePath = await _recorder.stop();
+      if (filePath == null) return null;
+      final audioFile = File(filePath);
+      final bytes = await audioFile.readAsBytes();
+      await audioFile.delete().catchError((_) => audioFile);
+      return bytes;
+    } catch (_) {
+      _emitAudioError('Could not read the microphone recording.');
+      return null;
     }
+  }
 
-    /// Toggles microphone mute state without dropping the backend WebSocket session.
-    void setMuted(bool muted) {
-        _isMuted = muted;
-        if (_isMuted) {
-            _externalAmplitude = 0.0;
-        }
+  Future<void> cancelRecording() async {
+    if (!_isCapturing) return;
+    _isCapturing = false;
+    await _meteringSubscription?.cancel();
+    _meteringSubscription = null;
+    try {
+      final filePath = await _recorder.stop();
+      if (filePath != null)
+        await File(filePath).delete().catchError((_) => File(filePath));
+    } catch (_) {
+      // A device may already have stopped recording.
     }
+    _externalAmplitude = 0;
+  }
 
-    /// Synchronizes the voice service with the current [AssistantState].
-    void syncAssistantState(AssistantState state) {
-        _activeMode = state;
-        if (state != AssistantState.listening && state != AssistantState.speaking) {
-            _externalAmplitude = 0.0;
-        }
-        if (state != AssistantState.speaking) {
-            _speakingCompletionTimer?.cancel();
-            _pendingSpeechCharacters = 0;
-        }
+  Future<void> stopListening() => cancelRecording();
+
+  void setMuted(bool muted) {
+    _isMuted = muted;
+    if (muted) _externalAmplitude = 0;
+  }
+
+  void syncAssistantState(AssistantState state) {
+    _activeMode = state;
+    if (state != AssistantState.listening && state != AssistantState.speaking) {
+      _externalAmplitude = 0;
     }
+  }
 
-    /// Feeds streaming `text_delta` chunks from `WS /ws/assistant` into the vocal cadence engine.
-    void onStreamingTextDelta(String textChunk) {
-        if (textChunk.isEmpty) return;
-        _speakingCompletionTimer?.cancel();
-        _activeMode = AssistantState.speaking;
-        _pendingSpeechCharacters += textChunk.length;
+  void onStreamingTextDelta(String textChunk) {
+    if (textChunk.isEmpty) return;
+    _activeMode = AssistantState.speaking;
+    _externalAmplitude =
+        (0.35 + (textChunk.trim().length % 12) * 0.045).clamp(0.3, 0.95);
+  }
 
-        // Modulate amplitude energy proportionally to syllabic density of incoming chunk
-        final energyBoost = (0.35 + (textChunk.trim().length % 12) * 0.045).clamp(0.3, 0.95);
-        _externalAmplitude = energyBoost;
+  void speak(String text) => onStreamingTextDelta(text);
+
+  void onBackendStreamDone() {
+    _externalAmplitude = 0;
+    if (!_speakingCompletedController.isClosed) {
+      _speakingCompletedController.add(null);
     }
+  }
 
-    /// Vocalizes incoming speech or feeds delta chunks into the cadence engine.
-    void speak(String text) => onStreamingTextDelta(text);
-
-    /// Called when the backend sends `{"type": "done"}` so speech finishes smoothly.
-    void onBackendStreamDone() {
-        _speakingCompletionTimer?.cancel();
-        // Hold Speaking visual state briefly proportional to remaining buffered speech
-        final holdMs = (_pendingSpeechCharacters * 18).clamp(600, 2600);
-        _pendingSpeechCharacters = 0;
-
-        _speakingCompletionTimer = Timer(
-            Duration(milliseconds: holdMs),
-            () {
-                _externalAmplitude = 0.0;
-                if (!_speakingCompletedController.isClosed) {
-                    _speakingCompletedController.add(null);
-                }
-            },
-        );
+  void submitRecognizedUtterance(String utterance) {
+    final trimmed = utterance.trim();
+    if (trimmed.isNotEmpty && !_recognizedSpeechController.isClosed) {
+      _recognizedSpeechController.add(trimmed);
     }
+  }
 
-    /// Emits a recognized voice utterance to be sent to the backend.
-    void submitRecognizedUtterance(String utterance) {
-        final trimmed = utterance.trim();
-        if (trimmed.isEmpty || _recognizedSpeechController.isClosed) return;
-        _recognizedSpeechController.add(trimmed);
-    }
+  void pushRealtimeAmplitude(double level) {
+    _externalAmplitude = level.clamp(0.0, 1.0);
+  }
 
-    /// Feeds real-time audio amplitude received from hardware microphone or TTS output.
-    void pushRealtimeAmplitude(double level) {
-        _externalAmplitude = level.clamp(0.0, 1.0);
-    }
+  void _startMeteringLoop() {
+    _meteringTimer?.cancel();
+    _meteringTimer = Timer.periodic(const Duration(milliseconds: 32), (_) {
+      _phase += 0.14;
+      final target =
+          _activeMode == AssistantState.listening && !_isMuted && _isCapturing
+              ? _externalAmplitude
+              : _activeMode == AssistantState.speaking
+                  ? math.max(0.16, _externalAmplitude)
+                  : _activeMode == AssistantState.thinking
+                      ? 0.12 + (math.sin(_phase * 0.5) + 1) * 0.04
+                      : 0.0;
+      _smoothedAmplitude += (target - _smoothedAmplitude) * 0.24;
+      if (!_amplitudeController.isClosed) {
+        _amplitudeController.add(_smoothedAmplitude.clamp(0.0, 1.0));
+      }
+    });
+  }
 
-    void _startMeteringLoop() {
-        _meteringTimer?.cancel();
-        _meteringTimer = Timer.periodic(
-            const Duration(milliseconds: 32),
-            (_) {
-                if (_amplitudeController.isClosed) return;
-                _phase += 0.14;
+  void _emitAudioError(String message) {
+    if (_errorController.isClosed) return;
+    _errorController.add(AssistantError(
+      type: AssistantErrorType.microphoneUnavailable,
+      userMessage: message,
+    ));
+  }
 
-                double target = 0.0;
-                if (_activeMode == AssistantState.listening && !_isMuted && _isCapturing) {
-                    if (_externalAmplitude > 0.02) {
-                        target = _externalAmplitude;
-                        _externalAmplitude *= 0.92;
-                    } else {
-                        final envelope = (math.sin(_phase * 0.45) + 1.0) * 0.5;
-                        final detail = (math.sin(_phase * 1.9) * 0.5 + 0.5);
-                        target = (0.12 + envelope * detail * 0.42).clamp(0.08, 0.65);
-                    }
-                } else if (_activeMode == AssistantState.speaking) {
-                    final syllable = (math.sin(_phase * 0.85) + 1.0) * 0.5;
-                    final harmonic = (math.cos(_phase * 2.3) + 1.0) * 0.5;
-                    final baseCadence =
-                        (0.18 + syllable * 0.52 + harmonic * 0.22).clamp(0.14, 0.92);
-
-                    if (_externalAmplitude > 0.05) {
-                        target = ((baseCadence * 0.55) + (_externalAmplitude * 0.45))
-                            .clamp(0.2, 0.98);
-                        _externalAmplitude *= 0.94;
-                    } else {
-                        target = baseCadence;
-                    }
-                } else if (_activeMode == AssistantState.thinking) {
-                    target = 0.08 + (math.sin(_phase * 0.5) + 1.0) * 0.04;
-                } else {
-                    target = 0.0;
-                }
-
-                _smoothedAmplitude += (target - _smoothedAmplitude) * 0.24;
-                _amplitudeController.add(_smoothedAmplitude.clamp(0.0, 1.0));
-            },
-        );
-    }
-
-    void dispose() {
-        _meteringTimer?.cancel();
-        _speakingCompletionTimer?.cancel();
-        _amplitudeController.close();
-        _recognizedSpeechController.close();
-        _speakingCompletedController.close();
-        _errorController.close();
-    }
+  Future<void> dispose() async {
+    await cancelRecording();
+    _meteringTimer?.cancel();
+    await _meteringSubscription?.cancel();
+    await _recorder.dispose();
+    await _amplitudeController.close();
+    await _recognizedSpeechController.close();
+    await _speakingCompletedController.close();
+    await _errorController.close();
+  }
 }

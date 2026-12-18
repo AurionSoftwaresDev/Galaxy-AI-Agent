@@ -20,13 +20,14 @@ LOG_LOCK = threading.RLock()
 
 LOG_FORMATTER : logging.Formatter = logging.Formatter(
     fmt = (
-        "%(asctime)s | "
-        "%(levelname)-8s | "
-        "%(name)s | "
-        "File: %(filename)s | "
-        "Line: %(lineno)d | "
-        "Function: %(funcName)s | "
-        "Message: %(message)s"
+        "\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        "[%(asctime)s] [%(levelname)s] %(name)s\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        "  Module   : %(filename)s\n"
+        "  Function : %(funcName)s()\n"
+        "  Line     : %(lineno)d\n"
+        "  Message  : %(message)s\n"
     ),
     datefmt = "%d-%m-%Y %H:%M:%S",
 )
@@ -47,11 +48,11 @@ def configureLogger() -> None:
             if isinstance(handler, logging.FileHandler):
 
                 if Path(handler.baseFilename) == logsFile.resolve():
-                    
+
                     return
 
                 logger.removeHandler(hdlr = handler)
-                
+
                 handler.close()
 
         file_handler = logging.FileHandler(
@@ -61,7 +62,7 @@ def configureLogger() -> None:
         )
 
         file_handler.setLevel(level = logging.DEBUG)
-        
+
         file_handler.setFormatter(fmt = LOG_FORMATTER)
 
         logger.addHandler(hdlr = file_handler)
@@ -82,11 +83,11 @@ def cleanUpAgentLogs() -> None:
                     logger.removeHandler(hdlr = handler)
 
                     handler.flush()
-                    
+
                     handler.close()
 
             if AGENT_LOGS_PATH.exists():
-                
+
                 shutil.rmtree(AGENT_LOGS_PATH)
 
             AGENT_LOGS_PATH.mkdir(parents = True, exist_ok = True)
@@ -111,11 +112,11 @@ def configureServerLogger() -> None:
             if isinstance(handler, logging.FileHandler):
 
                 if Path(handler.baseFilename) == logsFile.resolve():
-                    
+
                     return
 
                 server_logger.removeHandler(hdlr = handler)
-                
+
                 handler.close()
 
         file_handler = logging.FileHandler(
@@ -125,7 +126,7 @@ def configureServerLogger() -> None:
         )
 
         file_handler.setLevel(level = logging.DEBUG)
-        
+
         file_handler.setFormatter(fmt = LOG_FORMATTER)
 
         server_logger.addHandler(hdlr = file_handler)

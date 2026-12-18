@@ -5,6 +5,7 @@ import '../../../models/assistant_state.dart';
 import '../../../state/assistant_controller.dart';
 import 'components/llm_provider_card.dart';
 import 'components/server_endpoint_card.dart';
+import 'components/speech_language_card.dart';
 import 'components/shortcut_row_item.dart';
 import 'components/temperature_slider_card.dart';
 import 'components/voice_prompt_test_card.dart';
@@ -42,6 +43,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
         _voicePromptController = TextEditingController();
         _temperature = widget.controller.settings.temperature;
         _selectedProvider = widget.controller.settings.activeProvider;
+        widget.controller.refreshSpeechLanguage();
         HardwareKeyboard.instance.addHandler(_handleHardwareKey);
         widget.controller.refreshAgentSettings();
     }
@@ -248,6 +250,11 @@ class _SettingsDialogState extends State<SettingsDialog> {
                                                     () => _temperature = val),
                                                 onChangeEnd:
                                                     _handleTemperatureCommitted,
+                                            ),
+                                            const SizedBox(height: 12),
+
+                                            SpeechLanguageCard(
+                                                controller: widget.controller,
                                             ),
                                             const SizedBox(height: 12),
 

@@ -5,19 +5,17 @@
         macOS   : `say`
         Linux   : `espeak-ng` / `espeak` / `spd-say`
 
-    All are free and work offline; there is no cloud fallback. If none exists the
-    reply is still shown as text and the user is told how to enable speech output.
+These remain the final local fallback after configured TTS providers. Provider
+selection, usage tracking, premium controls and fallback order live in
+`ttsProviders.py` and never share configuration with the LLM providers.
 """
 
 import platform
 import re
 import shutil
-import subprocess
-import time
+from importlib.util import find_spec
 
-from source.speech import speechState
-from source.speech.speechConfig import SpeechConfig
-from source.utils.logger import logger
+from source.speech.core.speechConfig import SpeechConfig
 
 _DEVANAGARI : re.Pattern = re.compile(r"[\u0900-\u097F]")
 
@@ -108,7 +106,7 @@ def _buildCommand(language : str) -> tuple[str, list[str], dict[str, str]] | Non
 
 def isTextToSpeechAvailable() -> bool:
 
-    return _buildCommand("en") is not None
+    return _buildCommand("en") is not None or find_spec("kokoro") is not None
 
 
 def installHint() -> str:
@@ -117,94 +115,22 @@ def installHint() -> str:
 
     if system == "Linux":
 
-        return "Install a free local voice: sudo apt install espeak-ng"
+        return "Install Kokoro locally or a system voice: sudo apt install espeak-ng"
 
     if system == "Windows":
 
-        return "PowerShell with System.Speech is required (built in to Windows)."
+        return "Install Kokoro locally or use the built-in Windows voice."
 
-    return "macOS `say` was not found."
+    return "Install Kokoro locally or enable the macOS `say` voice."
 
 
-def speak(text : str, config : SpeechConfig) -> bool:
+def speak(text : str, config : SpeechConfig):
 
     """
         Blocking. Speaks `text` with the local engine. Returns True when speech
         finished or was stopped by the user, False if no engine is available or it failed.
     """
 
-    spoken : str = cleanTextForSpeech(text, config.ttsMaxChars)
+    from source.speech.tts.ttsProviders import speakWithProvider
 
-    if not spoken:
-
-        return True
-
-    built = _buildCommand(detectSpeechLanguage(spoken))
-
-    if built is None:
-
-        return False
-
-    backend, command, extraEnvironment = built
-
-    import os
-
-    environment : dict[str, str] = {**os.environ, **extraEnvironment}
-
-    speechState.playbackStopEvent.clear()
-    speechState.setSpeaking(True)
-
-    try:
-
-        logger.info(f"Speaking reply with local engine: { backend }")
-
-        process = subprocess.Popen(
-            command,
-            stdin = subprocess.PIPE,
-            stdout = subprocess.DEVNULL,
-            stderr = subprocess.DEVNULL,
-            env = environment,
-        )
-
-        try:
-
-            assert process.stdin is not None
-
-            process.stdin.write(spoken.encode("utf-8"))
-            process.stdin.close()
-
-        except (BrokenPipeError, OSError):
-
-            pass
-
-        while process.poll() is None:
-
-            if speechState.playbackStopEvent.is_set():
-
-                process.terminate()
-
-                try:
-
-                    process.wait(timeout = 2)
-
-                except subprocess.TimeoutExpired:
-
-                    process.kill()
-
-                return True
-
-            time.sleep(0.1)
-
-        return process.returncode == 0
-
-    except Exception as exception:
-
-        logger.warning(f"Local text-to-speech failed: { exception }")
-
-        return False
-
-    finally:
-
-        speechState.setSpeaking(False)
-
-        speechState.playbackStopEvent.clear()
+    return speakWithProvider(text, config)

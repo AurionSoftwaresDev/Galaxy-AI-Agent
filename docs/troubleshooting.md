@@ -8,6 +8,12 @@ This guide addresses common setup errors, runtime exceptions, quota limits, and 
 
 ## 1. Environment & API Key Errors
 
+### Voice & TTS shows ElevenLabs as unavailable (HTTP 401/403)
+- **HTTP 401**: The backend reached ElevenLabs, but it rejected the saved key. Re-enter an active API key; a value can be saved locally while still being expired, revoked, or copied incorrectly.
+- **HTTP 403**: Check the key's endpoint permissions and any IP allowlist restrictions in [ElevenLabs API keys](https://elevenlabs.io/app/settings/api-keys).
+- **Model/voice setup**: `eleven_v3` is a valid model ID. After the provider connects, choose an ElevenLabs voice in **Voice & TTS** and save the settings. The speech request needs both a model ID and voice ID.
+- A plain request to `https://api.elevenlabs.io` only checks network reachability; authenticated API requests also need the `xi-api-key` header. The key is never returned by Galaxy's API or written to logs.
+
 ### Symptom: `[Exception] Providers Keys Not Found Check Logs` (Exit code 404)
 - **Cause**: Galaxy requires at least one configured LLM provider key at startup. The function `validateUserEnviromentVariables()` checks both `GOOGLE_API_KEY` and `MISTRAL_API_KEY`.
 - **Solution**:

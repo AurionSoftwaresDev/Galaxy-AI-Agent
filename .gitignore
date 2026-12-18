@@ -54,8 +54,6 @@ databases
 /.local-memory/
 
 ### Testing Directories ###
-test
+!/.galaxy/server/tests/
+!/.galaxy/server/tests/**
 tests
-/test
-test.py
-testing.py

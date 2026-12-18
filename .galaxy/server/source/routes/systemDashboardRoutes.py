@@ -5,9 +5,17 @@ from source.controllers.serverControllers.systemDashboard import (
     discover_mcp_server,
     environment_status,
     read_recent_logs,
+    speak_speech_response,
+    speech_language_preferences,
+    stop_speech_response,
     system_usage,
     tools_catalog,
+    transcribe_speech_audio,
+    tts_status,
     update_environment_value,
+    update_speech_language,
+    update_tts_credential,
+    update_tts_settings,
     weather_snapshot,
 )
 
@@ -24,6 +32,30 @@ systemDashboardRouter.get("/connections") (
 )
 systemDashboardRouter.post("/mcp/discover") (
     discover_mcp_server
+)
+systemDashboardRouter.post("/speech/transcribe") (
+    transcribe_speech_audio
+)
+systemDashboardRouter.get("/speech/preferences") (
+    speech_language_preferences
+)
+systemDashboardRouter.put("/speech/preferences") (
+    update_speech_language
+)
+systemDashboardRouter.post("/speech/speak") (
+    speak_speech_response
+)
+systemDashboardRouter.post("/speech/stop") (
+    stop_speech_response
+)
+systemDashboardRouter.get("/tts") (
+    tts_status
+)
+systemDashboardRouter.put("/tts") (
+    update_tts_settings
+)
+systemDashboardRouter.put("/tts/credential") (
+    update_tts_credential
 )
 systemDashboardRouter.get("/logs") (
     read_recent_logs

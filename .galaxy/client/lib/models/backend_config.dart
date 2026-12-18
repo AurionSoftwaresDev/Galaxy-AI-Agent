@@ -80,14 +80,20 @@ class BackendConfig {
   Uri get generatedImagesUri => Uri.parse('$_normalizedBase/generated-images');
 
   Uri get systemUsageUri => Uri.parse('$_normalizedBase/system/usage');
-  Uri get systemToolsUri => Uri.parse('$_normalizedBase/system/tools');
-  Uri get systemConnectionsUri =>
-      Uri.parse('$_normalizedBase/system/connections');
-  Uri get systemMcpDiscoverUri =>
-      Uri.parse('$_normalizedBase/system/mcp/discover');
   Uri get systemLogsUri => Uri.parse('$_normalizedBase/system/logs');
   Uri get systemEnvironmentUri =>
       Uri.parse('$_normalizedBase/system/environment');
+  Uri get systemSpeechTranscribeUri =>
+      Uri.parse('$_normalizedBase/system/speech/transcribe');
+  Uri get systemSpeechPreferencesUri =>
+      Uri.parse('$_normalizedBase/system/speech/preferences');
+  Uri get systemSpeechSpeakUri =>
+      Uri.parse('$_normalizedBase/system/speech/speak');
+  Uri get systemSpeechStopUri =>
+      Uri.parse('$_normalizedBase/system/speech/stop');
+  Uri get systemTtsUri => Uri.parse('$_normalizedBase/system/tts');
+  Uri get systemTtsCredentialUri =>
+      Uri.parse('$_normalizedBase/system/tts/credential');
   Uri systemWeatherUri(String location) =>
       Uri.parse('$_normalizedBase/system/weather')
           .replace(queryParameters: {'location': location});

@@ -27,7 +27,6 @@ from source.tools.inspectUserSystemTool import inspectUserSystemTool
 from source.tools.launchDesktopApplicationTool import launchApplicationTool
 from source.tools.mapTools import (
     addMarkerOnCoordinateTool,
-
     calculateCoordinateDistanceTool,
     flyToLocationTool,
     openMapTool,
@@ -55,11 +54,10 @@ from source.tools.sendEmaillTool import sendEmailTool
 from source.tools.TypingTool import typingTool
 from source.tools.weatherTravelTools import (
     estimateRouteTool,
-    getWeatherAndAirQualityTool,
     getLiveTrafficTool,
+    getWeatherAndAirQualityTool,
 )
 from source.tools.webSearchTool import webSearchTool
-
 
 AGENT_TOOLS : list[BaseTool | StructuredTool] = [
     fetchCurrentDateTimeTool,
