@@ -140,6 +140,7 @@ build\galaxy.exe
 ---
 
 ## 🔗 Cross-Document Reference
+- [Desktop UI Guide](desktop-ui.md) — Workspace screens, responsive layout, Tools catalog, connections, and themes
 - [Installation Guide](installation.md) — System requirements and compiler setup
 - [CLI Reference](cli.md) — Runtime arguments for `startGalaxy`
 - [Troubleshooting](troubleshooting.md) — Compiler or Nuitka build diagnostics
