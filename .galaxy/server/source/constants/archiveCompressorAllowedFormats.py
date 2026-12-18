@@ -6,6 +6,5 @@ ARCHIVE_SUPPORTED_FORMATS : Final = (
         ".tar",
         ".7z",
         ".rar",
-        ".gz"
     ]
 )

@@ -5,6 +5,7 @@ from source.routes.Chats.chatsRoutes import agentChatsRouter
 from source.routes.generatedImagesRoute import generatedImagesRouter
 from source.routes.healthCheckRoute import agentHealthChecker
 from source.routes.Settings.settingsRoutes import agentSettingsRouter
+from source.routes.systemDashboardRoutes import systemDashboardRouter
 from source.routes.terminateServerRoute import agentServerTerminaterRouter
 from source.routes.webSocketRoute import agentWebSocketRouter
 
@@ -40,4 +41,8 @@ rootRouter.include_router(
 
 rootRouter.include_router(
     router = generatedImagesRouter
+)
+
+rootRouter.include_router(
+    router = systemDashboardRouter
 )

@@ -2,7 +2,7 @@
 
 > **Galaxy AI Documentation Hub**: [🏠 Root README / Master Index](../README.md) • [📂 Docs Directory](./)
 
-Galaxy AI Agent equips the LLM with **42 native tools** registered in `source/agent/agentTools.py`. They cover desktop, system, image generation, geospatial, browser, local personal memory, allowlisted MCP servers, scheduled workflow management, local action history, read-only email metadata, read-only calendar search, and undo for recorded file moves. Dynamically discovered MCP tools are added at runtime after approval. This document covers tool signatures, execution mechanics, parameters, and security controls.
+Galaxy AI Agent equips the LLM with **43 native tools** registered in `source/agent/agentTools.py`. They cover desktop, system, image generation, geospatial, browser, local personal memory and chat-history search, allowlisted MCP servers, scheduled workflow management, local action history, read-only email metadata, read-only calendar search, and undo for recorded file moves. Dynamically discovered MCP tools are added at runtime after approval. This document covers tool signatures, execution mechanics, parameters, and security controls.
 
 Tool settings and limits live in `source/config/toolConfigurations/`; input schemas live in `source/models/toolModels/`; feature modules contain implementation logic.
 
@@ -54,6 +54,22 @@ Tool settings and limits live in `source/config/toolConfigurations/`; input sche
 | 40 | List Recent Emails | `list_recent_emails` | Email / IMAP | Approval required |
 | 41 | Search Calendar Events | `search_calendar_events` | Calendar | Approval required |
 | 42 | Undo File or Folder Move | `undo_file_system_move` | File System | Approval required |
+| 43 | Search Conversation History | `search_conversation_history` | Conversation History | Read-only |
+| 44 | Get Weather and Air Quality | `get_weather_and_air_quality` | Weather / Travel | Read-only |
+| 45 | Estimate Route | `estimate_route` | Weather / Travel | Read-only |
+| 46 | Get Live Traffic | `get_live_traffic` | Weather / Travel | Read-only |
+
+### Read-only conversation history search
+
+`search_conversation_history` searches locally saved chat titles and message text in the existing SQLite chat store. It returns at most 20 recent matching messages with short snippets; likely credential strings are redacted. Queries are parameterized and wildcard characters are escaped. The database is opened read-only, and neither chat content nor the search phrase is written to logs or changed by this tool. The local chat database is not uploaded to an external service.
+
+### Read-only weather and air-quality lookup
+
+`get_weather_and_air_quality` resolves a city/place and retrieves current conditions, up to seven forecast days, and current European/US AQI plus selected pollutant readings from Open-Meteo. It is a bounded read-only public API lookup and requires no API key. The result includes the resolved location and data attribution. Live traffic and flight status are not implemented yet; those require separate provider selection and review.
+
+`estimate_route` geocodes an origin and destination and returns distance plus an estimated duration for driving, cycling, or walking. It uses the OSRM public demo routing endpoint with OpenStreetMap data. It is **not live traffic-aware**, and its demo service has no uptime guarantee or high-volume use commitment; a production deployment should configure a suitable hosted/self-hosted routing provider. Results include OSM/ODbL attribution.
+
+`get_live_traffic` geocodes a place and asks TomTom Traffic Flow for the nearest road segment's current and free-flow speed, congestion percentage, confidence, and closure flag. Configure `TOMTOM_TRAFFIC_API_KEY` in `.galaxy/server/.env`; obtain a key from [TomTom's developer portal](https://developer.tomtom.com/how-to-get-tomtom-api-key). Each lookup is a single-segment sample, not an area-wide incident report or route commute calculation. The API key is never returned in tool output.
 
 ### Local tool action history
 
@@ -149,10 +165,13 @@ File and archive tools can only access the current user's home folder, the app/p
 ### File System Tools
 
 #### 7. `create_folder`
-- **File**: `source/tools/fileSystem/createFolderTool.py`
-- **Purpose**: Creates directory structures recursively (`mkdir -p`).
+- **File**: `source/tools/fileSystem/createFolderTool.py` -> `source/tools/features/fileSystemFeatures/fileSystem/createFolder.py`
+- **Purpose**: Creates a directory, optionally creating missing parents, and verifies it exists after creation.
 - **Parameters**:
-  - `folder_path` (str): Absolute or relative filesystem directory path.
+  - `path` (str): Parent directory path.
+  - `folderName` (str): Directory name/path segment to create.
+  - `parents` (bool, default: true): Create missing parent directories.
+- **Output**: JSON with `success`, `status`, and path details, including handled permission and filesystem errors.
 
 #### 8. `delete_folder`
 - **File**: `source/tools/fileSystem/deleteFolderTool.py`
@@ -172,9 +191,11 @@ File and archive tools can only access the current user's home folder, the app/p
 
 #### 10. `read_file`
 - **File**: `source/tools/fileSystem/readFileTool.py`
-- **Purpose**: Reads file contents and injects them directly into the reasoning context.
+- **Purpose**: Reads an allowed UTF-8 text file and injects its contents into the reasoning context; preserves plain text on success and returns JSON on failure.
 - **Parameters**:
-  - `file_path` (str): Path to file to read.
+  - `filePath` (str): Parent directory path.
+  - `fileName` (str): File name or nested relative path inside that directory.
+- **Safety and limits**: The resolved path must be inside an allowed filesystem root. Files larger than 1 MiB, directories, permission errors, missing files, and unsupported encodings return structured JSON instead of raising into the agent.
 
 #### 11. `delete_file`
 - **File**: `source/tools/fileSystem/deleteFileTool.py`
@@ -202,27 +223,32 @@ File and archive tools can only access the current user's home folder, the app/p
 - **Safety**: The token is single-use, expires after seven days, and is stored locally. Undo requires approval, rechecks both paths against allowed roots, verifies that the moved item exists and the original path is still vacant, and confirms the restored state. It cannot undo edits or unrelated actions.
 
 #### 12. `build_file_system_tree`
-- **File**: `source/tools/fileSystem/buildFileSystemTreeTool.py`
-- **Purpose**: Generates an ASCII tree diagram of a directory up to a specified depth limit.
+- **File**: `source/tools/fileSystem/buildFileSystemTreeTool.py` -> `source/tools/features/fileSystemFeatures/path/buildTree.py`
+- **Purpose**: Inspects an allowed file or directory and returns JSON by default, with an optional terminal-style tree output.
 - **Parameters**:
-  - `root_path` (str): Directory root to map.
-  - `max_depth` (int, default: 3): Maximum recursion depth.
+  - `path` (str): Absolute or relative allowed path to inspect.
+  - `type` (`JSON` or `COMMAND`, default: `JSON`): Selects structured agent output or human-readable tree output.
+- **Safety and limits**: JSON traversal does not follow symbolic links, sorts entries for stable output, and limits traversal to 200 entries and 12 directory levels. Terminal-style output is capped at 64,000 characters.
+- **Implementation note**: `COMMAND` mode renders the same bounded tree in-process; it does not invoke a shell or depend on the host `tree` utility.
 
 ---
 
 ### Archiving Tools
 
 #### 13. `archive_compressor`
-- **File**: `source/tools/fileSystem/archive/archiveCompressorTool.py`
-- **Purpose**: Compresses a directory into a `.zip`, `.tar`, or `.tar.gz` archive.
+- **File**: `source/tools/fileSystem/archive/archiveCompressorTool.py` -> `source/tools/features/fileSystemFeatures/archive/compression/compressor.py`
+- **Purpose**: Compresses allowed files/directories into ZIP, TAR, 7Z, or RAR and returns a verified JSON result.
 - **Parameters**:
-  - `source_folder` (str): Folder to compress.
-  - `output_archive_path` (str): Path of the destination archive.
-  - `format` (str, default: `"zip"`): Compression format (`zip`, `tar`, `gztar`).
+  - `sources` (list of paths): Existing files/directories to include.
+  - `format` (str): `.zip`, `.tar`, `.7z`, or `.rar`.
+  - `passwordProtected` (object): `Protected` boolean and optional `Password`.
+  - `outputName` (str): Archive filename (matching extension is added when omitted).
+  - `outputPath` (path): Existing allowed destination directory.
+- **Safety and limits**: Refuses overwrite and placing the output inside a source directory. Limits input to 100 source paths, 10,000 file members, and 2 GiB of source data. TAR password protection is unsupported. RAR needs an installed RAR engine; RAR password arguments are rejected to avoid exposing them to local process listings.
 
 #### 14. `archive_extractor`
 
-Extraction failures are returned as JSON. The tool verifies that a successful extraction created the requested output directory.
+Extraction failures are returned as JSON. The tool refuses to overwrite an existing destination, limits compressed inputs to 1 GiB and unpacked contents to 512 MiB / 2,000 entries, removes partial output on failure, and verifies the requested output directory after success.
 - **File**: `source/tools/fileSystem/archive/archiveExtractorTool.py`
 - **Purpose**: Unpacks archive files into a destination directory.
 - **Parameters**:

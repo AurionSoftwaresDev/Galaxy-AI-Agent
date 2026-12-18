@@ -5,32 +5,101 @@ from source.tools.filesystemSafety import ensure_allowed_path
 from source.utils.logger import logger
 
 
-def createFolder(path : str, folderName : str, parents : bool = True):
+def _result(success : bool, status : str, **details : object) -> str:
+    
+    return json.dumps(
+        {
+            "success" : success,
+            "status" : status,
+            **details
+        },
+        ensure_ascii = False,
+        indent = 2,
+    )
 
+
+def createFolder(path : str, folderName : str, parents : bool = True) -> str:
+    
     logger.info("AI Agent Called create_folder Tool.")
 
-    rootPath = ensure_allowed_path(Path(path) / folderName)
+    folderPath : Path | None = None
 
-    if rootPath.exists():
+    try:
+        
+        folderPath = ensure_allowed_path(Path(path) / folderName)
 
-        logger.info(f"AI Agent Can't Create Folder At \"{ rootPath }\" Because It's Already Exists")
+        if folderPath.exists():
+            
+            if folderPath.is_dir():
+                
+                return _result(
+                    True,
+                    "already_exists",
+                    path = str(folderPath),
+                    folder_name = folderName,
+                )
+            
+            return _result(
+                False,
+                "target_exists_not_directory",
+                path = str(folderPath),
+                folder_name = folderName,
+            )
 
-        return json.dumps(obj = [
-            {
-                "Status": "Already Exits",
-                "Path": str(rootPath),
-                "Folder Name": folderName
-            }
-        ], indent = 4)
+        folderPath.mkdir(parents = parents, exist_ok = False)
 
-    rootPath.mkdir(parents = parents, exist_ok = True)
+        if not folderPath.is_dir():
+            
+            return _result(
+                False,
+                "verification_failed",
+                path = str(folderPath),
+                folder_name = folderName,
+            )
 
-    logger.info(f"AI Agent Successfully Created Folder At : \" { rootPath }\"")
+        logger.info("Created folder at %s", folderPath)
+        
+        return _result(
+            True,
+            "created",
+            path = str(folderPath),
+            folder_name = folderName,
+            verified = True,
+        )
     
-    return json.dumps(obj = [
-        {
-            "Status": "Created",
-            "Path": str(object = rootPath),
-            "Folder Name": folderName
-        }
-    ], indent = 4)
+    except PermissionError as error:
+        
+        logger.warning("Folder creation permission denied: %s", folderPath)
+        
+        return _result(
+            False,
+            "permission_denied",
+            path = str(folderPath) if folderPath else None,
+            error = str(error),
+        )
+    
+    except OSError as error:
+        
+        logger.exception("Folder creation failed")
+        
+        status = "already_exists" if isinstance(error, FileExistsError) else "filesystem_error"
+        
+        return _result(
+            isinstance(error,
+                       FileExistsError) and folderPath is not None and folderPath.is_dir(),
+            status,
+            path = str(folderPath) if folderPath else None,
+            folder_name = folderName,
+            error = str(error),
+        )
+    
+    except Exception as error:
+        
+        logger.exception("Unexpected folder creation error")
+        
+        return _result(
+            False,
+            "unexpected_error",
+            path = str(folderPath) if folderPath else None,
+            error = type(error).__name__,
+        )

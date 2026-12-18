@@ -21,6 +21,12 @@ archiveCompressorTool : StructuredTool = StructuredTool.from_function(
             - .7z
             - .rar
 
+        Archive creation is bounded to 10,000 file members and 2 GiB of source
+        file data. The destination directory must already exist, and existing
+        output files are never overwritten. TAR password encryption is not
+        supported. RAR creation requires an installed RAR engine; RAR password
+        arguments are rejected to avoid exposing them to local process listings.
+
             Note: Provide format with add "." dot Exmaple: format = ".rar"
         
         Arguments:

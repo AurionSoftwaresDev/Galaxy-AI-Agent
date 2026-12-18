@@ -31,7 +31,22 @@ Verifies that the FastAPI server daemon and agent runtime are active and healthy
 
 ---
 
-## 3. Agent Execution Endpoints
+## 3. Desktop dashboard endpoints
+
+These loopback-only routes provide the Flutter dashboard with system usage, bounded recent logs, a weather snapshot, and an allowlisted environment-variable editor. Environment reads return only variable names and configured booleans; values are never returned. Log results are limited to the latest 200 lines and redact common credential patterns. Environment updates are restricted to known Galaxy provider/mail/calendar keys and require an explicit save action in the desktop UI. Restart the backend after edits because integrations read some settings at startup.
+
+- `GET /system/usage`: per-core and total CPU load, processor name/core counts/frequency, RAM totals and use, the system volume's capacity/use, OS/version/architecture/hostname/uptime/process count, GPU telemetry when supported, Galaxy process RAM/thread count, and network totals/rates/interfaces/IP addresses. It does not enumerate other mounted drives.
+- `GET /system/tools`: current native and discovered MCP tool names, descriptions, categories, and input schemas, sourced from the running backend registry.
+- `GET /system/connections`: configured MCP server transport and loaded tool counts plus phone-pairing capability status. It never returns MCP command arguments or credential values.
+- `POST /system/mcp/discover`: body `{"server_name":"local_server"}`; explicitly connects to an already allowlisted MCP server, discovers schemas, and loads tools into the agent for the next turn. Calls still require approval when the agent invokes them.
+- `GET /system/logs?source=agent|server&limit=100`: latest bounded agent/server log lines.
+- `GET /system/environment`: configuration groups and configured/not-configured status.
+- `PUT /system/environment`: body `{"name":"TOMTOM_TRAFFIC_API_KEY","value":"…"}`; allowlisted only, writes `.galaxy/server/.env`, returns no value.
+- `GET /system/weather?location=Delhi`: current conditions, short forecast and air quality from the existing Open-Meteo integration.
+
+The environment editor is for desktop-local configuration. Do not expose these routes through a public reverse proxy.
+
+## 4. Agent Execution Endpoints
 
 ### `POST /agent/generate`
 Synchronous single-turn agent execution. Takes a user prompt, processes historical memory, executes relevant tools, and returns the response.
@@ -70,7 +85,7 @@ The image-generation tool call is lazy: Gemini's image client is initialized onl
 
 ---
 
-## 4. WebSocket Assistant Controller
+## 5. WebSocket Assistant Controller
 
 ### `WebSocket /ws/assistant`
 Real-time streaming bidirectional connection. Powers the Flutter desktop client and streaming frontend integrations.
@@ -185,7 +200,7 @@ Followed by:
 
 ---
 
-## 5. Chat Session Management (`/chats/*`)
+## 6. Chat Session Management (`/chats/*`)
 
 Multi-session conversation store backed by SQLite relational database (`chats.db`).
 
@@ -298,7 +313,7 @@ Permanently deletes a chat session and all associated messages via cascading for
 
 ---
 
-## 6. Provider & Settings Endpoints (`/settings/*`)
+## 7. Provider & Settings Endpoints (`/settings/*`)
 
 Endpoints for inspecting and hot-swapping LLM providers and models at runtime.
 
@@ -388,7 +403,7 @@ Hot-swaps the active model for a provider.
 ```
 
 ### `PATCH /settings/change-agent-temperature`
-Adjusts the sampling temperature for model responses.
+Adjusts the sampling temperature for models that support it. Models listed in `GALAXY_OPENAI_MODELS_WITHOUT_TEMPERATURE` reject the update with `422 Unprocessable Entity`; the setting is not applied.
 
 - **Request Body**:
 ```json
@@ -406,7 +421,7 @@ Adjusts the sampling temperature for model responses.
 
 ---
 
-## 7. Server Lifecycle Termination (`/server/*`)
+## 8. Server Lifecycle Termination (`/server/*`)
 
 ### `GET /server/disconnect`
 Signals the server to cleanly terminate its process tree via PID lookup.

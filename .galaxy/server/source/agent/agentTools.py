@@ -7,6 +7,7 @@ from source.tools.BrowserTool import (
     openDefaultBrowserTool,
 )
 from source.tools.commandsExecutorTool import commandsExecutorTool
+from source.tools.conversationHistoryTools import searchConversationHistoryTool
 from source.tools.datetimeFetchingTool import fetchCurrentDateTimeTool
 from source.tools.deepSearchTool import deepSearchTool
 from source.tools.fileSystem.archive.archiveCompressorTool import archiveCompressorTool
@@ -26,6 +27,7 @@ from source.tools.inspectUserSystemTool import inspectUserSystemTool
 from source.tools.launchDesktopApplicationTool import launchApplicationTool
 from source.tools.mapTools import (
     addMarkerOnCoordinateTool,
+
     calculateCoordinateDistanceTool,
     flyToLocationTool,
     openMapTool,
@@ -51,7 +53,13 @@ from source.tools.scheduledWorkflowTools import (
 )
 from source.tools.sendEmaillTool import sendEmailTool
 from source.tools.TypingTool import typingTool
+from source.tools.weatherTravelTools import (
+    estimateRouteTool,
+    getWeatherAndAirQualityTool,
+    getLiveTrafficTool,
+)
 from source.tools.webSearchTool import webSearchTool
+
 
 AGENT_TOOLS : list[BaseTool | StructuredTool] = [
     fetchCurrentDateTimeTool,
@@ -100,4 +108,8 @@ AGENT_TOOLS : list[BaseTool | StructuredTool] = [
     listToolActionHistoryTool,
     listRecentEmailsTool,
     searchCalendarEventsTool,
+    searchConversationHistoryTool,
+    getWeatherAndAirQualityTool,
+    estimateRouteTool,
+    getLiveTrafficTool,
 ]

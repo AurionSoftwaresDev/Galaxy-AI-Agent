@@ -1,4 +1,3 @@
-import base64
 import json
 import os
 import subprocess
@@ -7,13 +6,10 @@ from pathlib import Path
 
 import py7zr
 import pyzipper
-from cryptography.fernet import Fernet
-from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 from source.utils.archiveUtils import (
     extractPasswordData,
     findCompressorRarEngine,
-    validatePathLastName,
 )
 from source.utils.logger import logger
 
@@ -25,17 +21,11 @@ def zipCompressor(
         outputPath : str
     ) -> str:
 
-    if not outputPath.endswith(".zip"):
-
-        outputPath += ".zip"
-
     useEncryption, userArchivePassword = extractPasswordData(
         passwordProtectedObject = passwordProtected
     )
 
     encryptionType = pyzipper.r.WZ_AES if useEncryption else pyzipper.WZ_NONE
-
-    outputPath = validatePathLastName(outputPath = outputPath, outputName = outputName)
 
     with pyzipper.AESZipFile(outputPath, "w", compression = pyzipper.ZIP_DEFLATED, encryption = encryptionType) as archiveFolder:
 
@@ -51,11 +41,19 @@ def zipCompressor(
 
                 baseDirectory = os.path.dirname(sourcePath)
 
-                for root, _, files in os.walk(sourcePath):
+                for root, directories, files in os.walk(sourcePath, followlinks = False):
+
+                    directories[:] = [
+                        name for name in directories
+                        if not os.path.islink(os.path.join(root, name))
+                    ]
 
                     for file in files:
 
                         fullPath = os.path.join(root, file)
+
+                        if os.path.islink(fullPath):
+                            continue
 
                         archiveFolder.write(fullPath, arcname=os.path.relpath(fullPath, baseDirectory))
 
@@ -82,16 +80,6 @@ def tarCompressor(
         outputPath : str    
     ) -> str:
 
-     if not outputPath.endswith('.tar'):
-
-        outputPath += '.tar'
-
-     useEncryption, userArchivePassword = extractPasswordData(
-         passwordProtectedObject = passwordProtected  
-     )
-
-     outputPath = validatePathLastName(outputPath = outputPath, outputName = outputName)
-    
      with tarfile.open(name = outputPath, mode = "w") as tarArchiveFolder:
     
         for source in sources:
@@ -100,28 +88,11 @@ def tarCompressor(
     
             if os.path.isdir(sourcePath) or os.path.isfile(sourcePath):
     
-                tarArchiveFolder.add(sourcePath, arcname=os.path.basename(sourcePath))
-
-     if useEncryption:
-        
-            salt : bytes = os.urandom(16)
-
-            kdf = Scrypt(salt = salt, length = 32, n = 2**14, r = 8, p = 1)
-
-            key : bytes = base64.urlsafe_b64encode(kdf.derive(key_material = userArchivePassword.encode('utf-8')))
-
-            fernet = Fernet(key)
-            
-            # Read the raw tar data, encrypt it, and overwrite the file
-            with open(outputPath, 'rb') as originalFile:
-
-                raw_data = originalFile.read()
-                
-            encrypted_data = fernet.encrypt(raw_data)
-            
-            with open(outputPath, 'wb') as encryptedFile:
-
-                encryptedFile.write(encrypted_data)
+                tarArchiveFolder.add(
+                    sourcePath,
+                    arcname=os.path.basename(sourcePath),
+                    filter=lambda info: None if info.issym() or info.islnk() else info,
+                )
 
      return json.dumps(
          obj = [
@@ -142,17 +113,11 @@ def ZzCompressor(
         outputPath : str    
     ) -> str:
 
-    if not outputPath.endswith('.7z'):
-
-        outputPath += '.7z'
-
     useEncryption, userArchivePassword = extractPasswordData(
         passwordProtectedObject = passwordProtected
     )
 
     archivePassword = userArchivePassword if useEncryption else None
-
-    outputPath = validatePathLastName(outputPath = outputPath, outputName = outputName)
 
     with py7zr.SevenZipFile(file = outputPath, mode = "w", password = archivePassword) as py7zArchiveFile:
 
@@ -162,11 +127,19 @@ def ZzCompressor(
 
                 baseDirectory = os.path.dirname(sourcePath)
 
-                for root, _, files in os.walk(sourcePath):
+                for root, directories, files in os.walk(sourcePath, followlinks = False):
+
+                    directories[:] = [
+                        name for name in directories
+                        if not os.path.islink(os.path.join(root, name))
+                    ]
 
                     for file in files:
 
                         fullPath = os.path.join(root, file)
+
+                        if os.path.islink(fullPath):
+                            continue
 
                         relative_path = os.path.relpath(path = fullPath, start = baseDirectory)
 
@@ -195,10 +168,6 @@ def rarCompressor(
         outputPath : str    
     ) -> str:
 
-    if not outputPath.endswith(".rar"):
-
-        outputPath += ".rar"
-
     useEncryption, userArchivePassword = extractPasswordData(
         passwordProtectedObject = passwordProtected
     )
@@ -217,11 +186,17 @@ def rarCompressor(
         cmd.append(outputPath)
         cmd.extend(absoluteSources)
 
-        process = subprocess.run(cmd, check = False, capture_output = True, text = True)
+        process = subprocess.run(
+            cmd,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
 
         if process.returncode != 0:
 
-            logger.exception(f"RAR Generation failure: {process.stderr}")
+            logger.error("RAR generation failed: %s", process.stderr[:2_000])
 
             return json.dumps(
                 obj = [
@@ -250,27 +225,14 @@ def rarCompressor(
     
     else:
 
-        logger.exception("AI Agent Failed To Create .rar")
-
-        logger.info("AI Agent Create .zip Because He Is Failed To Create .rar")
-
-        zipCompressor(
-            sources                 =       sources,
-            outputName              =       outputName,
-            outputPath              =       outputPath,
-            passwordProtected       =       passwordProtected
-        )
-
         return json.dumps(
-            obj = [
-                {
-                    "Status": "Archive Created",
-                    "Archive Path": str(object = outputPath),
-                    "Archive Name": outputName,
-                    "Format": ".7z",
-                    "Source Path To Create Archive": sources,
-                    "Note": ".rar Archive Created Is Failed But Tool Use Save Way And Create The .zip Archive"
-                }
-            ], indent = 4
+            obj=[{
+                "Status": "Failed To Create Archive",
+                "Reason Why It's Failed": "RAR engine is not installed.",
+                "Archive Path": outputPath,
+                "Archive Name": outputName,
+                "Format": ".rar",
+            }],
+            indent=4,
         )
     

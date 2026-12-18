@@ -5,7 +5,10 @@ from langchain_mistralai import ChatMistralAI
 from langchain_ollama import ChatOllama
 
 from source.config.configs import getGeminiAPIKey, getMistralAPIKey, getOpenAIAPIKey
-from source.config.toolConfigurations.providerConfig import PROVIDER_OLLAMA_BASE_URL
+from source.config.toolConfigurations.providerConfig import (
+    PROVIDER_OLLAMA_BASE_URL,
+    openaiModelSupportsTemperature,
+)
 from source.provider.llmTemperatures import llmTemperature
 from source.provider.models import models
 
@@ -39,9 +42,9 @@ class llmProviders:
     def createOllamaLLMProvider(temperature : float = llmTemperature, model_name : str = "qwen3:8b"):
 
         ollamaLLMProvider = ChatOllama(
-            model=model_name,
-            temperature=temperature,
-            base_url=PROVIDER_OLLAMA_BASE_URL,
+            model = model_name,
+            temperature = temperature,
+            base_url = PROVIDER_OLLAMA_BASE_URL,
         )
 
         return ollamaLLMProvider
@@ -52,7 +55,7 @@ class llmProviders:
         temperature : float = llmTemperature,
         model_name : str = "mistral-small-latest"
     ):
-        
+
         mistralLLMProvider = ChatMistralAI(
             model = model_name,
             api_key = getMistralAPIKey(),
@@ -63,26 +66,35 @@ class llmProviders:
 
     @staticmethod
     def createOpenAILLMProvider(temperature : float = llmTemperature, model_name : str | None = None):
-        
+
         api_key = getOpenAIAPIKey()
-        
+
         if not api_key:
-            
+
             raise ValueError("OPENAI_API_KEY is required to use the OpenAI provider.")
-        
+
         try:
-            
+
             from langchain_openai import ChatOpenAI
         
         except ImportError as error:
-            
+
             raise RuntimeError(
                 "OpenAI support is missing. Install the backend requirements and restart Galaxy."
             ) from error
-        
+
         selected_model = model_name or models["OpenAI"][0]
+
+        provider_kwargs = {
+            "model" : selected_model,
+            "api_key" : api_key,
+        }
         
-        return ChatOpenAI(model = selected_model, api_key = api_key, temperature = temperature)
+        if openaiModelSupportsTemperature(selected_model):
+            
+            provider_kwargs["temperature"] = temperature
+
+        return ChatOpenAI(**provider_kwargs)
 
     @staticmethod
     def createLLMProvider(
@@ -121,10 +133,10 @@ class llmProviders:
             )
 
         if normalizedProvider in ("openai", "chatopenai"):
-            
+
             return llmProviders.createOpenAILLMProvider(
-                temperature = temperature,
                 model_name = model_name,
+                temperature = temperature,
             )
 
         raise ValueError(f"Unsupported LLM provider: {provider_name}")
@@ -133,6 +145,18 @@ class llmProviders:
                                      llmProvider,
                                      newTemperature : float = llmTemperature) -> dict[str,
                                                                                      str | bool]:
+
+        if llmProvider.__class__.__name__ == "ChatOpenAI":
+            
+            model_name = getattr(llmProvider, "model_name", "")
+            
+            if model_name and not openaiModelSupportsTemperature(model_name):
+                
+                return {
+                    "Success" : False,
+                    "Error" : "temperature_not_supported",
+                    "Message" : f"Model '{model_name}' uses fixed sampling defaults and does not accept a temperature setting.",
+                }
 
         if hasattr(llmProvider, "temperature"):
 
@@ -151,7 +175,7 @@ class llmProviders:
     class TemplateLLMs:
 
         try:
-            
+
             geminiLLMProvider = (
                 ChatGoogleGenerativeAI(
                     model = models["Gemini"][1],
@@ -161,25 +185,25 @@ class llmProviders:
             )
         
         except Exception:
-            
+
             geminiLLMProvider = None
 
         try:
-            
+
             # Ollama Provider
             ollamaLLMProvider = ChatOllama(
-                model=models["Ollama"][0],
-                temperature=llmTemperature,
-                base_url=PROVIDER_OLLAMA_BASE_URL,
+                model = models["Ollama"][0],
+                temperature = llmTemperature,
+                base_url = PROVIDER_OLLAMA_BASE_URL,
             )
         
         except Exception:
-            
+
             ollamaLLMProvider = None
 
         # Mistral Provider IMPORTANT NOTE: Please Add Your "MISTRAL_API_KEY" In Enviorment
         try:
-            
+
             mistralLLMProvider = (
                 ChatMistralAI(
                     model = models["Mistral"][0],
@@ -189,22 +213,28 @@ class llmProviders:
             )
         
         except Exception:
-            
+
             mistralLLMProvider = None
 
         try:
-            
+
             from langchain_openai import ChatOpenAI
 
+            templateOpenAIModel = models["OpenAI"][0]
+            
+            templateOpenAIArguments = {
+                "model" : templateOpenAIModel,
+                "api_key" : getOpenAIAPIKey(),
+            }
+            
+            if openaiModelSupportsTemperature(templateOpenAIModel):
+                
+                templateOpenAIArguments["temperature"] = llmTemperature
+
             openaiLLMProvider = (
-                ChatOpenAI(
-                    model = models["OpenAI"][0],
-                    api_key = getOpenAIAPIKey(),
-                    temperature = llmTemperature,
-                )
-                if getOpenAIAPIKey() else None
+                ChatOpenAI(**templateOpenAIArguments) if getOpenAIAPIKey() else None
             )
         
         except Exception:
-            
+
             openaiLLMProvider = None

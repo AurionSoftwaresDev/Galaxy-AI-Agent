@@ -74,7 +74,7 @@ models = {
 | **Google Gemini** | `ChatGoogleGenerativeAI` | `gemini-3.5-flash`<br/>`gemini-3.6-flash`<br/>`gemini-3.8-flash` *(Default when `GOOGLE_API_KEY` is set)* | `GOOGLE_API_KEY` in `.env` ([Get / Copy Key](https://aistudio.google.com/app/apikey)) |
 | **Local Ollama** | `ChatOllama` | `qwen3:8b` | Local Ollama daemon running on default port (`11434`) ([Download](https://ollama.com/download)) |
 | **Mistral AI** | `ChatMistralAI` | `mistral-small-latest` | `MISTRAL_API_KEY` in `.env` ([Get / Copy Key](https://console.mistral.ai/api-keys/)) |
-| **OpenAI** | `ChatOpenAI` | Configured by `GALAXY_OPENAI_MODELS` (default `gpt-6-luna`) | `OPENAI_API_KEY` in `.env` ([Create API Key](https://platform.openai.com/api-keys)); install backend requirements |
+| **OpenAI** | `ChatOpenAI` | Configured by `GALAXY_OPENAI_MODELS` (default `gpt-6-luna`). Models listed in `GALAXY_OPENAI_MODELS_WITHOUT_TEMPERATURE` omit the sampling parameter. | `OPENAI_API_KEY` in `.env` ([Create API Key](https://platform.openai.com/api-keys)); install backend requirements |
 
 ---
 

@@ -1,75 +1,97 @@
-import io
 import json
 from pathlib import Path
 
+from source.config.toolConfigurations.fileSystemConfig import FILESYSTEM_READ_MAX_BYTES
 from source.tools.filesystemSafety import ensure_allowed_path
 from source.utils.logger import logger
 
 
-def readFile(filePath: str, fileName: str) -> str:
+def _result(status : str, **details : object) -> str:
+    
+    return json.dumps(
+        {
+            "success" : status == "read",
+            "status" : status,
+            **details
+        },
+        ensure_ascii = False,
+        indent = 2,
+    )
 
+
+def readFile(filePath : str, fileName : str) -> str:
+    
     logger.info("AI Agent Called read_file Tool...")
 
-    path = Path(filePath)
+    try:
+        
+        fullPath = ensure_allowed_path(Path(filePath) / fileName)
     
-    fullPath = ensure_allowed_path(path / fileName)
+    except (PermissionError, OSError, ValueError, TypeError) as error:
+        
+        return _result("path_not_allowed", error = str(error))
 
     try:
+        
+        if not fullPath.is_file():
+            
+            return _result("not_a_file", path = str(fullPath))
 
-        if fullPath.stat().st_size > 1_048_576:
-            return json.dumps({"Status": "File Too Large", "File Path": str(fullPath), "Maximum Bytes": 1_048_576})
+        if fullPath.stat().st_size > FILESYSTEM_READ_MAX_BYTES:
+            
+            return _result(
+                "file_too_large",
+                path = str(fullPath),
+                maximum_bytes = FILESYSTEM_READ_MAX_BYTES,
+            )
 
-        logger.info(
-            f'AI Agent Reading "{fileName}" File At: "{fullPath}"'
-        )
+        logger.info('AI Agent Reading "%s" File At: "%s"', fileName, fullPath)
 
-        stringBuffer = io.StringIO()
+        # Read one byte beyond the limit so a file that grows after stat is
+        # still rejected without allocating an unbounded buffer.
+        with fullPath.open("rb") as file:
+            
+            content = file.read(FILESYSTEM_READ_MAX_BYTES + 1)
 
-        with open(fullPath, "r", encoding="utf-8") as file:
+        if len(content) > FILESYSTEM_READ_MAX_BYTES:
+            
+            return _result(
+                "file_too_large",
+                path = str(fullPath),
+                maximum_bytes = FILESYSTEM_READ_MAX_BYTES,
+            )
 
-            while chunk := file.read(64 * 1024):
-
-                stringBuffer.write(chunk)
-
-        fileContent = stringBuffer.getvalue()
-
-        stringBuffer.close()
-
-        logger.info(f'AI Agent Successfully Read File At :  "{fullPath}"')
-
+        fileContent = content.decode("utf-8")
+        
+        logger.info('AI Agent Successfully Read File At: "%s"', fullPath)
+        
+        # Preserve the established plain-text success contract for the agent.
         return fileContent
-
+    
     except FileNotFoundError:
-
-        logger.info(f'AI Agent Can\'t Read File Because File Not Found At: "{fullPath}"')
-
-        return json.dumps(
-            [
-                {
-                    "Status": "File Not Found",
-                    "Directory Path": str(path),
-                    "File Path": str(fullPath),
-                    "File Content": ""
-                }
-            ],
-            indent = 4
-        )
-
+        
+        return _result("file_not_found", path = str(fullPath))
+    
     except UnicodeDecodeError:
-
-        logger.error(
-            f'AI Agent Can\'t Read File Because The File Encoding '
-            f'Is Not UTF-8: "{fullPath}"'
-        )
-
-        return json.dumps(
-            [
-                {
-                    "Status": "Unsupported File Encoding",
-                    "Directory Path": str(path),
-                    "File Path": str(fullPath),
-                    "File Content": ""
-                }
-            ],
-            indent = 4
-        )
+        
+        logger.warning("File is not UTF-8 text: %s", fullPath)
+        
+        return _result("unsupported_encoding", path = str(fullPath))
+    
+    except PermissionError as error:
+        
+        logger.warning("File read permission denied: %s", fullPath)
+        
+        return _result("permission_denied", path = str(fullPath), error = str(error))
+    
+    except OSError as error:
+        
+        logger.exception("File read failed: %s", fullPath)
+        
+        return _result("filesystem_error", path = str(fullPath), error = str(error))
+    
+    except Exception as error:
+        
+        logger.exception("Unexpected file read error")
+        
+        return _result("unexpected_error", error = type(error).__name__)
