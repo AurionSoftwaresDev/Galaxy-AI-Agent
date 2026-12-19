@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:geolocator/geolocator.dart';
 
 class SavedWeatherLocation {
@@ -25,54 +22,11 @@ class SavedWeatherLocation {
       );
 
   Map<String, dynamic> toJson() => {
-        'mode': mode,
-        if (query != null) 'query': query,
-        if (latitude != null) 'latitude': latitude,
-        if (longitude != null) 'longitude': longitude,
-      };
-}
-
-class WeatherLocationStore {
-  Future<SavedWeatherLocation?> load() async {
-    try {
-      final file = await _file();
-      if (!await file.exists()) return null;
-      final decoded = jsonDecode(await file.readAsString());
-      if (decoded is! Map<String, dynamic>) return null;
-      return SavedWeatherLocation.fromJson(decoded);
-    } on FileSystemException {
-      return null;
-    } on FormatException {
-      return null;
-    }
-  }
-
-  Future<void> save(SavedWeatherLocation location) async {
-    final file = await _file();
-    await file.parent.create(recursive: true);
-    await file.writeAsString(jsonEncode(location.toJson()), flush: true);
-  }
-
-  Future<File> _file() async {
-    final environment = Platform.environment;
-    final home = environment['USERPROFILE'] ?? environment['HOME'];
-    final root = Platform.isWindows
-        ? environment['APPDATA']
-        : Platform.isMacOS
-            ? (home == null
-                ? null
-                : '$home${Platform.pathSeparator}Library${Platform.pathSeparator}Application Support')
-            : environment['XDG_CONFIG_HOME'] ??
-                (home == null ? null : '$home${Platform.pathSeparator}.config');
-    if (root == null || root.isEmpty) {
-      throw const FileSystemException(
-        'Could not locate the user configuration directory.',
-      );
-    }
-    return File(
-      '$root${Platform.pathSeparator}Galaxy AI Agent${Platform.pathSeparator}.galaxy${Platform.pathSeparator}server${Platform.pathSeparator}databases${Platform.pathSeparator}weather-location.json',
-    );
-  }
+    'mode': mode,
+    if (query != null) 'query': query,
+    if (latitude != null) 'latitude': latitude,
+    if (longitude != null) 'longitude': longitude,
+  };
 }
 
 class DeviceWeatherLocation {
@@ -95,7 +49,7 @@ class DeviceWeatherLocation {
     }
     if (permission == LocationPermission.deniedForever) {
       throw const WeatherLocationException(
-        'Location permission is blocked. Allow it in Windows Privacy settings or search for a city.',
+        'Location permission is blocked. Allow it in your system privacy settings or search for a city.',
         permissionDenied: true,
       );
     }
@@ -103,7 +57,7 @@ class DeviceWeatherLocation {
     return Geolocator.getCurrentPosition(
       locationSettings: const LocationSettings(
         accuracy: LocationAccuracy.medium,
-        timeLimit: Duration(seconds: 20),
+        timeLimit: Duration(seconds: 12),
       ),
     );
   }

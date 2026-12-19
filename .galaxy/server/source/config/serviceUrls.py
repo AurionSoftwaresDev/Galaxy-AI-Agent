@@ -13,6 +13,8 @@ GOOGLE_CALENDAR_API_BASE_URL : str = "https://www.googleapis.com/calendar/v3"
 GEMINI_MODELS_API_URL : str = "https://generativelanguage.googleapis.com/v1beta/models"
 OPENAI_MODELS_API_URL : str = "https://api.openai.com/v1/models"
 MISTRAL_MODELS_API_URL : str = "https://api.mistral.ai/v1/models"
+GROQ_MODELS_API_URL : str = "https://api.groq.com/openai/v1/models"
+DEEPSEEK_MODELS_API_URL : str = "https://api.deepseek.com/models"
 
 DUCKDUCKGO_HTML_SEARCH_URL : str = "https://html.duckduckgo.com/html/"
 

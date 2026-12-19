@@ -29,9 +29,9 @@ graph TB
     subgraph Agent_Layer["LangChain Agentic Runtime"]
         AgentCore["Agent Executor (createNewAgent)"]
         SystemPrompt["System Prompt (prompts/systemPrompt.py)"]
-        LLMProvider["Active LLM Model (Gemini / Ollama / Mistral / OpenAI)"]
+        LLMProvider["Active LLM Model (Gemini / Ollama / Mistral / OpenAI / Groq / DeepSeek)"]
         ModelSwitcher["Model Switcher & Quota Watcher (modelChangeDialog)"]
-        ToolRegistry["Tool Registry (41 Agent Tools)"]
+        ToolRegistry["Tool Registry (46 Agent Tools)"]
         SecurityLayer["PermissionManager (Flutter WebSocket / Terminal approval)"]
         BrowserBridge["Browser Feature Controller (browser.py)"]
         MapBridge["MapLibre GL JS Bridge (mapContextShared)"]
@@ -168,12 +168,24 @@ sequenceDiagram
 
 ---
 
+## Speech subsystem layout
+
+Speech entry orchestration remains in `source/speech/speechSession.py`. Recognition is grouped under `source/speech/asr/`, shared speech state/configuration under `source/speech/core/`, and TTS is split by responsibility:
+
+- `source/speech/tts/ttsProviders.py` is the compatibility/runtime facade used by routes and existing callers; provider selection, fallback and usage admission are coordinated here.
+- `source/speech/tts/providers/` contains the focused audio playback, Kokoro, ElevenLabs, Ollama Phonon, operating-system voice adapters, and platform voice scripts.
+- ASR language labels, default UI choices, and the Hinglish recognition prompt are data in `source/config/speechLanguageConfig.py`; `source/speech/asr/speechLanguages.py` handles supported-language discovery and saved preference I/O. This keeps the expandable language map out of the runtime module.
+- `providerStatus.py`, `providerState.py`, and `providerErrors.py` own readiness probes, preference/usage persistence, and provider-specific error metadata.
+- `source/models/serverModels/Speech/` contains the provider result model. Provider URLs, defaults, model/voice catalogs and limits stay in `source/config/ttsConfigurations.py`; persistent paths stay in `source/config/databasePaths.py`.
+
+Weather location is persisted by the backend at `.galaxy/server/databases/weather-location.json`; `WEATHER_LOCATION_PATH` is the single path constant, while weather service endpoints and request limits live in `source/config/toolConfigurations/weatherTravelConfig.py`.
+
 ## 4. SQLite Database Schemas
 
 Galaxy AI Agent utilizes dual local SQLite databases to balance unpartitioned CLI memory with structured multi-session chat history.
 
 ### Database 1: `memory.db` (Flat Continuous Agent Memory)
-Located at: `.galaxy/server/databases/memory/memory.db`
+Located at: `.galaxy/server/databases/memory.db`
 
 ```sql
 CREATE TABLE messages (
@@ -185,7 +197,7 @@ CREATE TABLE messages (
 ```
 
 ### Database 2: `chats.db` (Multi-Session Structured Store)
-Located at: `.galaxy/server/databases/memory/chats.db`
+Located at: `.galaxy/server/databases/chats.db`
 
 ```sql
 CREATE TABLE IF NOT EXISTS chats (
@@ -221,6 +233,6 @@ CREATE INDEX IF NOT EXISTS idx_messages_chat_id ON messages(chat_id);
 ## 🔗 Cross-Document Reference
 - [Configuration Guide](configuration.md) — Database file paths and logging conventions
 - [API Reference](api.md) — REST endpoints and WebSocket protocol
-- [Tools Reference](tools.md) — All 41 native tools and security permissions
+- [Tools Reference](tools.md) — All 46 native tools and security permissions
 - [Custom Browser Guide](browser.md) — Galaxy Browser architecture
 - [CLI Reference](cli.md) — Command-line interface and keyboard shortcuts

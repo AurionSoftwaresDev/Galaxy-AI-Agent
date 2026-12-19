@@ -4,5 +4,10 @@ DATABASES_ROOT_PATH : Path = Path(__file__).resolve().parents[2] / "databases"
 
 MEMORY_STORE_PATH : Path = DATABASES_ROOT_PATH / "memory.db"
 CHAT_STORE_PATH : Path = DATABASES_ROOT_PATH / "chats.db"
+WEATHER_LOCATION_PATH : Path = DATABASES_ROOT_PATH / "weather-location.json"
+SPEECH_LANGUAGE_PREFERENCES_PATH : Path = DATABASES_ROOT_PATH / "speech_preferences.json"
+SPEECH_MODELS_PATH : Path = DATABASES_ROOT_PATH / "speech_models"
+TTS_PREFERENCES_PATH : Path = DATABASES_ROOT_PATH / "tts_preferences.json"
+TTS_USAGE_PATH : Path = DATABASES_ROOT_PATH / "tts_usage.json"
 
 CACHE_STORE_PATH : Path = Path(__file__).resolve().parents[2] / "cache"

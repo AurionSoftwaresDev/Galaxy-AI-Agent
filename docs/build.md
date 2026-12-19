@@ -117,7 +117,7 @@ Execute the built applications directly from `build/`:
 
 ### Workspace themes
 
-The Flutter client includes a **Style Studio** workspace section with the original Galaxy theme, Ice Blue Neon, Solar Yellow Neon, and custom accent/background controls. Theme choices preview live while the app is open; the current selection resets to Galaxy Default after restarting the client.
+The Flutter client includes **Style Studio** under **Settings → Appearance** with the original Galaxy theme, Ice Blue Neon, Solar Yellow Neon, and custom accent/background controls. Theme choices preview live while the app is open; the current selection resets to Galaxy Default after restarting the client.
 
 **Linux / macOS:**
 ```bash

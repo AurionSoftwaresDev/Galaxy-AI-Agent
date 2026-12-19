@@ -33,7 +33,7 @@ Verifies that the FastAPI server daemon and agent runtime are active and healthy
 
 ## 3. Desktop dashboard endpoints
 
-These loopback-only routes provide the Flutter dashboard with system usage, bounded recent logs, a weather snapshot, and an allowlisted environment-variable editor. Environment reads return only variable names and configured booleans; values are never returned. Log results are limited to the latest 200 lines and redact common credential patterns. Environment updates are restricted to known Galaxy provider/mail/calendar keys and require an explicit save action in the desktop UI. Restart the backend after edits because integrations read some settings at startup.
+These loopback-only routes provide the Flutter dashboard with system usage, backend-discovered tool metadata, bounded recent logs, weather and speech preferences, and an allowlisted environment-variable editor. Environment reads return only variable names and configured booleans; values are never returned. Log results are limited to the latest 200 lines and redact common credential patterns. Environment updates are restricted to known Galaxy provider/mail/calendar keys and require an explicit save action in the desktop UI. Restart the backend after edits because integrations read some settings at startup.
 
 - `GET /system/usage`: per-core and total CPU load, processor name/core counts/frequency, RAM totals and use, the system volume's capacity/use, OS/version/architecture/hostname/uptime/process count, GPU telemetry when supported, Galaxy process RAM/thread count, and network totals/rates/interfaces/IP addresses. It does not enumerate other mounted drives.
 - `GET /system/tools`: current native and discovered MCP tool names, descriptions, categories, and input schemas, sourced from the running backend registry.
@@ -50,9 +50,11 @@ These loopback-only routes provide the Flutter dashboard with system usage, boun
 - `GET /system/logs?source=agent|server&limit=100`: latest bounded agent/server log lines.
 - `GET /system/environment`: configuration groups and configured/not-configured status.
 - `PUT /system/environment`: body `{"name":"TOMTOM_TRAFFIC_API_KEY","value":"…"}`; allowlisted only, writes `.galaxy/server/.env`, returns no value.
+- `GET /system/weather/location`: loads the saved weather-location preference from the backend database directory.
+- `PUT /system/weather/location`: saves the selected city or device coordinates as `.galaxy/server/databases/weather-location.json`; the Flutter client does not own the persistent JSON file.
 - `GET /system/weather?location=Delhi`: accepts a city/place or a `latitude,longitude` pair from device location. Returns resolved location; current temperature, humidity, apparent temperature, weather code, wind, precipitation, pressure, visibility, and UV; hourly forecast arrays for temperature, apparent temperature, humidity, rain probability, weather code, wind and UV; up to three daily forecast rows with high/low, precipitation probability, sunrise and sunset; and current air-quality index/pollutants. Weather variables/endpoints are configured in `source/config/toolConfigurations/weatherTravelConfig.py` and fetched by the existing Open-Meteo integration.
 
-The environment editor is for desktop-local configuration. Do not expose these routes through a public reverse proxy.
+The weather-location preference is stored by the backend at `.galaxy/server/databases/weather-location.json`; the desktop sends the selected city/coordinates to the routes above. The environment editor is for desktop-local configuration. Do not expose these routes through a public reverse proxy.
 
 ## 4. Agent Execution Endpoints
 
@@ -279,7 +281,7 @@ Loads all historical messages for a specific chat ID.
       "id": 2,
       "chat_id": 2,
       "role": "assistant",
-      "content": "All 41 agent tools and the custom Galaxy Browser are active.",
+      "content": "All 46 agent tools and the custom Galaxy Browser are active.",
       "created_at": "2026-12-03 04:35:15"
     }
   ]
@@ -326,13 +328,12 @@ Permanently deletes a chat session and all associated messages via cascading for
 Endpoints for inspecting and hot-swapping LLM providers and models at runtime.
 
 ### `GET /settings/avaliable-providers`
-Returns a list of supported and configured LLM providers.
+Returns the provider names registered by the running backend. Credentials and account model availability are reported separately by readiness and discovery endpoints.
 
 - **Response**: `200 OK`
 ```json
 {
-  "Status": 200,
-  "providers": ["Gemini", "Ollama", "Mistral", "OpenAI"]
+  "Avaliable Providers": ["Gemini", "Ollama", "Mistral", "OpenAI", "Groq", "DeepSeek"]
 }
 ```
 
@@ -352,19 +353,30 @@ Lists available model names across all providers.
   "Models By Provider": {
     "Gemini": ["gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.8-flash"],
     "Mistral": ["mistral-small-latest"],
-    "Ollama": ["qwen3:8b"]
+    "Ollama": ["qwen3:8b"],
+    "OpenAI": ["gpt-6-luna"],
+    "Groq": [],
+    "DeepSeek": []
   }
 }
 ```
 
 ### `GET /settings/provider-readiness`
-Returns configuration/package readiness for Gemini, Mistral, OpenAI, and Ollama. It never returns credential values and does not send probe requests to hosted providers. It checks the configured Ollama server's `/api/tags` endpoint (bounded by a two-second timeout) and reports locally installed models.
+Returns configuration/package readiness for Gemini, Mistral, OpenAI, Groq, DeepSeek, and Ollama. It never returns credential values and does not send probe requests to hosted providers. It checks the configured Ollama server's `/api/tags` endpoint (bounded by a two-second timeout) and reports locally installed models.
 
 - **Response**: `200 OK`; includes `configured`, `package_installed` or `reachable`, model lists, and a note clarifying that hosted API health was not checked.
 - Set `OLLAMA_BASE_URL` if Ollama is not listening at the default `http://localhost:11434`.
 
 ### `GET /settings/discover-models`
-Queries each configured provider's read-only model-list endpoint and returns account-visible IDs; it does not update the active model or selectable-model configuration. Requires the corresponding provider API key, except for local Ollama. Requests have an 8-second timeout and 1 MB response limit. Model visibility does not guarantee that a model supports LangChain tool calling.
+Queries each configured provider's read-only model-list endpoint and returns account-visible IDs; it does not update the active model or selectable-model configuration. Requires the corresponding provider API key, except for local Ollama. Requests have an 8-second timeout and 1 MB response limit. Model visibility does not guarantee that a model supports LangChain tool calling. The response includes provider-specific model IDs and the currently active provider/model.
+
+### `POST /settings/ollama/models/pull`
+Starts a user-requested model pull from the configured local Ollama host. The request model ID is validated; the response uses HTTP `202 Accepted` and includes a job ID. Progress is streamed by Ollama and summarized by the backend.
+
+### `GET /settings/ollama/models/pull/{job_id}`
+Polls a pull job for its state, status text, and progress percentage when Ollama reports byte totals. Jobs are held in memory and are lost if the backend restarts; an unknown job ID returns `404`.
+
+See [LLM Provider Management](llm-provider-management.md#local-ollama-model-downloads) for the desktop workflow and [Configuration](configuration.md#llm-provider-credentials-reference) for provider credentials.
 
 ### `PATCH /settings/change-agent-provider`
 Dynamically changes the active LLM provider and optional target model.
@@ -447,6 +459,9 @@ Signals the server to cleanly terminate its process tree via PID lookup.
 ---
 
 ## 🔗 Cross-Document Reference
+- [Desktop UI Guide](desktop-ui.md) — Weather location, tool catalog, and provider screens
+- [LLM Provider Management](llm-provider-management.md) — Dynamic model discovery and Ollama downloads
+- [Configuration Guide](configuration.md) — API keys, saved paths, and speech setup
 - [Architecture Guide](architecture.md) — FastAPI ASGI and Uvicorn process structure
 - [Configuration Guide](configuration.md) — Configuring server port and base URL
 - [Tools Reference](tools.md) — Catalog of tools invoked through `/agent/generate` and `/ws/assistant`

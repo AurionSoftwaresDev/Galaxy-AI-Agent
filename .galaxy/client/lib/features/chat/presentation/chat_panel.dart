@@ -4,9 +4,7 @@ import '../../../theme/galaxy_theme.dart';
 
 import '../../../models/assistant_state.dart';
 import '../models/chat_message.dart';
-import '../models/generated_image.dart';
 import 'components/chat_composer.dart';
-import 'components/chat_image_gallery.dart';
 import 'components/chat_messages_view.dart';
 import 'components/chat_session_drawer.dart';
 
@@ -28,11 +26,8 @@ class ChatPanel extends StatefulWidget {
   final List<Map<String, dynamic>> chatSessions;
   final int? currentChatId;
   final String currentChatTitle;
-
-  /// Base address for loading image artifacts produced by this chat's backend.
   final String imageBaseUrl;
-  final List<GeneratedImage> generatedImages;
-  final Future<void> Function()? onRefreshImages;
+
   final Future<void> Function([String? title])? onCreateChat;
   final Future<void> Function(int chatId, String title)? onSelectChat;
   final Future<bool> Function(int chatId, String newTitle)? onRenameChat;
@@ -51,8 +46,6 @@ class ChatPanel extends StatefulWidget {
     this.currentChatId,
     this.currentChatTitle = 'Untitled Chat',
     this.imageBaseUrl = 'http://127.0.0.1:8000',
-    this.generatedImages = const [],
-    this.onRefreshImages,
     this.onCreateChat,
     this.onSelectChat,
     this.onRenameChat,
@@ -69,52 +62,6 @@ class _ChatPanelState extends State<ChatPanel> {
   final FocusNode _inputFocusNode = FocusNode();
   final TextEditingController _searchController = TextEditingController();
   bool _isDrawerOpen = false;
-  bool _showImages = false;
-
-  /// Renders one compact navigation choice for the panel sections.
-  Widget _buildSectionTab(
-    String label,
-    IconData icon,
-    bool isSelected,
-    VoidCallback onTap,
-  ) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(7),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? const Color(0xFF0E7490).withValues(alpha: 0.2)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(7),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 13,
-              color: isSelected
-                  ? const Color(0xFF22D3EE)
-                  : const Color(0xFF64748B),
-            ),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: isSelected
-                    ? const Color(0xFFBAF3FA)
-                    : const Color(0xFF94A3B8),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   @override
   void initState() {
@@ -144,7 +91,8 @@ class _ChatPanelState extends State<ChatPanel> {
   void didUpdateWidget(covariant ChatPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     final addedMessage = widget.messages.length != oldWidget.messages.length;
-    final lastMessageChanged = widget.messages.isNotEmpty &&
+    final lastMessageChanged =
+        widget.messages.isNotEmpty &&
         oldWidget.messages.isNotEmpty &&
         widget.messages.last.content != oldWidget.messages.last.content;
 
@@ -550,206 +498,173 @@ class _ChatPanelState extends State<ChatPanel> {
             ),
           ),
 
-          // Switch between the conversation and the saved image library.
+          // 1.5 Sub-Bar for Active Conversation & Quick Controls
           Container(
-            height: 42,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Color(0xFF1E293B))),
+              color: Color(0xFF080C16),
+              border: Border(
+                bottom: BorderSide(color: Color(0xFF1E293B), width: 1),
+              ),
             ),
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _buildSectionTab(
-                  'Chat',
-                  Icons.chat_bubble_outline,
-                  !_showImages,
-                  () => setState(() => _showImages = false),
-                ),
-                const SizedBox(width: 8),
-                _buildSectionTab(
-                  'Generated Images ${widget.generatedImages.isEmpty ? '' : '(${widget.generatedImages.length})'}',
-                  Icons.photo_library_outlined,
-                  _showImages,
-                  () {
+                // Active Chat Pill
+                InkWell(
+                  onTap: () {
                     setState(() {
-                      _showImages = true;
-                      _isDrawerOpen = false;
+                      _isDrawerOpen = !_isDrawerOpen;
                     });
-                    widget.onRefreshImages?.call();
                   },
+                  borderRadius: BorderRadius.circular(7),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _isDrawerOpen
+                          ? const Color(0xFF0E7490).withValues(alpha: 0.28)
+                          : const Color(0xFF0F172A).withValues(alpha: 0.85),
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(
+                        color: _isDrawerOpen
+                            ? const Color(0xFF06B6D4).withValues(alpha: 0.7)
+                            : const Color(0xFF334155).withValues(alpha: 0.8),
+                      ),
+                    ),
+                    constraints: const BoxConstraints(maxWidth: 175),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF06B6D4),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            widget.currentChatTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500,
+                              color: Color(0xFFF1F5F9),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          _isDrawerOpen
+                              ? Icons.keyboard_arrow_up_rounded
+                              : Icons.keyboard_arrow_down_rounded,
+                          size: 14,
+                          color: _isDrawerOpen
+                              ? const Color(0xFF22D3EE)
+                              : const Color(0xFF94A3B8),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                // Quick action buttons (New, Rename, Delete)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    InkWell(
+                      onTap: _showCreateChatDialog,
+                      borderRadius: BorderRadius.circular(6),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF06B6D4)
+                              .withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: const Color(0xFF06B6D4)
+                                .withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.add_rounded,
+                              size: 12,
+                              color: Color(0xFF22D3EE),
+                            ),
+                            SizedBox(width: 3),
+                            Text(
+                              'New',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF22D3EE),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      onPressed: () {
+                        if (widget.currentChatId != null) {
+                          _showRenameChatDialog(
+                            widget.currentChatId!,
+                            widget.currentChatTitle,
+                          );
+                        }
+                      },
+                      tooltip: 'Rename active chat',
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        size: 14,
+                        color: Color(0xFF94A3B8),
+                      ),
+                      constraints: const BoxConstraints(
+                        minWidth: 26,
+                        minHeight: 26,
+                      ),
+                      padding: EdgeInsets.zero,
+                    ),
+                    IconButton(
+                      onPressed: () {
+                        if (widget.currentChatId != null) {
+                          _showDeleteChatDialog(
+                            widget.currentChatId!,
+                            widget.currentChatTitle,
+                          );
+                        }
+                      },
+                      tooltip: 'Delete active chat',
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        size: 14,
+                        color: Color(0xFF94A3B8),
+                      ),
+                      constraints: const BoxConstraints(
+                        minWidth: 26,
+                        minHeight: 26,
+                      ),
+                      padding: EdgeInsets.zero,
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
 
-          // 1.5 Sub-Bar for Active Conversation & Quick Controls
-          if (!_showImages)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              decoration: const BoxDecoration(
-                color: Color(0xFF080C16),
-                border: Border(
-                  bottom: BorderSide(color: Color(0xFF1E293B), width: 1),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  // Active Chat Pill
-                  InkWell(
-                    onTap: () {
-                      setState(() {
-                        _isDrawerOpen = !_isDrawerOpen;
-                      });
-                    },
-                    borderRadius: BorderRadius.circular(7),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _isDrawerOpen
-                            ? const Color(0xFF0E7490).withValues(alpha: 0.28)
-                            : const Color(0xFF0F172A).withValues(alpha: 0.85),
-                        borderRadius: BorderRadius.circular(7),
-                        border: Border.all(
-                          color: _isDrawerOpen
-                              ? const Color(0xFF06B6D4).withValues(alpha: 0.7)
-                              : const Color(0xFF334155).withValues(alpha: 0.8),
-                        ),
-                      ),
-                      constraints: const BoxConstraints(maxWidth: 175),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF06B6D4),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              widget.currentChatTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w500,
-                                color: Color(0xFFF1F5F9),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(
-                            _isDrawerOpen
-                                ? Icons.keyboard_arrow_up_rounded
-                                : Icons.keyboard_arrow_down_rounded,
-                            size: 14,
-                            color: _isDrawerOpen
-                                ? const Color(0xFF22D3EE)
-                                : const Color(0xFF94A3B8),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  // Quick action buttons (New, Rename, Delete)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      InkWell(
-                        onTap: _showCreateChatDialog,
-                        borderRadius: BorderRadius.circular(6),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color:
-                                const Color(0xFF06B6D4).withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: const Color(0xFF06B6D4)
-                                  .withValues(alpha: 0.35),
-                            ),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.add_rounded,
-                                size: 12,
-                                color: Color(0xFF22D3EE),
-                              ),
-                              SizedBox(width: 3),
-                              Text(
-                                'New',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w500,
-                                  color: Color(0xFF22D3EE),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      IconButton(
-                        onPressed: () {
-                          if (widget.currentChatId != null) {
-                            _showRenameChatDialog(
-                              widget.currentChatId!,
-                              widget.currentChatTitle,
-                            );
-                          }
-                        },
-                        tooltip: 'Rename active chat',
-                        icon: const Icon(
-                          Icons.edit_outlined,
-                          size: 14,
-                          color: Color(0xFF94A3B8),
-                        ),
-                        constraints: const BoxConstraints(
-                          minWidth: 26,
-                          minHeight: 26,
-                        ),
-                        padding: EdgeInsets.zero,
-                      ),
-                      IconButton(
-                        onPressed: () {
-                          if (widget.currentChatId != null) {
-                            _showDeleteChatDialog(
-                              widget.currentChatId!,
-                              widget.currentChatTitle,
-                            );
-                          }
-                        },
-                        tooltip: 'Delete active chat',
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          size: 14,
-                          color: Color(0xFF94A3B8),
-                        ),
-                        constraints: const BoxConstraints(
-                          minWidth: 26,
-                          minHeight: 26,
-                        ),
-                        padding: EdgeInsets.zero,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-
-          if (!_showImages && _isDrawerOpen)
+          if (_isDrawerOpen)
             ChatSessionDrawer(
               sessions: widget.chatSessions,
               currentChatId: widget.currentChatId,
@@ -761,34 +676,25 @@ class _ChatPanelState extends State<ChatPanel> {
               onCloseDrawer: () => setState(() => _isDrawerOpen = false),
             ),
 
-          if (_showImages)
-            Expanded(
-              child: ChatImageGallery(
-                images: widget.generatedImages,
-                imageBaseUrl: widget.imageBaseUrl,
-                onRefreshImages: widget.onRefreshImages,
-              ),
-            )
-          else
-            Expanded(
-              child: ChatMessagesView(
-                messages: widget.messages,
-                scrollController: _scrollController,
-                imageBaseUrl: widget.imageBaseUrl,
-                onSelectPrompt: widget.onSendMessage,
-              ),
+          Expanded(
+            child: ChatMessagesView(
+              messages: widget.messages,
+              scrollController: _scrollController,
+              imageBaseUrl: widget.imageBaseUrl,
+              onSelectPrompt: widget.onSendMessage,
             ),
+          ),
 
           // 3. Bottom Composer Input Bar (Auto-expanding with mathematical height scaling)
-          if (!_showImages)
-            ChatComposer(
-              inputController: _inputController,
-              inputFocusNode: _inputFocusNode,
-              onSubmit: _handleSubmit,
-              onCancel: widget.onInterrupt,
-              isGenerating: widget.assistantState == AssistantState.thinking ||
-                  widget.messages.any((message) => message.isStreaming),
-            ),
+          ChatComposer(
+            inputController: _inputController,
+            inputFocusNode: _inputFocusNode,
+            onSubmit: _handleSubmit,
+            onCancel: widget.onInterrupt,
+            isGenerating:
+                widget.assistantState == AssistantState.thinking ||
+                widget.messages.any((message) => message.isStreaming),
+          ),
         ],
       ),
     );

@@ -11,6 +11,21 @@ import 'backend_client.dart';
 part 'http_websocket_backend_client/chat_api.dart';
 part 'http_websocket_backend_client/settings_api.dart';
 
+String _canonicalProviderName(String name) => switch (name.trim()) {
+  'ChatGoogleGenerativeAI' => 'Gemini',
+  'ChatOllama' => 'Ollama',
+  'ChatMistralAI' => 'Mistral',
+  'ChatOpenAI' => 'OpenAI',
+  'GroqChatOpenAI' => 'Groq',
+  'DeepSeekChatOpenAI' => 'DeepSeek',
+  _ => name.trim(),
+};
+
+String _normalizedResponseKey(Object? key) => key
+    .toString()
+    .toLowerCase()
+    .replaceAll(RegExp(r'[^a-z0-9]'), '');
+
 /// Production HTTP + WebSocket implementation wired to the exact routes in `backend/`:
 /// - `GET /health`
 /// - `WS /ws/assistant`
@@ -278,10 +293,33 @@ class HttpWebSocketBackendClient
 
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);
-        if (decoded is Map<String, dynamic>) {
-          final list = decoded['Avaliable Providers'];
-          if (list is List) {
-            return list.whereType<String>().toList();
+        if (decoded is Map) {
+          Object? list;
+          for (final entry in decoded.entries) {
+            if (_normalizedResponseKey(entry.key) == 'availableproviders' ||
+                _normalizedResponseKey(entry.key) == 'avaliableproviders' ||
+                _normalizedResponseKey(entry.key) == 'providers') {
+              list = entry.value;
+              break;
+            }
+          }
+          if (list is Iterable) {
+            final providers = <String>{};
+            for (final item in list) {
+              if (item is String && item.trim().isNotEmpty) {
+                providers.add(_canonicalProviderName(item));
+              }
+            }
+            return providers.toList();
+          }
+          // Some backend builds expose providers as a map keyed by name.
+          if (list is Map) {
+            final providers = <String>{};
+            for (final key in list.keys) {
+              final name = _canonicalProviderName(key.toString());
+              if (name.isNotEmpty) providers.add(name);
+            }
+            return providers.toList();
           }
         }
       }
@@ -312,6 +350,58 @@ class HttpWebSocketBackendClient
       // Return empty list cleanly on error
     }
     return const [];
+  }
+
+  @override
+  Future<Map<String, List<String>>> fetchAvailableModelsByProvider() async {
+    if (_isDisposed) return const {};
+    try {
+      final response = await _httpClient
+          .get(_config.availableModelsUri)
+          .timeout(_config.connectionTimeout);
+      if (response.statusCode != 200) return const {};
+      final decoded = jsonDecode(response.body);
+      Object? grouped;
+      if (decoded is Map) {
+        for (final entry in decoded.entries) {
+          if (_normalizedResponseKey(entry.key) == 'modelsbyprovider') {
+            grouped = entry.value;
+            break;
+          }
+        }
+      }
+      if (grouped is! Map) return const {};
+      final result = <String, List<String>>{};
+      for (final entry in grouped.entries) {
+        if (entry.value is! Iterable) continue;
+        final provider = _canonicalProviderName(entry.key.toString());
+        final names = (entry.value as Iterable)
+            .whereType<String>()
+            .map((model) => model.trim())
+            .where((model) => model.isNotEmpty)
+            .toSet()
+            .toList();
+        if (provider.isNotEmpty) result[provider] = names;
+      }
+      return result;
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>?> discoverProviderModels() async {
+    if (_isDisposed) return null;
+    try {
+      final response = await _httpClient
+          .get(_config.discoverModelsUri)
+          .timeout(_config.requestTimeout);
+      if (response.statusCode != 200) return null;
+      final decoded = jsonDecode(response.body);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
@@ -377,8 +467,33 @@ class HttpWebSocketBackendClient
       _getDashboardJson(_config.systemEnvironmentUri);
 
   @override
+  Future<Map<String, dynamic>?> fetchToolCatalog() =>
+      _getDashboardJson(_config.systemToolsUri);
+
+  @override
   Future<Map<String, dynamic>?> fetchWeather(String location) =>
       _getDashboardJson(_config.systemWeatherUri(location));
+
+  @override
+  Future<Map<String, dynamic>?> fetchWeatherLocation() =>
+      _getDashboardJson(_config.systemWeatherLocationUri);
+
+  @override
+  Future<bool> saveWeatherLocation(Map<String, dynamic> location) async {
+    if (_isDisposed) return false;
+    try {
+      final response = await _httpClient
+          .put(
+            _config.systemWeatherLocationUri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode(location),
+          )
+          .timeout(_config.requestTimeout);
+      return response.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   Future<bool> updateEnvironmentValue(String name, String value) async {
@@ -432,9 +547,7 @@ class HttpWebSocketBackendClient
       _getDashboardJson(_config.systemSpeechPreferencesUri);
 
   @override
-  Future<Map<String, dynamic>?> updateSpeechPreferences(
-    String language,
-  ) async {
+  Future<Map<String, dynamic>?> updateSpeechPreferences(String language) async {
     if (_isDisposed) return null;
     try {
       final response = await _httpClient

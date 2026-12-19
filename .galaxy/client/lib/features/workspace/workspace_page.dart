@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../chat/models/generated_image.dart';
 import '../../models/assistant_state.dart';
 import '../../theme/galaxy_theme.dart';
-import 'style_studio_page.dart';
+import '../../state/assistant_controller.dart';
+import 'generated_images_page.dart';
+import 'llm_providers_page.dart';
+import 'tools_catalog_page.dart';
 import 'weather_page.dart';
 import 'workspace_section.dart';
 import 'voice_tts_page.dart';
@@ -17,6 +21,11 @@ class WorkspacePage extends StatefulWidget {
   final Map<String, dynamic>? systemUsage;
   final Map<String, dynamic>? systemLogs;
   final Map<String, dynamic>? environmentStatus;
+  final Map<String, dynamic>? toolCatalog;
+  final List<GeneratedImage> generatedImages;
+  final String imageBaseUrl;
+  final Future<void> Function() onRefreshImages;
+  final Future<void> Function() onRefreshToolCatalog;
   final Map<String, dynamic>? weatherSnapshot;
   final Map<String, dynamic>? ttsStatus;
   final Future<void> Function() onRefreshTts;
@@ -25,10 +34,13 @@ class WorkspacePage extends StatefulWidget {
   final Future<void> Function(String) onRunPrompt;
   final VoidCallback onReconnect;
   final Future<void> Function(String) onRefreshWeather;
+  final Future<Map<String, dynamic>?> Function() onLoadWeatherLocation;
+  final Future<bool> Function(Map<String, dynamic>) onSaveWeatherLocation;
   final Future<void> Function(String source) onRefreshLogs;
   final Future<bool> Function(String name, String value) onUpdateEnvironment;
   final Future<void> Function() onRefreshEnvironment;
   final GalaxyThemeController themeController;
+  final AssistantController assistantController;
 
   const WorkspacePage({
     super.key,
@@ -41,6 +53,11 @@ class WorkspacePage extends StatefulWidget {
     required this.systemUsage,
     required this.systemLogs,
     required this.environmentStatus,
+    required this.toolCatalog,
+    required this.generatedImages,
+    required this.imageBaseUrl,
+    required this.onRefreshImages,
+    required this.onRefreshToolCatalog,
     required this.weatherSnapshot,
     required this.ttsStatus,
     required this.onRefreshTts,
@@ -49,10 +66,13 @@ class WorkspacePage extends StatefulWidget {
     required this.onRunPrompt,
     required this.onReconnect,
     required this.onRefreshWeather,
+    required this.onLoadWeatherLocation,
+    required this.onSaveWeatherLocation,
     required this.onRefreshLogs,
     required this.onUpdateEnvironment,
     required this.onRefreshEnvironment,
     required this.themeController,
+    required this.assistantController,
   });
 
   @override
@@ -103,10 +123,19 @@ class _WorkspacePageState extends State<WorkspacePage> {
     });
   }
 
+  bool get _sectionOwnsScrollableViewport => switch (widget.section) {
+    WorkspaceSection.tools ||
+    WorkspaceSection.images ||
+    WorkspaceSection.weather ||
+    WorkspaceSection.llmProviders => true,
+    _ => false,
+  };
+
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 1080;
     final palette = Theme.of(context).extension<GalaxyPalette>()!;
+    final pagePadding = EdgeInsets.all(wide ? 32 : 18);
     return Container(
       decoration: BoxDecoration(
         gradient: RadialGradient(
@@ -116,12 +145,36 @@ class _WorkspacePageState extends State<WorkspacePage> {
         ),
       ),
       child: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(wide ? 32 : 18),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1120),
-            child: _content(context, wide),
-          ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final content = _content(context, wide);
+            if (_sectionOwnsScrollableViewport) {
+              // These pages contain Expanded/ListView children, so they need a
+              // finite viewport and must not be placed inside a scroll view.
+              return Padding(
+                padding: pagePadding,
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: SizedBox(
+                    width: (constraints.maxWidth - pagePadding.horizontal)
+                        .clamp(0.0, 1120.0)
+                        .toDouble(),
+                    height: (constraints.maxHeight - pagePadding.vertical)
+                        .clamp(0.0, double.infinity)
+                        .toDouble(),
+                    child: content,
+                  ),
+                ),
+              );
+            }
+            return SingleChildScrollView(
+              padding: pagePadding,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1120),
+                child: content,
+              ),
+            );
+          },
         ),
       ),
     );
@@ -197,28 +250,23 @@ class _WorkspacePageState extends State<WorkspacePage> {
           ],
         );
       case WorkspaceSection.tools:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _heading(
-              'Tool launcher',
-              'Choose a task; Galaxy will select the relevant backend tools.',
-            ),
-            const SizedBox(height: 24),
-            _actionGrid(wide),
-            const SizedBox(height: 18),
-            _liveCard(
-              'Approvals stay enabled',
-              'Actions that need permission will open Galaxy’s existing approval dialog.',
-              Icons.verified_user_rounded,
-              const Color(0xFF34D399),
-            ),
-          ],
+        return ToolsCatalogPage(
+          catalog: widget.toolCatalog,
+          connection: widget.connection,
+          onRefresh: widget.onRefreshToolCatalog,
+        );
+      case WorkspaceSection.images:
+        return GeneratedImagesPage(
+          images: widget.generatedImages,
+          imageBaseUrl: widget.imageBaseUrl,
+          onRefresh: widget.onRefreshImages,
         );
       case WorkspaceSection.weather:
         return WeatherPage(
           snapshot: widget.weatherSnapshot,
           onRefresh: widget.onRefreshWeather,
+          onLoadLocation: widget.onLoadWeatherLocation,
+          onSaveLocation: widget.onSaveWeatherLocation,
         );
       case WorkspaceSection.environment:
         return Column(
@@ -322,8 +370,8 @@ class _WorkspacePageState extends State<WorkspacePage> {
           onSaveSettings: widget.onSaveTtsSettings,
           onSaveElevenLabsKey: widget.onSaveElevenLabsKey,
         );
-      case WorkspaceSection.styleStudio:
-        return StyleStudioPage(controller: widget.themeController);
+      case WorkspaceSection.llmProviders:
+        return LlmProvidersPage(controller: widget.assistantController);
     }
   }
 

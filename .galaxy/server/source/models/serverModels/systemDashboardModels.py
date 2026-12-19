@@ -1,5 +1,7 @@
 """Request models for local desktop dashboard routes."""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -13,6 +15,17 @@ class EnvironmentValueUpdate(BaseModel):
 class MCPDiscoveryRequest(BaseModel):
 
     server_name : str = Field(min_length = 1, max_length = 80, pattern = r"^[A-Za-z0-9_-]+$")
+
+
+class WeatherLocationPreferenceUpdate(BaseModel):
+
+    mode : Literal["device", "place", "denied"]
+
+    query : str | None = Field(default = None, max_length = 120)
+
+    latitude : float | None = Field(default = None, ge = -90, le = 90)
+
+    longitude : float | None = Field(default = None, ge = -180, le = 180)
 
 
 class SpeechSynthesisRequest(BaseModel):

@@ -44,6 +44,15 @@ class BackendConfig {
   Uri get availableModelsUri =>
       Uri.parse('$_normalizedBase/settings/avaliable-models');
 
+  /// `GET /settings/discover-models` -> account-visible models by provider.
+  Uri get discoverModelsUri =>
+      Uri.parse('$_normalizedBase/settings/discover-models');
+
+  Uri get ollamaPullUri =>
+      Uri.parse('$_normalizedBase/settings/ollama/models/pull');
+  Uri ollamaPullStatusUri(String id) =>
+      Uri.parse('$_normalizedBase/settings/ollama/models/pull/$id');
+
   /// `PATCH /settings/change-agent-temperature` -> body `{"temperature": 0.2}`
   Uri get changeTemperatureUri =>
       Uri.parse('$_normalizedBase/settings/change-agent-temperature');
@@ -83,6 +92,7 @@ class BackendConfig {
   Uri get systemLogsUri => Uri.parse('$_normalizedBase/system/logs');
   Uri get systemEnvironmentUri =>
       Uri.parse('$_normalizedBase/system/environment');
+  Uri get systemToolsUri => Uri.parse('$_normalizedBase/system/tools');
   Uri get systemSpeechTranscribeUri =>
       Uri.parse('$_normalizedBase/system/speech/transcribe');
   Uri get systemSpeechPreferencesUri =>
@@ -97,6 +107,8 @@ class BackendConfig {
   Uri systemWeatherUri(String location) =>
       Uri.parse('$_normalizedBase/system/weather')
           .replace(queryParameters: {'location': location});
+  Uri get systemWeatherLocationUri =>
+      Uri.parse('$_normalizedBase/system/weather/location');
 
   BackendConfig copyWith({
     String? baseUrl,

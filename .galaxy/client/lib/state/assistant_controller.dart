@@ -27,6 +27,7 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
   Map<String, dynamic>? _systemUsage;
   Map<String, dynamic>? _systemLogs;
   Map<String, dynamic>? _environmentStatus;
+  Map<String, dynamic>? _toolCatalog;
   Map<String, dynamic>? _weatherSnapshot;
   Map<String, dynamic>? _ttsStatus;
   String _speechLanguage = 'hinglish';
@@ -80,6 +81,7 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
   Map<String, dynamic>? get systemUsage => _systemUsage;
   Map<String, dynamic>? get systemLogs => _systemLogs;
   Map<String, dynamic>? get environmentStatus => _environmentStatus;
+  Map<String, dynamic>? get toolCatalog => _toolCatalog;
   Map<String, dynamic>? get weatherSnapshot => _weatherSnapshot;
   String get dashboardLogSource => _dashboardLogSource;
   Map<String, dynamic>? get ttsStatus => _ttsStatus;
@@ -124,10 +126,21 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
     notifyListeners();
   }
 
+  Future<void> refreshToolCatalog() async {
+    _toolCatalog = await _backendClient.fetchToolCatalog() ?? _toolCatalog;
+    notifyListeners();
+  }
+
   Future<void> refreshWeather(String location) async {
     _weatherSnapshot = await _backendClient.fetchWeather(location);
     notifyListeners();
   }
+
+  Future<Map<String, dynamic>?> fetchWeatherLocation() =>
+      _backendClient.fetchWeatherLocation();
+
+  Future<bool> saveWeatherLocation(Map<String, dynamic> location) =>
+      _backendClient.saveWeatherLocation(location);
 
   Future<void> refreshTtsStatus() async {
     _ttsStatus = await _backendClient.fetchTtsStatus() ?? _ttsStatus;
@@ -216,35 +229,142 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
     }
   }
 
-  /// Fetches `/settings/avaliable-providers` and `/settings/avaliable-models` from the backend.
-  Future<void> refreshAgentSettings() async {
-    final results = await Future.wait([
-      _backendClient.fetchAvailableProviders(),
-      _backendClient.fetchAvailableModels(),
-    ]);
+  /// Loads configured providers from the grouped `/settings/avaliable-models` catalog.
+  Future<void> refreshAgentSettings({bool discoverModels = false}) async {
+    // Start both catalog requests together. Keep the provider list independent
+    // from the model list because providers with no preconfigured models (for
+    // example Groq and DeepSeek) are still valid choices after discovery.
+    final providersFuture = _backendClient.fetchAvailableProviders();
+    final modelsFuture = _backendClient.fetchAvailableModelsByProvider();
+    final listedProviders = await providersFuture;
+    final fetchedModels = await modelsFuture;
 
-    final providers = results[0];
-    final models = results[1];
+    final providers = <String>{
+      ...listedProviders,
+      ...fetchedModels.keys,
+    }.toList();
+    final models = <String, List<String>>{
+      for (final entry in fetchedModels.entries)
+        entry.key: [...entry.value],
+    };
+
+    // Preserve a previously loaded catalog during a temporary endpoint or
+    // parsing failure rather than replacing the page with an empty state.
+    if (providers.isEmpty) providers.addAll(_settings.availableProviders);
+    if (models.isEmpty) {
+      for (final entry in _settings.availableModelsByProvider.entries) {
+        models[entry.key] = [...entry.value];
+      }
+    }
 
     _settings = _settings.copyWith(
       availableProviders: providers,
-      availableModels: models,
+      availableModelsByProvider: models,
+      modelDiscoveryStatuses: const {},
       activeProvider:
           _settings.activeProvider ??
           (providers.isNotEmpty ? providers.first : null),
     );
     notifyListeners();
+    if (discoverModels) await refreshDiscoveredAgentModels();
   }
 
-  /// Updates the active LLM provider via `PATCH /settings/change-agent-provider`.
-  Future<bool> changeProvider(String providerName) async {
-    final ok = await _backendClient.changeAgentProvider(providerName);
+  /// Reads account-visible models for each configured LLM provider.
+  Future<void> refreshDiscoveredAgentModels() async {
+    final result = await _backendClient.discoverProviderModels();
+    if (result == null) return;
+
+    final modelsByProvider = <String, List<String>>{
+      for (final entry in _settings.availableModelsByProvider.entries)
+        entry.key: [...entry.value],
+    };
+    final discoveryStatuses = <String, String>{};
+    final providerNames = <String>{..._settings.availableProviders};
+    final discovered = result['providers'];
+    if (discovered is Map) {
+      for (final entry in discovered.entries) {
+        if (entry.key is! String || entry.value is! Map) continue;
+        final provider = switch (entry.key as String) {
+          'ChatGoogleGenerativeAI' => 'Gemini',
+          'ChatOllama' => 'Ollama',
+          'ChatMistralAI' => 'Mistral',
+          'ChatOpenAI' => 'OpenAI',
+          'GroqChatOpenAI' => 'Groq',
+          'DeepSeekChatOpenAI' => 'DeepSeek',
+          final name => name.trim(),
+        };
+        if (provider.isEmpty) continue;
+        providerNames.add(provider);
+        final providerResult = Map<String, dynamic>.from(entry.value as Map);
+        discoveryStatuses[provider] = providerResult['success'] == true
+            ? 'available'
+            : '${providerResult['status'] ?? 'unavailable'}';
+        if (providerResult['success'] != true) continue;
+        final listed = (providerResult['models'] as List? ?? const [])
+            .whereType<Map>()
+            .map((model) => model['id']?.toString() ?? '')
+            .where((model) => model.isNotEmpty);
+        final combined = {
+          ...listed,
+          ...(modelsByProvider[provider] ?? const <String>[]),
+        };
+        modelsByProvider[provider] = combined.toList();
+      }
+    }
+
+    final activeProviderValue = result['active_provider']?.toString();
+    final activeProvider = switch (activeProviderValue) {
+      'ChatGoogleGenerativeAI' => 'Gemini',
+      'ChatOllama' => 'Ollama',
+      'ChatMistralAI' => 'Mistral',
+      'ChatOpenAI' => 'OpenAI',
+      'GroqChatOpenAI' => 'Groq',
+      'DeepSeekChatOpenAI' => 'DeepSeek',
+      _ => activeProviderValue,
+    };
+    final activeModel = result['active_model']?.toString();
+    if (activeProvider != null &&
+        activeModel != null &&
+        activeModel.isNotEmpty) {
+      providerNames.add(activeProvider);
+      final activeModels = modelsByProvider.putIfAbsent(
+        activeProvider,
+        () => <String>[],
+      );
+      if (!activeModels.contains(activeModel))
+        activeModels.insert(0, activeModel);
+    }
+    _settings = _settings.copyWith(
+      availableProviders: providerNames.toList(),
+      availableModelsByProvider: modelsByProvider,
+      modelDiscoveryStatuses: discoveryStatuses,
+      activeProvider: activeProvider,
+      activeModel: activeModel,
+    );
+    notifyListeners();
+  }
+
+  /// Updates the active LLM provider and optional model.
+  Future<bool> changeProvider(String providerName, {String? modelName}) async {
+    final ok = await _backendClient.changeAgentProvider(
+      providerName,
+      modelName: modelName,
+    );
     if (ok) {
-      _settings = _settings.copyWith(activeProvider: providerName);
+      _settings = _settings.copyWith(
+        activeProvider: providerName,
+        activeModel: modelName,
+      );
       notifyListeners();
     }
     return ok;
   }
+
+  Future<Map<String, dynamic>?> startOllamaModelPull(String model) =>
+      _backendClient.startOllamaModelPull(model);
+
+  Future<Map<String, dynamic>?> getOllamaModelPull(String jobId) =>
+      _backendClient.getOllamaModelPull(jobId);
 
   /// Updates the LLM temperature via `PATCH /settings/change-agent-temperature`.
   Future<bool> changeTemperature(double newTemperature) async {
@@ -409,8 +529,9 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
       _chatController.completeAssistantTurn();
     }
 
-    final stopPlayback =
-        wasSpeaking ? _backendClient.stopSpeechResponse() : null;
+    final stopPlayback = wasSpeaking
+        ? _backendClient.stopSpeechResponse()
+        : null;
     _activeTool = null;
 
     if (_connectionStatus == ConnectionStatus.offline) {

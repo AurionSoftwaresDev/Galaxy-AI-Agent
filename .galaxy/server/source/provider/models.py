@@ -1,27 +1,32 @@
 import os
 
 models = {
-    "Gemini": [
+    "Gemini" : [
         # Gemini Model
-        "gemini-3.5-flash", # My Debugging Model Or gemini-3.6-flash Main Model
+        "gemini-3.5-flash",  # My Debugging Model Or gemini-3.6-flash Main Model
         "gemini-3.6-flash",
-        "gemini-3.8-flash",  # Just Testing Speed
+        "gemini-3.8-flash",
     ],
-    "Mistral": [
+    "Mistral" : [
         # Mistral Model
-        "mistral-small-latest"
+        "mistral-small-latest",
     ],
-    "Ollama": [
+    "Ollama" : [
         # Ollama Model
-        "qwen3:8b"
+        "qwen3:8b",
     ],
-    "OpenAI": [
+    "OpenAI" : [
         model.strip()
         for model in os.getenv(
-            key = "GALAXY_OPENAI_MODELS", 
-            default = "gpt-6-luna"
-        ).split(",")
-        
+        key = "GALAXY_OPENAI_MODELS",
+        default = "gpt-6-luna",
+    ).split(
+        ",",
+    )
         if model.strip()
-    ] or ["gpt-6-luna"],
+    ] or [
+        "gpt-6-luna",
+    ],
+    "Groq" : [],
+    "DeepSeek" : [],
 }

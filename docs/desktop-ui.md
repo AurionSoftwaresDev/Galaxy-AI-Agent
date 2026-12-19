@@ -1,12 +1,14 @@
 # Desktop UI Guide
 
+> **Galaxy AI Documentation Hub**: [🏠 Root README / Master Index](../README.md) • [📂 Docs Directory](./)
+
 Last updated: 2026-12-19
 
 This guide describes the current Flutter desktop workspace and how to use its main screens. Backend route and payload details are documented separately in the [API guide](api.md).
 
 ## Workspace layout
 
-The desktop workspace has a left navigation rail, a central workspace, and an optional Chat panel. The left rail can collapse to icons or expand to show labels. It contains **Overview**, **Tools**, **Weather**, **Environment**, **Activity**, **Voice**, **Voice & TTS**, **Style Studio**, **Chat**, and **Settings**. Chat opens as a separate panel; when the window is too narrow for side-by-side panels, Chat takes over the workspace area.
+The desktop workspace has a left navigation rail, a central workspace, and an optional Chat panel. The left rail can collapse to icons or expand to show labels; Galaxy’s bundled brand logo remains at the top in both modes, with the “Galaxy AI” wordmark shown when expanded. It contains **Overview**, **Tools**, **Images**, **Weather**, **Environment**, **Activity**, **Voice**, **Voice & TTS**, and **LLM Providers**. Chat and Settings are available from the rail. Style Studio is under **Settings → Appearance**. Chat opens as a separate panel; when the window is too narrow for side-by-side panels, Chat takes over the workspace area.
 
 At narrower window sizes the navigation rail becomes compact automatically. The Chat panel can be resized by dragging its divider when there is enough room for both panels. The app keeps the existing Galaxy branding and the desktop voice controls.
 
@@ -18,11 +20,11 @@ Overview summarizes the backend connection, assistant state, and chat message co
 
 ### Tools
 
-- Tools contains the task launcher and approval guidance. Quick actions start common tool-backed tasks; the agent continues to choose and call the backend tools through its existing approval flow.
+Tools is a searchable catalog, not a duplicate quick-action launcher. It shows backend-provided tool names, category badges, descriptions, input schemas, and response information. Search and category filters narrow the list; expanding a tool reveals formatted schema and output details. The overview and chat retain their own quick actions.
 
 ### Weather
 
-Weather has its own sidebar page and location search. The first time it opens, the app asks the operating system for location permission and loads the device location when allowed. It remembers the selected device coordinates or manually searched city in a local JSON file at `%APPDATA%/Galaxy AI Agent/weather-location.json` on Windows. If permission is denied, city search remains available; the location button lets the user retry. The responsive page presents current conditions in an animated hero, an hourly temperature trend, daily forecast cards, weather details, AQI and pollutant readings, and a sunrise/sunset arc. Values come from the backend's Open-Meteo snapshot. The screen follows the selected Galaxy theme. Device location uses the Flutter Geolocator plugin; the Windows runner supports it with Flutter 3.44 or newer.
+Weather has its own sidebar page and location search. The first time it opens, the app asks the operating system for location permission and loads the device location when allowed. It remembers the selected device coordinates or manually searched city through the backend `PUT /system/weather/location` route. The JSON preference is stored at `.galaxy/server/databases/weather-location.json` (see [API guide](api.md#3-desktop-dashboard-endpoints) and [Configuration guide](configuration.md#3-sqlite-database-configuration)). If permission is denied, city search remains available; the location button lets the user retry. The responsive page presents current conditions in an animated hero, an hourly temperature trend, daily forecast cards, weather details, AQI and pollutant readings, and a sunrise/sunset arc. Values come from the backend's Open-Meteo snapshot. The screen follows the selected Galaxy theme. Device location uses the Flutter Geolocator plugin; the Windows runner supports it with Flutter 3.44 or newer.
 
 ### Environment
 
@@ -40,9 +42,9 @@ Open **Settings → Speech recognition language** to choose **Auto**, **Hinglish
 
 Transcription uses the backend's local Faster-Whisper model over a loopback-only route. It does not require an API key or send recorded audio to a hosted speech service. Speech model downloads are disabled by default. If the configured model is not installed locally, follow the setup details for `SPEECH_ALLOW_MODEL_DOWNLOAD` and `SPEECH_ASR_MODEL` in the [Configuration guide](configuration.md#voice-input-and-speech-model). Agent responses use the provider selected in **Voice & TTS**; Markdown code blocks and links are omitted or simplified in spoken output. This separate sidebar section lets you inspect provider readiness and monthly use, choose Kokoro, Ollama Phonon, ElevenLabs, or system voice, choose voices/models, set fallback order and monthly limits, and store an ElevenLabs key without showing it back. ElevenLabs is disabled on the app's Free tier; Premium cloud use has app-enforced character and estimated spending caps. If a provider is unavailable or reaches its cap, the backend tries the selected fallbacks and ends with the system voice. Chat remains a separate panel that can be opened from the navigation rail; it supports conversation history and formatted assistant responses, including readable code and tree blocks. Provider setup and cost caveats are in the [Configuration guide](configuration.md#independent-text-to-speech-providers).
 
-### Style Studio
+### Images, LLM providers, and appearance
 
-Style Studio offers **Galaxy Default**, **Ice Blue Neon**, **Solar Yellow Neon**, and custom accent/background controls. Changes preview live across the workspace. The current selection is in-memory and resets to Galaxy Default after restarting the client.
+**Images** is a dedicated sidebar page for generated images. **LLM Providers** is a dedicated page for current provider/model selection and Ollama model downloads; its provider cards use the bundled provider marks. **Voice & TTS** uses bundled Kokoro, ElevenLabs, Ollama Phonon, system voice, and Galaxy app logos with a contrast backplate for transparent/dark marks. Details are in [LLM Provider Management](llm-provider-management.md). **Style Studio** is now inside **Settings → Appearance**. It offers **Galaxy Default**, **Ice Blue Neon**, **Solar Yellow Neon**, and custom accent/background controls. Changes preview live across the workspace. Theme controls preview across the workspace; available presets and persistence behavior are controlled by the current desktop theme controller.
 
 ## UI implementation references
 
@@ -50,7 +52,9 @@ Style Studio offers **Galaxy Default**, **Ice Blue Neon**, **Solar Yellow Neon**
 - Sidebar: `.galaxy/client/lib/features/workspace/workspace_sidebar.dart`
 - Workspace screens: `.galaxy/client/lib/features/workspace/workspace_page.dart`
 - Weather dashboard: `.galaxy/client/lib/features/workspace/weather_page.dart`
-- Theme presets and controls: `.galaxy/client/lib/features/workspace/style_studio_page.dart`
+- Settings dialog and Appearance section: `.galaxy/client/lib/features/settings/presentation/settings_dialog.dart`
+- Style Studio controls: `.galaxy/client/lib/features/workspace/style_studio_page.dart`
+- LLM provider page: `.galaxy/client/lib/features/workspace/llm_providers_page.dart`
 - Theme palette: `.galaxy/client/lib/theme/galaxy_theme.dart`
 
-For installation, running, and packaging the desktop app, see the [Build & Packaging guide](build.md).
+For speech language and navigation-state details, see [Voice Language & Sidebar Behavior](voice-language-ui.md). For installation, running, and packaging the desktop app, see the [Build & Packaging guide](build.md).

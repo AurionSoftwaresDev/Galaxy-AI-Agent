@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -10,11 +9,15 @@ import 'services/weather_location_service.dart';
 class WeatherPage extends StatefulWidget {
   final Map<String, dynamic>? snapshot;
   final Future<void> Function(String location) onRefresh;
+  final Future<Map<String, dynamic>?> Function() onLoadLocation;
+  final Future<bool> Function(Map<String, dynamic>) onSaveLocation;
 
   const WeatherPage({
     super.key,
     required this.snapshot,
     required this.onRefresh,
+    required this.onLoadLocation,
+    required this.onSaveLocation,
   });
 
   @override
@@ -25,7 +28,6 @@ class _WeatherPageState extends State<WeatherPage>
     with SingleTickerProviderStateMixin {
   late final TextEditingController _locationController;
   late final AnimationController _ambientController;
-  final WeatherLocationStore _locationStore = WeatherLocationStore();
   final DeviceWeatherLocation _deviceWeatherLocation = DeviceWeatherLocation();
   bool _loading = false;
   bool _locationLoading = false;
@@ -73,31 +75,26 @@ class _WeatherPageState extends State<WeatherPage>
     final enteredLocation = _locationController.text.trim();
     final usingDeviceLocation =
         enteredLocation == 'Current location' && _deviceCoordinateQuery != null;
-    final place =
-        usingDeviceLocation ? _deviceCoordinateQuery! : enteredLocation;
+    final place = usingDeviceLocation
+        ? _deviceCoordinateQuery!
+        : enteredLocation;
     if (place.isEmpty || _loading || _locationLoading) return;
     setState(() => _loading = true);
     try {
-      try {
-        await _locationStore.save(
-          SavedWeatherLocation(
-            mode: usingDeviceLocation ? 'device' : 'place',
-            query: place,
-            latitude: usingDeviceLocation ? _deviceLatitude : null,
-            longitude: usingDeviceLocation ? _deviceLongitude : null,
-          ),
+      final saved = await widget.onSaveLocation(
+        SavedWeatherLocation(
+          mode: usingDeviceLocation ? 'device' : 'place',
+          query: place,
+          latitude: usingDeviceLocation ? _deviceLatitude : null,
+          longitude: usingDeviceLocation ? _deviceLongitude : null,
+        ).toJson(),
+      );
+      if (mounted) {
+        setState(
+          () => _locationMessage = saved
+              ? 'Saved this location on the backend.'
+              : 'Could not save the location preference on the backend.',
         );
-        if (mounted) {
-          setState(
-            () => _locationMessage = 'Saved this location on this device.',
-          );
-        }
-      } on FileSystemException {
-        if (mounted) {
-          setState(
-            () => _locationMessage = 'Could not save the location preference.',
-          );
-        }
       }
       await widget.onRefresh(place);
     } finally {
@@ -107,17 +104,49 @@ class _WeatherPageState extends State<WeatherPage>
 
   Future<void> _initializeLocation() async {
     try {
-      final saved = await _locationStore.load();
+      final response = await widget.onLoadLocation();
       if (!mounted) return;
+      final rawLocation = response?['location'];
+      final saved = rawLocation is Map
+          ? SavedWeatherLocation.fromJson(
+              Map<String, dynamic>.from(rawLocation),
+            )
+          : null;
       if (saved?.mode == 'place' && (saved?.query?.isNotEmpty ?? false)) {
         _locationController.text = saved!.query!;
+        setState(
+          () =>
+              _locationMessage = 'Loaded your saved location from the backend.',
+        );
         await widget.onRefresh(saved.query!);
         return;
       }
+      if (saved?.mode == 'device') {
+        final query =
+            saved?.query ??
+            (saved?.latitude != null && saved?.longitude != null
+                ? '${saved!.latitude!.toStringAsFixed(5)},${saved.longitude!.toStringAsFixed(5)}'
+                : null);
+        if (query != null && query.isNotEmpty) {
+          _deviceCoordinateQuery = query;
+          _deviceLatitude = saved?.latitude;
+          _deviceLongitude = saved?.longitude;
+          _locationController.text = 'Current location';
+          setState(() {
+            _loading = true;
+            _locationMessage = 'Using your saved device location.';
+          });
+          try {
+            await widget.onRefresh(query);
+          } finally {
+            if (mounted) setState(() => _loading = false);
+          }
+          return;
+        }
+      }
       if (saved?.mode == 'denied') {
         setState(
-          () => _locationMessage =
-              'Location permission is off. Tap the location button to try again, or search for a city.',
+          () => _locationMessage = 'Location permission is off. Tap the location button to try again, or search for a city.',
         );
         return;
       }
@@ -148,28 +177,29 @@ class _WeatherPageState extends State<WeatherPage>
       _deviceCoordinateQuery = query;
       _deviceLatitude = latitude;
       _deviceLongitude = longitude;
-      try {
-        await _locationStore.save(
-          SavedWeatherLocation(
-            mode: 'device',
-            query: query,
-            latitude: latitude,
-            longitude: longitude,
-          ),
-        );
-      } catch (_) {
-        // Weather still works for this session if local preference storage fails.
-      }
+      final saved = await widget.onSaveLocation(
+        SavedWeatherLocation(
+          mode: 'device',
+          query: query,
+          latitude: latitude,
+          longitude: longitude,
+        ).toJson(),
+      );
       if (!mounted) return;
       _locationController.text = 'Current location';
       await widget.onRefresh(query);
-      if (mounted)
-        setState(() => _locationMessage = 'Using your device location.');
+      if (mounted) {
+        setState(
+          () => _locationMessage = saved
+              ? 'Using your device location. Saved on the backend.'
+              : 'Using your device location. Could not save it on the backend.',
+        );
+      }
     } on WeatherLocationException catch (error) {
       if (error.permissionDenied) {
-        try {
-          await _locationStore.save(const SavedWeatherLocation(mode: 'denied'));
-        } catch (_) {}
+        await widget.onSaveLocation(
+          const SavedWeatherLocation(mode: 'denied').toJson(),
+        );
       }
       if (mounted) setState(() => _locationMessage = error.message);
     } catch (_) {
@@ -193,7 +223,8 @@ class _WeatherPageState extends State<WeatherPage>
     final hourly = weather?['hourly_forecast'] as Map? ?? const {};
     final air = weather?['air_quality'] as Map? ?? const {};
     final place = weather?['location'] as Map? ?? const {};
-    final ready = weather?['success'] == true &&
+    final ready =
+        weather?['success'] == true &&
         weather?['status'] != 'location_not_found';
     final code = (current['weather_code'] as num?)?.toInt();
     final condition = _condition(code, current['is_day'] != 0);
@@ -247,23 +278,23 @@ class _WeatherPageState extends State<WeatherPage>
   }
 
   Widget _heading(BuildContext context, GalaxyPalette palette) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Weather',
-            style: TextStyle(
-              color: palette.textPrimary,
-              fontSize: 28,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            'Live conditions, forecast and air quality for your location.',
-            style: TextStyle(color: palette.textSecondary, fontSize: 13),
-          ),
-        ],
-      );
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        'Weather',
+        style: TextStyle(
+          color: palette.textPrimary,
+          fontSize: 28,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      const SizedBox(height: 5),
+      Text(
+        'Live conditions, forecast and air quality for your location.',
+        style: TextStyle(color: palette.textSecondary, fontSize: 13),
+      ),
+    ],
+  );
 
   Widget _locationBar(BuildContext context, GalaxyPalette palette, Map place) {
     return LayoutBuilder(
@@ -321,8 +352,8 @@ class _WeatherPageState extends State<WeatherPage>
             _locationLoading
                 ? 'Locating'
                 : _loading
-                    ? 'Loading'
-                    : 'Update',
+                ? 'Loading'
+                : 'Update',
           ),
           style: FilledButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
@@ -512,8 +543,8 @@ class _WeatherPageState extends State<WeatherPage>
                   final day = index == 0
                       ? 'Today'
                       : date == null
-                          ? 'Day ${index + 1}'
-                          : _weekday(date.weekday);
+                      ? 'Day ${index + 1}'
+                      : _weekday(date.weekday);
                   final weather = _condition(
                     index < codes.length
                         ? (codes[index] as num?)?.toInt()
@@ -521,10 +552,12 @@ class _WeatherPageState extends State<WeatherPage>
                     true,
                   );
                   final low = index < lows.length ? _number(lows[index]) : null;
-                  final high =
-                      index < highs.length ? _number(highs[index]) : null;
-                  final probability =
-                      index < rain.length ? _number(rain[index]) : null;
+                  final high = index < highs.length
+                      ? _number(highs[index])
+                      : null;
+                  final probability = index < rain.length
+                      ? _number(rain[index])
+                      : null;
                   return Container(
                     width: 132,
                     margin: const EdgeInsets.only(right: 10),
@@ -665,8 +698,8 @@ class _WeatherPageState extends State<WeatherPage>
                     final hour = index == 0
                         ? 'Now'
                         : time == null
-                            ? '—'
-                            : '${time.hour % 12 == 0 ? 12 : time.hour % 12}${time.hour < 12 ? 'a' : 'p'}';
+                        ? '—'
+                        : '${time.hour % 12 == 0 ? 12 : time.hour % 12}${time.hour < 12 ? 'a' : 'p'}';
                     final condition = _condition(
                       dataIndex < codes.length
                           ? (codes[dataIndex] as num?)?.toInt()
@@ -715,8 +748,8 @@ class _WeatherPageState extends State<WeatherPage>
                             chance != null
                                 ? '${chance.round()}% rain'
                                 : wind == null
-                                    ? ' '
-                                    : '${wind.round()} km/h',
+                                ? ' '
+                                : '${wind.round()} km/h',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -809,8 +842,8 @@ class _WeatherPageState extends State<WeatherPage>
               final columns = constraints.maxWidth >= 600
                   ? 4
                   : constraints.maxWidth >= 360
-                      ? 2
-                      : 1;
+                  ? 2
+                  : 1;
               final width =
                   (constraints.maxWidth - 12 * (columns - 1)) / columns;
               return Wrap(
@@ -882,7 +915,8 @@ class _WeatherPageState extends State<WeatherPage>
                   ),
                   if (aqi != null)
                     Positioned(
-                      left: (aqi / 300).clamp(0.0, 1.0) *
+                      left:
+                          (aqi / 300).clamp(0.0, 1.0) *
                           (constraints.maxWidth - 4),
                       child: Container(
                         width: 4,
@@ -960,37 +994,36 @@ class _WeatherPageState extends State<WeatherPage>
     String value,
     IconData icon,
     Color accent,
-  ) =>
-      Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: palette.surface.withValues(alpha: .72),
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: palette.border),
+  ) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: palette.surface.withValues(alpha: .72),
+      borderRadius: BorderRadius.circular(15),
+      border: Border.all(color: palette.border),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: accent, size: 21),
+        const SizedBox(height: 9),
+        Text(
+          label,
+          style: TextStyle(color: palette.textSecondary, fontSize: 11),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: accent, size: 21),
-            const SizedBox(height: 9),
-            Text(
-              label,
-              style: TextStyle(color: palette.textSecondary, fontSize: 11),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: palette.textPrimary,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
+        const SizedBox(height: 4),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: palette.textPrimary,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-      );
+      ],
+    ),
+  );
 
   Widget _sunCard(BuildContext context, GalaxyPalette palette, Map daily) {
     final sunrise = _clock(_first(daily['sunrise']));
@@ -1031,30 +1064,29 @@ class _WeatherPageState extends State<WeatherPage>
     IconData icon,
     String time,
     String label,
-  ) =>
-      Row(
-        mainAxisSize: MainAxisSize.min,
+  ) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 18, color: const Color(0xFFFBBF24)),
+      const SizedBox(width: 7),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: const Color(0xFFFBBF24)),
-          const SizedBox(width: 7),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                time,
-                style: TextStyle(
-                  color: palette.textPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Text(
-                label,
-                style: TextStyle(color: palette.textSecondary, fontSize: 10),
-              ),
-            ],
+          Text(
+            time,
+            style: TextStyle(
+              color: palette.textPrimary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Text(
+            label,
+            style: TextStyle(color: palette.textSecondary, fontSize: 10),
           ),
         ],
-      );
+      ),
+    ],
+  );
 
   Widget _card(
     BuildContext context,
@@ -1062,75 +1094,73 @@ class _WeatherPageState extends State<WeatherPage>
     required String title,
     required IconData icon,
     required Widget child,
-  }) =>
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: palette.panel.withValues(alpha: .94),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: palette.border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+  }) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      color: palette.panel.withValues(alpha: .94),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: palette.border),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                Icon(icon, size: 18, color: palette.accent),
-                const SizedBox(width: 9),
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: palette.textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+            Icon(icon, size: 18, color: palette.accent),
+            const SizedBox(width: 9),
+            Text(
+              title,
+              style: TextStyle(
+                color: palette.textPrimary,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-            const SizedBox(height: 16),
-            child,
           ],
         ),
-      );
+        const SizedBox(height: 16),
+        child,
+      ],
+    ),
+  );
 
   Widget _emptyState(BuildContext context, GalaxyPalette palette) => _card(
-        context,
-        palette,
-        title: 'Choose a location',
-        icon: Icons.explore_rounded,
-        child: Text(
-          'Search for a city above to load live conditions, a short forecast and air quality.',
-          style: TextStyle(color: palette.textSecondary, height: 1.5),
-        ),
-      );
+    context,
+    palette,
+    title: 'Choose a location',
+    icon: Icons.explore_rounded,
+    child: Text(
+      'Search for a city above to load live conditions, a short forecast and air quality.',
+      style: TextStyle(color: palette.textSecondary, height: 1.5),
+    ),
+  );
 
   Widget _errorState(
     BuildContext context,
     GalaxyPalette palette,
     String message,
-  ) =>
-      _card(
-        context,
-        palette,
-        title: 'Weather unavailable',
-        icon: Icons.cloud_off_rounded,
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                message.replaceAll('_', ' '),
-                style: TextStyle(color: palette.textSecondary),
-              ),
-            ),
-            TextButton.icon(
-              onPressed: _loadWeather,
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Retry'),
-            ),
-          ],
+  ) => _card(
+    context,
+    palette,
+    title: 'Weather unavailable',
+    icon: Icons.cloud_off_rounded,
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            message.replaceAll('_', ' '),
+            style: TextStyle(color: palette.textSecondary),
+          ),
         ),
-      );
+        TextButton.icon(
+          onPressed: _loadWeather,
+          icon: const Icon(Icons.refresh_rounded),
+          label: const Text('Retry'),
+        ),
+      ],
+    ),
+  );
 
   double? _number(dynamic value) =>
       value is num ? value.toDouble() : double.tryParse('$value');
@@ -1175,21 +1205,21 @@ class _WeatherPageState extends State<WeatherPage>
   Color _aqiColor(double? aqi) => aqi == null
       ? const Color(0xFF94A3B8)
       : aqi <= 50
-          ? const Color(0xFF4ADE80)
-          : aqi <= 100
-              ? const Color(0xFFFACC15)
-              : aqi <= 150
-                  ? const Color(0xFFFB923C)
-                  : const Color(0xFFF87171);
+      ? const Color(0xFF4ADE80)
+      : aqi <= 100
+      ? const Color(0xFFFACC15)
+      : aqi <= 150
+      ? const Color(0xFFFB923C)
+      : const Color(0xFFF87171);
   String _aqiLabel(double aqi) => aqi <= 50
       ? 'Good'
       : aqi <= 100
-          ? 'Moderate'
-          : aqi <= 150
-              ? 'Sensitive groups'
-              : aqi <= 200
-                  ? 'Unhealthy'
-                  : 'Very unhealthy';
+      ? 'Moderate'
+      : aqi <= 150
+      ? 'Sensitive groups'
+      : aqi <= 200
+      ? 'Unhealthy'
+      : 'Very unhealthy';
 
   ({String label, IconData icon}) _condition(int? code, bool isDay) {
     if (code == null) return (label: 'Conditions', icon: Icons.cloud_rounded);

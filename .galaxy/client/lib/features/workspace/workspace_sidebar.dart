@@ -37,21 +37,58 @@ class WorkspaceSidebar extends StatelessWidget {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  gradient: LinearGradient(
-                    colors: [palette.accent, palette.accentSecondary],
+              padding: EdgeInsets.fromLTRB(
+                compact ? 0 : 14,
+                12,
+                compact ? 0 : 12,
+                14,
+              ),
+              child: Row(
+                mainAxisAlignment: compact
+                    ? MainAxisAlignment.center
+                    : MainAxisAlignment.start,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(11),
+                    child: Image.asset(
+                      'assets/images/app_logo.png',
+                      width: 40,
+                      height: 40,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(11),
+                          gradient: LinearGradient(
+                            colors: [palette.accent, palette.accentSecondary],
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.auto_awesome_rounded,
+                          color: Color(0xFF07111B),
+                          size: 21,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-                child: const Icon(
-                  Icons.auto_awesome_rounded,
-                  color: Color(0xFF07111B),
-                  size: 21,
-                ),
+                  if (!compact) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Galaxy AI',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: palette.textPrimary,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: .2,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
             Expanded(
@@ -68,6 +105,12 @@ class WorkspaceSidebar extends StatelessWidget {
                       Icons.grid_view_rounded,
                       'Tools',
                       WorkspaceSection.tools,
+                      accent,
+                    ),
+                    _item(
+                      Icons.photo_library_rounded,
+                      'Images',
+                      WorkspaceSection.images,
                       accent,
                     ),
                     _item(
@@ -101,9 +144,9 @@ class WorkspaceSidebar extends StatelessWidget {
                       accent,
                     ),
                     _item(
-                      Icons.palette_rounded,
-                      'Style Studio',
-                      WorkspaceSection.styleStudio,
+                      Icons.hub_rounded,
+                      'LLM Providers',
+                      WorkspaceSection.llmProviders,
                       accent,
                     ),
                     _entry(

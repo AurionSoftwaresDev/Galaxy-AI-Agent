@@ -16,6 +16,8 @@ from source.controllers.serverControllers.systemDashboard import (
     update_speech_language,
     update_tts_credential,
     update_tts_settings,
+    update_weather_location_preference,
+    weather_location_preference,
     weather_snapshot,
 )
 
@@ -24,48 +26,71 @@ systemDashboardRouter = APIRouter(prefix = "/system", tags = ["Desktop dashboard
 systemDashboardRouter.get("/usage") (
     system_usage
 )
+
 systemDashboardRouter.get("/tools") (
     tools_catalog
 )
+
 systemDashboardRouter.get("/connections") (
     connection_status
 )
+
 systemDashboardRouter.post("/mcp/discover") (
     discover_mcp_server
 )
+
 systemDashboardRouter.post("/speech/transcribe") (
     transcribe_speech_audio
 )
+
 systemDashboardRouter.get("/speech/preferences") (
     speech_language_preferences
 )
+
 systemDashboardRouter.put("/speech/preferences") (
     update_speech_language
 )
+
 systemDashboardRouter.post("/speech/speak") (
     speak_speech_response
 )
+
 systemDashboardRouter.post("/speech/stop") (
     stop_speech_response
 )
+
 systemDashboardRouter.get("/tts") (
     tts_status
 )
+
 systemDashboardRouter.put("/tts") (
     update_tts_settings
 )
+
 systemDashboardRouter.put("/tts/credential") (
     update_tts_credential
 )
+
 systemDashboardRouter.get("/logs") (
     read_recent_logs
 )
+
 systemDashboardRouter.get("/environment") (
     environment_status
 )
+
 systemDashboardRouter.put("/environment") (
     update_environment_value
 )
+
 systemDashboardRouter.get("/weather") (
     weather_snapshot
+)
+
+systemDashboardRouter.get("/weather/location") (
+    weather_location_preference
+)
+
+systemDashboardRouter.put("/weather/location") (
+    update_weather_location_preference
 )

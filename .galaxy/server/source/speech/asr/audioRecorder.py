@@ -14,9 +14,8 @@ import queue
 import sys
 import time
 
-from source.speech.core.speechConfig import SpeechConfig
-
 from source.speech.core import speechState
+from source.speech.core.speechConfig import SpeechConfig
 from source.utils.logger import logger
 
 

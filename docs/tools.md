@@ -2,7 +2,7 @@
 
 > **Galaxy AI Documentation Hub**: [🏠 Root README / Master Index](../README.md) • [📂 Docs Directory](./)
 
-Galaxy AI Agent equips the LLM with **43 native tools** registered in `source/agent/agentTools.py`. They cover desktop, system, image generation, geospatial, browser, local personal memory and chat-history search, allowlisted MCP servers, scheduled workflow management, local action history, read-only email metadata, read-only calendar search, and undo for recorded file moves. Dynamically discovered MCP tools are added at runtime after approval. This document covers tool signatures, execution mechanics, parameters, and security controls.
+Galaxy AI Agent equips the LLM with **46 native tools** registered in `source/agent/agentTools.py`. They cover desktop, system, image generation, geospatial, browser, local personal memory and chat-history search, allowlisted MCP servers, scheduled workflow management, local action history, read-only email metadata, read-only calendar search, and undo for recorded file moves. Dynamically discovered MCP tools are added at runtime after approval. This document covers tool signatures, execution mechanics, parameters, and security controls.
 
 Tool settings and limits live in `source/config/toolConfigurations/`; input schemas live in `source/models/toolModels/`; feature modules contain implementation logic.
 
@@ -65,7 +65,7 @@ Tool settings and limits live in `source/config/toolConfigurations/`; input sche
 
 ### Read-only weather and air-quality lookup
 
-`get_weather_and_air_quality` resolves a city/place and retrieves current conditions, up to seven forecast days, and current European/US AQI plus selected pollutant readings from Open-Meteo. It is a bounded read-only public API lookup and requires no API key. The result includes the resolved location and data attribution. Live traffic and flight status are not implemented yet; those require separate provider selection and review.
+`get_weather_and_air_quality` resolves a city/place and retrieves current conditions, up to seven forecast days, and current European/US AQI plus selected pollutant readings from Open-Meteo. It is a bounded read-only public API lookup and requires no API key. The result includes the resolved location and data attribution. Live traffic lookup is implemented through TomTom; flight status is not currently implemented.
 
 `estimate_route` geocodes an origin and destination and returns distance plus an estimated duration for driving, cycling, or walking. It uses the OSRM public demo routing endpoint with OpenStreetMap data. It is **not live traffic-aware**, and its demo service has no uptime guarantee or high-volume use commitment; a production deployment should configure a suitable hosted/self-hosted routing provider. Results include OSM/ODbL attribution.
 

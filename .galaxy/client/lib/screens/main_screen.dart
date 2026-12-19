@@ -54,6 +54,7 @@ class _MainScreenState extends State<MainScreen> {
     unawaited(widget.controller.refreshSystemUsage());
     unawaited(widget.controller.refreshSystemLogs());
     unawaited(widget.controller.refreshEnvironmentStatus());
+    unawaited(widget.controller.refreshToolCatalog());
     _dashboardTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       unawaited(widget.controller.refreshSystemUsage());
       _dashboardRefreshCount++;
@@ -67,6 +68,9 @@ class _MainScreenState extends State<MainScreen> {
             source: widget.controller.dashboardLogSource,
           ),
         );
+      }
+      if (_dashboardRefreshCount % 6 == 0) {
+        unawaited(widget.controller.refreshToolCatalog());
       }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -212,7 +216,10 @@ class _MainScreenState extends State<MainScreen> {
       context: context,
       barrierDismissible: true,
       barrierColor: Colors.black.withValues(alpha: 0.65),
-      builder: (ctx) => SettingsDialog(controller: widget.controller),
+      builder: (ctx) => SettingsDialog(
+        controller: widget.controller,
+        themeController: widget.themeController,
+      ),
     ).then((_) {
       if (mounted) {
         _focusVoiceStage();
@@ -248,8 +255,6 @@ class _MainScreenState extends State<MainScreen> {
     currentChatId: widget.controller.currentChatId,
     currentChatTitle: widget.controller.currentChatTitle,
     imageBaseUrl: widget.controller.backendBaseUrl,
-    generatedImages: widget.controller.generatedImages,
-    onRefreshImages: widget.controller.fetchGeneratedImages,
     onCreateChat: widget.controller.createNewChat,
     onSelectChat: widget.controller.selectChat,
     onRenameChat: widget.controller.renameChat,
@@ -337,12 +342,8 @@ class _MainScreenState extends State<MainScreen> {
                   chatOpen: isChatOpen,
                   onSelect: (section) {
                     setState(() => _selectedSection = section);
-                    if (section == WorkspaceSection.voice) {
-                      if (widget.controller.isMuted) {
-                        widget.controller.toggleVoiceInteraction();
-                      }
-                    } else if (widget.controller.isMicActive) {
-                      widget.controller.toggleMute();
+                    if (section == WorkspaceSection.images) {
+                      unawaited(widget.controller.fetchGeneratedImages());
                     }
                   },
                   onChat: () {
@@ -499,6 +500,13 @@ class _MainScreenState extends State<MainScreen> {
                           messageCount: widget.controller.messages.length,
                           systemUsage: widget.controller.systemUsage,
                           systemLogs: widget.controller.systemLogs,
+                          toolCatalog: widget.controller.toolCatalog,
+                          generatedImages: widget.controller.generatedImages,
+                          imageBaseUrl: widget.controller.backendBaseUrl,
+                          onRefreshImages:
+                              widget.controller.fetchGeneratedImages,
+                          onRefreshToolCatalog:
+                              widget.controller.refreshToolCatalog,
                           environmentStatus:
                               widget.controller.environmentStatus,
                           weatherSnapshot: widget.controller.weatherSnapshot,
@@ -511,6 +519,10 @@ class _MainScreenState extends State<MainScreen> {
                           onRunPrompt: _runWorkspacePrompt,
                           onReconnect: widget.controller.reconnect,
                           onRefreshWeather: widget.controller.refreshWeather,
+                          onLoadWeatherLocation:
+                              widget.controller.fetchWeatherLocation,
+                          onSaveWeatherLocation:
+                              widget.controller.saveWeatherLocation,
                           onRefreshLogs: (source) => widget.controller
                               .refreshSystemLogs(source: source),
                           onUpdateEnvironment:
@@ -518,6 +530,7 @@ class _MainScreenState extends State<MainScreen> {
                           onRefreshEnvironment:
                               widget.controller.refreshEnvironmentStatus,
                           themeController: widget.themeController,
+                          assistantController: widget.controller,
                         ),
                 ),
                 if (showChatPanel)

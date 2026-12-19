@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/galaxy_theme.dart';
+import '../../widgets/provider_logo.dart';
 
 /// Backend-driven provider selection, readiness, usage limits and fallbacks.
 class VoiceTtsPage extends StatefulWidget {
@@ -183,11 +184,32 @@ class _VoiceTtsPageState extends State<VoiceTtsPage> {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                Text('Voice & TTS',
-                    style: Theme.of(context)
-                        .textTheme
-                        .headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.w700)),
+                Row(children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(11),
+                    child: Image.asset(
+                      'assets/images/app_logo.png',
+                      width: 42,
+                      height: 42,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        width: 42,
+                        height: 42,
+                        color: palette.panel,
+                        child: Icon(Icons.auto_awesome_rounded,
+                            color: palette.accent),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Text('Voice & TTS',
+                        style: Theme.of(context)
+                            .textTheme
+                            .headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w700)),
+                  ),
+                ]),
                 const SizedBox(height: 4),
                 Text(
                     'Speech providers are separate from your AI model provider.',
@@ -335,6 +357,21 @@ class _VoiceTtsPageState extends State<VoiceTtsPage> {
     );
   }
 
+  String _providerLogoAsset(String id) => switch (id) {
+    'kokoro' => 'assets/images/providers/TTS/kokoro-logo.png',
+    'ollama_phonon' => 'assets/images/providers/TTS/ollama-phonon-logo.png',
+    'elevenlabs' => 'assets/images/providers/TTS/elevenlabs-logo.png',
+    'system' => 'assets/images/providers/TTS/default-systemTTS-logo.png',
+    _ => 'assets/images/providers/TTS/default-systemTTS-logo.png',
+  };
+
+  IconData _providerFallbackIcon(String id) => switch (id) {
+    'kokoro' => Icons.graphic_eq_rounded,
+    'ollama_phonon' => Icons.memory_rounded,
+    'elevenlabs' => Icons.record_voice_over_rounded,
+    _ => Icons.mic_rounded,
+  };
+
   Widget _providerTile(BuildContext context, Map<String, dynamic> item) {
     final palette = Theme.of(context).extension<GalaxyPalette>()!;
     final id = item['id']?.toString() ?? '';
@@ -357,9 +394,19 @@ class _VoiceTtsPageState extends State<VoiceTtsPage> {
       color: active ? palette.accent.withValues(alpha: .08) : palette.panel,
       child: ListTile(
         onTap: () => _edit(() => _provider = id),
-        leading: Icon(
+        leading: Row(mainAxisSize: MainAxisSize.min, children: [
+          ProviderLogo(
+            assetPath: _providerLogoAsset(id),
+            fallbackIcon: _providerFallbackIcon(id),
+            size: 42,
+          ),
+          const SizedBox(width: 7),
+          Icon(
             active ? Icons.radio_button_checked : Icons.radio_button_off,
-            color: active ? palette.accent : palette.textSecondary),
+            color: active ? palette.accent : palette.textSecondary,
+            size: 18,
+          ),
+        ]),
         title: Wrap(
             spacing: 8,
             runSpacing: 5,

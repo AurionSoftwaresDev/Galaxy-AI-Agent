@@ -25,7 +25,7 @@ def createNewAgent(llmProviderModel):
 1. **Prompt Ingestion**: A user message arrives via the terminal input (`main.py` / `agentChat.py`) or the WebSocket endpoint (`/ws/assistant`).
 2. **Context Assembly**: Historic messages are loaded from `memory.db` and converted into LangChain message primitives (`HumanMessage`, `AIMessageChunk`).
 3. **Inference & Reasoning**: The agent invokes `agent.astream({"messages": messages}, stream_mode="messages")`.
-4. **Tool Dispatching**: When the model decides to call any of the **41 registered tools**:
+4. **Tool Dispatching**: When the model decides to call any of the **46 registered tools**:
    - LangChain generates a `ToolMessage` with the tool name and arguments.
    - If the tool requires permission (`commands_executor`), the `PermissionManager` pauses the stream and requests user approval.
    - The tool executes and its return payload is fed back into the reasoning loop.
@@ -40,10 +40,11 @@ Galaxy AI implements provider and model abstraction in `source/provider/llmProvi
 ```mermaid
 graph LR
     Agent[Galaxy AI Agent Runtime] --> ProviderSwitch[llmProviders]
-    ProviderSwitch --> Gemini[Google Gemini<br/>gemini-3.5-flash / gemini-3.6-flash / gemini-3.8-flash (default)]
+    ProviderSwitch --> Gemini[Google Gemini<br/>configured model IDs (default provider)]
     ProviderSwitch --> Ollama[Local Ollama<br/>qwen3:8b]
     ProviderSwitch --> Mistral[Mistral AI<br/>mistral-small-latest]
     ProviderSwitch --> OpenAI[OpenAI<br/>configured model list]
+    ProviderSwitch --> Compatible[Groq / DeepSeek<br/>OpenAI-compatible APIs]
 ```
 
 ### Supported Providers & Models Dictionary
@@ -66,6 +67,8 @@ models = {
     "OpenAI": [
         "gpt-6-luna"
     ],
+    "Groq": [],
+    "DeepSeek": [],
 }
 ```
 
@@ -75,6 +78,8 @@ models = {
 | **Local Ollama** | `ChatOllama` | `qwen3:8b` | Local Ollama daemon running on default port (`11434`) ([Download](https://ollama.com/download)) |
 | **Mistral AI** | `ChatMistralAI` | `mistral-small-latest` | `MISTRAL_API_KEY` in `.env` ([Get / Copy Key](https://console.mistral.ai/api-keys/)) |
 | **OpenAI** | `ChatOpenAI` | Configured by `GALAXY_OPENAI_MODELS` (default `gpt-6-luna`). Models listed in `GALAXY_OPENAI_MODELS_WITHOUT_TEMPERATURE` omit the sampling parameter. | `OPENAI_API_KEY` in `.env` ([Create API Key](https://platform.openai.com/api-keys)); install backend requirements |
+| **Groq** | `ChatOpenAI` compatibility client | Discovered from the authenticated Groq model endpoint; no changing catalog is hard-coded. | Optional `GROQ_API_KEY` ([Get a key](https://console.groq.com/keys)); existing `langchain-openai` dependency |
+| **DeepSeek** | `ChatOpenAI` compatibility client | Discovered from the authenticated DeepSeek model endpoint; no changing catalog is hard-coded. | Optional `DEEPSEEK_API_KEY` ([Get a key](https://platform.deepseek.com/api_keys)); existing `langchain-openai` dependency |
 
 ---
 
@@ -87,7 +92,7 @@ Galaxy AI allows switching models and providers on the fly without stopping the 
 ### A. Terminal Interactive Model Switcher (`/change-model` or `/model`)
 Users can switch active providers and models at any point in the CLI chat by typing `/change-model` or `/model`. The command handler lives under `source/terminal/cli/commands/changeModel.py` and opens the model selection flow:
 1. Displays current active provider and model in a Rich panel.
-2. Prompts user to select from available providers (Gemini, Ollama, Mistral, OpenAI) via `questionary`.
+2. Prompts user to select from available providers (Gemini, Ollama, Mistral, OpenAI, Groq, DeepSeek) via `questionary`.
 3. Prompts user to choose from the selected provider's available models.
 4. Hot-swaps the underlying model and updates the prompt status header.
 
@@ -137,6 +142,6 @@ If an active model exhausts its API quota (HTTP 429, `ResourceExhausted`, `TooMa
 
 ## 🔗 Cross-Document Reference
 - [Architecture Guide](architecture.md) — System-wide component structure
-- [Tools Reference](tools.md) — Detailed catalog of all 41 agent tools
+- [Tools Reference](tools.md) — Detailed catalog of all 46 agent tools
 - [API Reference](api.md) — Endpoints for model and provider switching
 - [Configuration Guide](configuration.md) — API keys and database parameters

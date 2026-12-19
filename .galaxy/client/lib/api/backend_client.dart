@@ -34,9 +34,13 @@ abstract class BackendClient {
 
   /// Calls `GET /settings/avaliable-models`.
   Future<List<String>> fetchAvailableModels();
+  Future<Map<String, List<String>>> fetchAvailableModelsByProvider();
+  Future<Map<String, dynamic>?> discoverProviderModels();
+  Future<Map<String, dynamic>?> startOllamaModelPull(String model);
+  Future<Map<String, dynamic>?> getOllamaModelPull(String jobId);
 
   /// Calls `PATCH /settings/change-agent-provider` with `{"provider": providerName}`.
-  Future<bool> changeAgentProvider(String providerName);
+  Future<bool> changeAgentProvider(String providerName, {String? modelName});
 
   /// Calls `PATCH /settings/change-agent-temperature` with `{"temperature": temperature}`.
   Future<bool> changeAgentTemperature(double temperature);
@@ -53,8 +57,11 @@ abstract class BackendClient {
   Future<Map<String, dynamic>?> fetchSystemUsage();
   Future<Map<String, dynamic>?> fetchSystemLogs({String source = 'agent'});
   Future<Map<String, dynamic>?> fetchEnvironmentStatus();
+  Future<Map<String, dynamic>?> fetchToolCatalog();
   Future<bool> updateEnvironmentValue(String name, String value);
   Future<Map<String, dynamic>?> fetchWeather(String location);
+  Future<Map<String, dynamic>?> fetchWeatherLocation();
+  Future<bool> saveWeatherLocation(Map<String, dynamic> location);
   Future<Map<String, dynamic>?> transcribeSpeechAudio(
     List<int> wavBytes, {
     required String language,

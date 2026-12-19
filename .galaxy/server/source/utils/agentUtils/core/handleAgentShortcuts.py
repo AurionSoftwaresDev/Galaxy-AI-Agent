@@ -1,10 +1,9 @@
 import os
 import time
 
-from source.speech.core.speechState import requestStop as requestSpeechStop
-
 from source.agent.runAgent import startAgent
 from source.constants.keyboardShortcuts import KEY_MODIFIER
+from source.speech.core.speechState import requestStop as requestSpeechStop
 from source.terminal.ui.context import terminalUI
 from source.utils.agentUtils.startupUtils.typingAnimation import typingTextOnTerminal
 from source.utils.logger import logger

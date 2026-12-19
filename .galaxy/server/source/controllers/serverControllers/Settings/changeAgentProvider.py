@@ -1,6 +1,9 @@
 from fastapi import Response, status
 
 from source.agent.agent import getCurrentProviderAndModel, switchAgentModel
+from source.controllers.serverControllers.Settings.discoverProviderModels import (
+    isProviderModelAvailable,
+)
 from source.models.serverModels.Settings.changeAgentProviderModel import (
     ChangeAgentProviderModel,
 )
@@ -37,7 +40,11 @@ def changeAgentProvider(request : ChangeAgentProviderModel, response : Response)
 
     supportedModelsForProvider = models.get(matchedFriendlyProvider, [])
 
-    if requestedModel is not None and requestedModel not in supportedModelsForProvider:
+    if requestedModel is not None and not isProviderModelAvailable(
+        matchedFriendlyProvider,
+        requestedModel,
+        supportedModelsForProvider,
+    ):
 
         response.status_code = status.HTTP_404_NOT_FOUND
 

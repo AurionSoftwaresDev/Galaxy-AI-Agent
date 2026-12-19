@@ -73,7 +73,7 @@ Generate and copy your keys directly from the official portals and paste them in
 - **Gmail SMTP (`SMTP_SENDER_PASSWORD`, optional)**: [**Generate Google App Password**](https://myaccount.google.com/apppasswords) *(requires [2-Step Verification](https://myaccount.google.com/signinoptions/two-step-verification))*
 - **Local Ollama (No API Key Required)**: [**Download Ollama**](https://ollama.com/download) and run `ollama pull qwen3:8b` ([Model Page](https://ollama.com/library/qwen3:8b))
 
-> For all environment links and step-by-step instructions, see the [**Configuration Guide**](configuration.md#quick-direct-links--generate--copy-api-keys).
+> For all environment links and step-by-step instructions, see the [**Configuration Guide**](configuration.md#quick-direct-links-generate-copy-api-keys).
 
 ### Step 2: Compile `build.cpp` and Run!
 

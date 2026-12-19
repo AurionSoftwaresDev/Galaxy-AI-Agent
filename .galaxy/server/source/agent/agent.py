@@ -13,6 +13,8 @@ _CLASS_TO_FRIENDLY_PROVIDER : dict[str, str] = {
     "ChatGoogleGenerativeAI": "Gemini",
     "ChatOllama": "Ollama",
     "ChatMistralAI": "Mistral",
+    "GroqChatOpenAI": "Groq",
+    "DeepSeekChatOpenAI": "DeepSeek",
 }
 
 

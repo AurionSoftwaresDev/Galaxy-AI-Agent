@@ -22,6 +22,8 @@ Click any direct link below to navigate straight to the provider's dashboard to 
 |---|---|---|
 | **`GOOGLE_API_KEY`** | 🔑 [**Get / Copy Gemini API Key (Google AI Studio)**](https://aistudio.google.com/app/apikey) | • [Google AI Studio Home](https://aistudio.google.com/)<br/>• [Google Cloud API Credentials](https://console.cloud.google.com/apis/credentials)<br/>• [Google Cloud API Library](https://console.cloud.google.com/apis/library/generativelanguage.googleapis.com)<br/>• [Gemini API Usage & Quotas](https://aistudio.google.com/app/usage) / [Plan Info](https://aistudio.google.com/app/plan_information)<br/>• [Gemini API Key Setup Guide](https://ai.google.dev/gemini-api/docs/api-key) |
 | **`MISTRAL_API_KEY`** | 🔑 [**Get / Copy Mistral API Key (La Plateforme)**](https://console.mistral.ai/api-keys/) | • [Mistral AI Console Home](https://console.mistral.ai/)<br/>• [Mistral Billing & Plans](https://console.mistral.ai/billing/)<br/>• [Mistral Usage & Limits](https://console.mistral.ai/usage/)<br/>• [Mistral API Quickstart Docs](https://docs.mistral.ai/getting-started/quickstart/) |
+| **`GROQ_API_KEY`** *(Optional)* | 🔑 [**Groq API Keys**](https://console.groq.com/keys) | • [Groq API docs](https://console.groq.com/docs/openai) |
+| **`DEEPSEEK_API_KEY`** *(Optional)* | 🔑 [**DeepSeek API Keys**](https://platform.deepseek.com/api_keys) | • [DeepSeek API docs](https://api-docs.deepseek.com/) |
 | **`OPENAI_API_KEY`** | 🔑 [**Create an OpenAI API Key**](https://platform.openai.com/api-keys) | • [OpenAI API Documentation](https://platform.openai.com/docs/overview) |
 | **Local Ollama** *(No Key Needed)* | ⬇️ [**Download Ollama Runtime**](https://ollama.com/download) | • [Ollama Model Library (`qwen3:8b`)](https://ollama.com/library/qwen3:8b)<br/>• [Ollama Official Models Catalog](https://ollama.com/search)<br/>• [Ollama GitHub & Docs](https://github.com/ollama/ollama/blob/main/README.md) |
 | **`GOOGLE_CALENDAR_*`** *(Optional)* | 🗓️ [**Google Calendar API OAuth Quickstart**](https://developers.google.com/workspace/calendar/api/quickstart/python) | • [Create OAuth credentials](https://console.cloud.google.com/apis/credentials)<br/>• [OAuth offline access / refresh tokens](https://developers.google.com/identity/protocols/oauth2/web-server)<br/>• [OAuth Playground](https://developers.google.com/oauthplayground/) |
@@ -69,15 +71,17 @@ Click any direct link below to navigate straight to the provider's dashboard to 
 | `GOOGLE_API_KEY` | String | Conditional* | Google AI Studio API key. Required when using Gemini models (`gemini-3.5-flash`, `gemini-3.6-flash`, `gemini-3.8-flash`). | [AI Studio Keys](https://aistudio.google.com/app/apikey) |
 | `MISTRAL_API_KEY` | String | Conditional* | Mistral AI API key. Required when using Mistral models (`mistral-small-latest`). | [Mistral Console Keys](https://console.mistral.ai/api-keys/) |
 | `OPENAI_API_KEY` | String | Optional | OpenAI API key. Required when selecting the OpenAI provider. | [OpenAI API Keys](https://platform.openai.com/api-keys) |
+| `GROQ_API_KEY` | String | Optional | Groq credential for the OpenAI-compatible provider. | [Groq API Keys](https://console.groq.com/keys) |
+| `DEEPSEEK_API_KEY` | String | Optional | DeepSeek credential for the OpenAI-compatible provider. | [DeepSeek API Keys](https://platform.deepseek.com/api_keys) |
 | `GALAXY_OPENAI_MODELS` | Comma-separated strings | `gpt-6-luna` | Optional OpenAI model list exposed through the provider switcher. Defaults to `gpt-6-luna`; set only models enabled for your API account. |
 | `GALAXY_OPENAI_MODELS_WITHOUT_TEMPERATURE` | Comma-separated strings | `gpt-6-luna` | Models that reject the sampling `temperature` parameter. Galaxy omits it when creating requests for these models; update this list if you use another model with the same limitation. |
 | `OLLAMA_BASE_URL` | String | `http://localhost:11434` | Optional Ollama server base URL; used by the provider and `/settings/provider-readiness` diagnostics. |
 
 Filesystem limits live in `source/config/toolConfigurations/fileSystemConfig.py`: tree traversal visits at most 200 entries and 12 directory levels, command-mode output is capped at 64,000 characters, and `read_file` reads at most 1 MiB. Symbolic links in tree output are listed but not traversed. Archive creation limits are in `source/config/toolConfigurations/archiveExtractionConfig.py`: at most 10,000 file members and 2 GiB of source data. Extraction limits: 1 GiB compressed input, 512 MiB unpacked data, 2,000 archive entries; an existing destination is never overwritten.
 
-Use `GET /settings/discover-models` to query account-visible model IDs from configured hosted providers and local Ollama. This makes read-only API requests; it does not alter the provider switcher's configured model list. Configure selected OpenAI IDs using `GALAXY_OPENAI_MODELS`.
+Use `GET /settings/discover-models` to query account-visible model IDs from configured hosted providers (Gemini, Mistral, OpenAI, Groq, and DeepSeek) and local Ollama. This makes read-only API requests; it does not alter the provider switcher's configured model list. Configure selected OpenAI IDs using `GALAXY_OPENAI_MODELS`.
 
-*At launcher startup, `validateUserEnviromentVariables()` requires at least one of `GOOGLE_API_KEY`, `MISTRAL_API_KEY`, or `OPENAI_API_KEY`. Gemini is selected first, followed by Mistral and OpenAI when their keys are configured; Ollama remains available for switching when its local service is running.*
+*At launcher startup, `validateUserEnviromentVariables()` requires at least one of `GOOGLE_API_KEY`, `MISTRAL_API_KEY`, or `OPENAI_API_KEY`. Gemini is selected first, followed by Mistral and OpenAI when their keys are configured; Groq and DeepSeek can be enabled as optional providers when their keys are set; Ollama remains available for switching when its local service is running.*
 
 ### Network & Server Configuration
 
@@ -140,6 +144,12 @@ GOOGLE_API_KEY="AIzaSy..."
 
 # Generate Mistral Key: https://console.mistral.ai/api-keys/
 MISTRAL_API_KEY="your-mistral-api-key"
+# Optional OpenAI-compatible hosted providers
+# Groq key: https://console.groq.com/keys
+GROQ_API_KEY=""
+# DeepSeek key: https://platform.deepseek.com/api_keys
+DEEPSEEK_API_KEY=""
+
 OPENAI_API_KEY="your-openai-api-key"
 GALAXY_OPENAI_MODELS="gpt-6-luna"
 
@@ -181,11 +191,11 @@ If the model is not already present in the local speech-model cache, add this to
 SPEECH_ALLOW_MODEL_DOWNLOAD=1
 ```
 
-The first transcription can take longer while the model is downloaded. After it is available locally, set `SPEECH_ALLOW_MODEL_DOWNLOAD=0` (or remove the variable) to keep future runs offline. `SPEECH_ASR_MODEL` selects the model name or a local model folder; `SPEECH_ASR_DEVICE` accepts `auto`, `cpu`, or `cuda`. The default `small` model is a speed/accuracy compromise. For more reliable Hindi, English, and code-switching, try `medium` first; `large-v3` may improve recognition further but needs more compute and responds more slowly, especially on CPU. The desktop **Settings → Speech recognition language** selector defaults to **Hinglish**. **Auto** is the first choice and lets the model detect the spoken language without a language-specific prompt; **English** and **Hindi** guide recognition to those languages. Other languages supported by the installed Faster-Whisper package are loaded from the backend. Hinglish uses automatic detection with a prompt favoring Roman Hindi alongside English words. The selected mode is stored locally by the backend and sent with each transcription; it does not change/download the speech model. `SPEECH_HINGLISH_PRIMER=1` enables the Hinglish prompt, while `0` disables it. Whisper still selects a dominant language for each recording in Auto/Hinglish modes, so very short recordings containing only a few words from each language can remain less accurate. Speak close to the microphone, reduce background noise, and record a complete phrase rather than stopping mid-sentence. No speech API key is required.
+The first transcription can take longer while the model is downloaded. After it is available locally, set `SPEECH_ALLOW_MODEL_DOWNLOAD=0` (or remove the variable) to keep future runs offline. `SPEECH_ASR_MODEL` selects the model name or a local model folder; `SPEECH_ASR_DEVICE` accepts `auto`, `cpu`, or `cuda`. The default `small` model is a speed/accuracy compromise. For more reliable Hindi, English, and code-switching, try `medium` first; `large-v3` may improve recognition further but needs more compute and responds more slowly, especially on CPU. The desktop **Settings → Speech recognition language** selector defaults to **Hinglish**. **Auto** is the first choice and lets the model detect the spoken language without a language-specific prompt; **English** and **Hindi** guide recognition to those languages. Other languages supported by the installed Faster-Whisper package are loaded from the backend. Hinglish uses automatic detection with a prompt favoring Roman Hindi alongside English words. The selected mode is stored locally by the backend and sent with each transcription; it does not change/download the speech model. The human-readable Whisper language catalog, primary Auto/Hinglish/English/Hindi choices, default language, and Hinglish prompt are maintained in `source/config/speechLanguageConfig.py`; `source/speech/asr/speechLanguages.py` handles dynamic model-supported options and preference persistence. `SPEECH_HINGLISH_PRIMER=1` enables the Hinglish prompt, while `0` disables it. Whisper still selects a dominant language for each recording in Auto/Hinglish modes, so very short recordings containing only a few words from each language can remain less accurate. Speak close to the microphone, reduce background noise, and record a complete phrase rather than stopping mid-sentence. No speech API key is required.
 
 ## Independent text-to-speech providers
 
-Agent speech output is selected independently from OpenAI, Gemini, Ollama, and other LLM providers. Manage it in the desktop sidebar under **Voice & TTS**. Provider readiness, voices/models, monthly use, limits, active provider, and fallback order are retrieved from the backend; preferences and usage are kept locally in the ignored `.galaxy/server/databases/tts_preferences.json` and `tts_usage.json` files. Usage resets on the UTC calendar month.
+Agent speech output is selected independently from OpenAI, Gemini, Ollama, and other LLM providers. Manage it in the desktop sidebar under **Voice & TTS**. Provider readiness, voices/models, monthly use, limits, active provider, and fallback order are retrieved from the backend; preferences and usage are kept locally in the ignored `.galaxy/server/databases/tts_preferences.json` and `tts_usage.json` files. Speech recognition language preferences use `speech_preferences.json`, and local recognition models use the `speech_models/` directory under the same databases root. Usage resets on the UTC calendar month.
 
 - **Kokoro-82M** is the default, free, offline provider. Install its optional runtime and download the model/config/voice files once using the [Kokoro project guide](https://github.com/hexgrad/kokoro). Runtime checks only use locally cached assets and do not silently download model files. The current upstream package metadata supports Python `>=3.10,<3.14`, which includes this project's Python 3.13 runtime; `requirements.txt` lists Kokoro as an optional pinned dependency because it adds a sizeable PyTorch/runtime stack. `sounddevice` is already used by the project and handles generated audio playback.
 - **Ollama Phonon** is an optional English local fallback. Install Ollama 0.40.9 or later and `phonon`, then set its address/model/voice in **Voice & TTS**. The integration checks the model's speech capability and calls Ollama's local `/v1/audio/speech` endpoint. See the [Ollama speech guide](https://docs.ollama.com/capabilities/speech) and [Phonon model page](https://ollama.com/library/phonon). The Ollama API allows up to 4,096 characters per request; this app additionally limits each spoken reply to the configurable maximum.
@@ -209,19 +219,33 @@ ICON_PATH   : Path = Path("source/assets/app_icon.png")
 
 ---
 
+## Backend data paths
+
+Persistent backend paths are declared in `.galaxy/server/source/config/databasePaths.py`. `DATABASES_ROOT_PATH` resolves to `.galaxy/server/databases/`; features should import the named path constant rather than build a JSON/database path in controllers, tools, or the Flutter client. Current non-SQLite speech/weather data includes:
+
+| Data | Backend path constant | Stored path |
+|---|---|---|
+| Saved weather location | `WEATHER_LOCATION_PATH` | `databases/weather-location.json` |
+| Speech recognition language | `SPEECH_LANGUAGE_PREFERENCES_PATH` | `databases/speech_preferences.json` |
+| Downloaded local speech models | `SPEECH_MODELS_PATH` | `databases/speech_models/` |
+| TTS provider preferences | `TTS_PREFERENCES_PATH` | `databases/tts_preferences.json` |
+| Monthly TTS usage | `TTS_USAGE_PATH` | `databases/tts_usage.json` |
+
+Weather API endpoints and request limits are separately grouped in `source/config/toolConfigurations/weatherTravelConfig.py`; the weather controller reads/writes the location through `WEATHER_LOCATION_PATH` and creates the databases directory as needed.
+
 ## 3. SQLite Database Configuration
 
 All SQLite storage paths are configured in `source/config/databasePaths.py`:
 
 ```python
-MEMORY_STORE_PATH = Path(...) / "databases" / "memory" / "memory.db"
-CHAT_STORE_PATH   = Path(...) / "databases" / "memory" / "chats.db"
+MEMORY_STORE_PATH = Path(...) / "databases" / "memory.db"
+CHAT_STORE_PATH   = Path(...) / "databases" / "chats.db"
 ```
 
 - **`memory.db`**: Stores continuous conversational turns (`messages` table). Automatically initialized on startup by `initializeAgentMemory()`.
 - **`chats.db`**: Stores distinct named chat sessions and associated messages (`chats` and `messages` tables). Automatically initialized by `initializeChatAgentMemory()`.
 
-Both database directories are automatically created if they do not exist.
+The database root is created as needed by storage code. The current files are `.galaxy/server/databases/memory.db` and `.galaxy/server/databases/chats.db`.
 
 ---
 
@@ -249,3 +273,6 @@ The Flutter desktop client (`.galaxy/client/lib/api/http_websocket_backend_clien
 - [Architecture Guide](architecture.md) — Schema definitions for `memory.db` and `chats.db`
 - [API Reference](api.md) — Endpoints utilizing configured ports and credentials
 - [Troubleshooting](troubleshooting.md) — Diagnosing missing environment variables
+
+
+For the desktop model selector, account model discovery, and local Ollama downloads, see [LLM Provider Management](llm-provider-management.md).

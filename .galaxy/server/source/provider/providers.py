@@ -8,23 +8,41 @@ providers : list[str] = []
 
 functionsProvider = llmProviders()
 
-providerFunctions : dict[str, Callable] = {}
+providerFunctions : dict[
+    str,
+    Callable
+] = {}
 
-PROVIDER_CLASS_TO_FRIENDLY : dict[str, str] = {
-    "ChatGoogleGenerativeAI": "Gemini",
-    "ChatOllama": "Ollama",
-    "ChatMistralAI": "Mistral",
-    "ChatOpenAI": "OpenAI",
+PROVIDER_CLASS_TO_FRIENDLY : dict[
+    str,
+    str
+] = {
+    "ChatGoogleGenerativeAI" : "Gemini",
+    "ChatOllama" : "Ollama",
+    "ChatMistralAI" : "Mistral",
+    "ChatOpenAI" : "OpenAI",
+    "GroqChatOpenAI" : "Groq",
+    "DeepSeekChatOpenAI" : "DeepSeek",
 }
 
-FRIENDLY_TO_PROVIDER_CLASS : dict[str, str] = {
-    "Gemini": "ChatGoogleGenerativeAI",
-    "Ollama": "ChatOllama",
-    "Mistral": "ChatMistralAI",
-    "OpenAI": "ChatOpenAI",
+FRIENDLY_TO_PROVIDER_CLASS : dict[
+    str,
+    str
+] = {
+    "Gemini" : "ChatGoogleGenerativeAI",
+    "Ollama" : "ChatOllama",
+    "Mistral" : "ChatMistralAI",
+    "OpenAI" : "ChatOpenAI",
+    "Groq" : "GroqChatOpenAI",
+    "DeepSeek" : "DeepSeekChatOpenAI",
 }
 
-_providerDefinitions : list[tuple[str, str, object, Callable]] = [
+_providerDefinitions : list[tuple[
+    str,
+    str,
+    object,
+    Callable
+]] = [
     (
         "Gemini",
         "ChatGoogleGenerativeAI",
@@ -49,6 +67,8 @@ _providerDefinitions : list[tuple[str, str, object, Callable]] = [
         llmProviders.TemplateLLMs.openaiLLMProvider,
         functionsProvider.createOpenAILLMProvider,
     ),
+    ("Groq", "GroqChatOpenAI", None, functionsProvider.createGroqLLMProvider),
+    ("DeepSeek", "DeepSeekChatOpenAI", None, functionsProvider.createDeepSeekLLMProvider),
 ]
 
 for friendlyName, fallbackClassName, templateLLM, creatorFn in _providerDefinitions:
@@ -57,13 +77,15 @@ for friendlyName, fallbackClassName, templateLLM, creatorFn in _providerDefiniti
 
         providerClass, _ = extractProvider(
             agent = getAgent(),
-            llmProviderModel = templateLLM
+            llmProviderModel = templateLLM,
         )
 
     else:
 
         providerClass = fallbackClassName
 
-    providers.append(providerClass)
+    providers.append(
+        providerClass,
+    )
     providerFunctions[providerClass] = creatorFn
     providerFunctions[friendlyName] = creatorFn

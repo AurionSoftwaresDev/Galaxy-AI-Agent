@@ -19,6 +19,14 @@ def getOpenAIAPIKey() -> (str | None):
 
     return os.getenv(key = "OPENAI_API_KEY")
 
+def getGroqAPIKey() -> (str | None):
+
+    return os.getenv(key = "GROQ_API_KEY")
+
+def getDeepSeekAPIKey() -> (str | None):
+
+    return os.getenv(key = "DEEPSEEK_API_KEY")
+
 def getSMTPSenderEmail() -> (str | None):
 
     return os.getenv(key = "SMTP_SENDER_EMAIL")
