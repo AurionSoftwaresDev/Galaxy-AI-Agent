@@ -13,7 +13,7 @@
 /.idea
 /.vscode
 
-### Packages/Modules & Dependencies & Caches & Logs ###
+### Packages/Modules & Dependencies & Caches & Logs & Internal Sources ###
 node_modules
 .next
 /build
@@ -44,6 +44,7 @@ logs/
 *.cache
 .cache
 cache
+internal-sources
 
 ### AI Agent Memory ###
 memory.db
