@@ -130,11 +130,11 @@ If an active model exhausts its API quota (HTTP 429, `ResourceExhausted`, `TooMa
 ## 4. Dual Memory Architecture
 
 1. **Continuous Memory (`memory.db`)**:
-   - Location: `.galaxy/server/databases/memory/memory.db`
+   - Location: `databases/memory.db` under the active runtime root
    - Managed by `source/memory/agentMemory.py`.
    - Used by the interactive CLI agent. Automatically loads prior conversation context on startup so you can resume where you left off.
 2. **Session Memory (`chats.db`)**:
-   - Location: `.galaxy/server/databases/memory/chats.db`
+   - Location: `databases/chats.db` under the active runtime root
    - Managed by `source/memory/chatHistoryMemory.py`.
    - Used by REST and WebSocket clients for multi-tab conversation threads with titles, message timestamps, and cascading deletion.
 

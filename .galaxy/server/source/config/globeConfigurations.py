@@ -1,8 +1,10 @@
 from pathlib import Path
 
+from source.config.RootPaths import BACKEND_PATH
+
 APP_TITLE : str = "MAP"
 MAPLIBRE_VERSION : str = "5.12.0"
-CURRENT_DIR : Path = Path(__file__).resolve().parents[2]
+CURRENT_DIR : Path = BACKEND_PATH
 STATIC_DIR : Path = CURRENT_DIR / "static"
 JS_PATH : Path = STATIC_DIR / "maplibre-gl.js"
 CSS_PATH : Path = STATIC_DIR / "maplibre-gl.css"

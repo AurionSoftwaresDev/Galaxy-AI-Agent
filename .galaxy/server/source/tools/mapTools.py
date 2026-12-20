@@ -1,6 +1,5 @@
 from langchain_core.tools import StructuredTool
 
-from source.gui.map.mapContextShared import mapFunctions
 from source.models.toolModels.map.addCoordinateMarkerModel import (
     AddCoordinateMarkerModel,
 )
@@ -8,11 +7,34 @@ from source.models.toolModels.map.calculateCoordinateDistanceModel import (
     CalculateCoordinateDistanceModel,
 )
 from source.models.toolModels.map.flyToLocationModel import FlyToLocationModel
-from source.tools.features.openMap import openMap
+
+
+def _openMapFromAgent() -> str:
+    from source.tools.features.openMap import openMap
+
+    return openMap()
+
+
+def _getMapFunctions():
+    from source.gui.map.mapContextShared import mapFunctions
+
+    return mapFunctions
+
+
+def _flyToLocation(meta_data: FlyToLocationModel) -> str:
+    return _getMapFunctions().fly_to_coordinate_location(meta_data)
+
+
+def _addCoordinateMarker(meta_data: AddCoordinateMarkerModel) -> str:
+    return _getMapFunctions().add_coordinate_markers(meta_data)
+
+
+def _calculateCoordinateDistance(meta_data: CalculateCoordinateDistanceModel) -> str:
+    return _getMapFunctions().calculate_coordinate_distance(meta_data)
 
 openMapTool : StructuredTool = StructuredTool.from_function(
     name = "open_map",
-    func = openMap,
+    func = _openMapFromAgent,
     description = """
         Opens the interactive geographical map interface powered by MapLibre GL JS.
         
@@ -46,7 +68,7 @@ openMapTool : StructuredTool = StructuredTool.from_function(
 
 flyToLocationTool : StructuredTool = StructuredTool.from_function(
     name = "fly_to_location_on_map",
-    func = mapFunctions.fly_to_coordinate_location,
+    func = _flyToLocation,
     args_schema = FlyToLocationModel,
     description = """
         Navigates the interactive map camera to a specified geographical
@@ -76,7 +98,7 @@ flyToLocationTool : StructuredTool = StructuredTool.from_function(
 
 addMarkerOnCoordinateTool : StructuredTool = StructuredTool.from_function(
     name = "add_marker_on_coordinate_on_map",
-    func =  mapFunctions.add_coordinate_markers,
+    func = _addCoordinateMarker,
     args_schema = AddCoordinateMarkerModel,
     description = """
         Adds a geographical location marker to the interactive map using
@@ -106,7 +128,7 @@ addMarkerOnCoordinateTool : StructuredTool = StructuredTool.from_function(
 
 calculateCoordinateDistanceTool : StructuredTool = StructuredTool.from_function(
     name = "calculate_coordinate_distance_on_map",
-    func = mapFunctions.calculate_coordinate_distance,
+    func = _calculateCoordinateDistance,
     args_schema = CalculateCoordinateDistanceModel,
     description = """
         Calculates the geographical distance between two locations using

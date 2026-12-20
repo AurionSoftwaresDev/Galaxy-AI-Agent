@@ -347,7 +347,7 @@ class _LlmProvidersPageState extends State<LlmProvidersPage> {
                                 Padding(
                                   padding: const EdgeInsets.only(top: 8),
                                   child: Text(
-                                    'Credentials are missing. Add this provider key in the backend .env to discover your account models.',
+                                    'Credentials are missing. Add this provider key in the Environment page to discover your account models.',
                                     style: TextStyle(
                                       color: palette.textSecondary,
                                       fontSize: 11,

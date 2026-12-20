@@ -60,20 +60,20 @@ brew install cocoapods
 
 ## 3. Setup & Project Run: One-Command Build with `build.cpp`
 
-Galaxy completely eliminates running multiple manual setup commands across different directories. The unified builder in `tools/builder/build.cpp` automatically manages virtual environments, installs requirements, builds caches, and compiles standalone binaries for both the backend server and desktop client.
+Galaxy completely eliminates running multiple manual setup commands across different directories. The unified builder in `tools/builder/build.cpp` prepares the backend Python environment and Flutter dependencies, then builds a standalone server/CLI runtime bundle and a native desktop client.
 
-### Step 1: Configure Environment (`.env`)
-```bash
-cp .galaxy/server/.env.example .galaxy/server/.env
-```
-Generate and copy your keys directly from the official portals and paste them into `.galaxy/server/.env`:
+### Step 1: Optional Provider Setup
+
+No API key or manual `.env` file setup is required to start Galaxy. After the desktop opens, use its **Environment** page to save any provider credentials you want to use. Galaxy stores them beside the active runtime (the selected server output folder, default `build/server/.env`; `.galaxy/server/.env` in source mode) and keeps saved values hidden.
+
+Create a key from the relevant official portal when you are ready to use that provider:
 - **Google Gemini (`GOOGLE_API_KEY`)**: [**Generate / Copy in Google AI Studio**](https://aistudio.google.com/app/apikey) *(or [Google Cloud Credentials](https://console.cloud.google.com/apis/credentials))*
 - **Mistral AI (`MISTRAL_API_KEY`)**: [**Generate / Copy in Mistral Console**](https://console.mistral.ai/api-keys/)
 - **OpenAI (`OPENAI_API_KEY`, optional)**: [**Create an OpenAI API Key**](https://platform.openai.com/api-keys); the provider uses the pinned `langchain-openai` backend dependency.
 - **Gmail SMTP (`SMTP_SENDER_PASSWORD`, optional)**: [**Generate Google App Password**](https://myaccount.google.com/apppasswords) *(requires [2-Step Verification](https://myaccount.google.com/signinoptions/two-step-verification))*
 - **Local Ollama (No API Key Required)**: [**Download Ollama**](https://ollama.com/download) and run `ollama pull qwen3:8b` ([Model Page](https://ollama.com/library/qwen3:8b))
 
-> For all environment links and step-by-step instructions, see the [**Configuration Guide**](configuration.md#quick-direct-links-generate-copy-api-keys).
+> For all credential links and setup details, see the [**Configuration Guide**](configuration.md#quick-direct-links-generate-copy-api-keys).
 
 ### Step 2: Compile `build.cpp` and Run!
 
@@ -100,10 +100,11 @@ cd tools/builder
 
 ### What `build.cpp` Executes Automatically:
 1. Calls `scripts/server/buildServer.[sh|bat]`:
-   - Checks Python 3.10+ installation.
-   - Automatically provisions `.galaxy/server/.venv`.
-   - Upgrades `pip` and installs all packages pinned in `requirements.txt`.
-   - Compiles standalone server executable via Nuitka into `build/server_cli_launcher`.
+   - Creates `.galaxy/server/.venv` when needed and requires Python 3.10 or newer.
+   - Installs `.galaxy/server/requirements.txt`.
+   - Installs build-only dependencies from `.galaxy/server/packaging/requirements-build.txt`.
+   - Uses cx_Freeze configuration in `.galaxy/server/packaging/setup.py` to create the supervisor, server, and CLI executables plus their DLL/PYD and library files.
+   - Builds in a staging folder and safely publishes the bundle to `build/server/` by default, preserving an existing `.env`, databases, logs, and cache.
 2. Calls `scripts/client/buildAgent.[sh|bat]`:
    - Checks Flutter SDK installation and desktop engine support.
    - Runs `flutter pub get`.
@@ -111,16 +112,36 @@ cd tools/builder
 
 **Done!** No manual setup or dependency commands are required.
 
+### Choosing a Permanent Server Runtime Folder
+
+The standalone server/CLI package defaults to `build/server/`. To place it elsewhere, pass `--output` together with `--server`:
+
+```bash
+# Build only the server/CLI runtime:
+./build --server --output "/opt/galaxy/runtime"
+
+# Build server/CLI and the Flutter desktop client:
+./build --server --agent --output "/opt/galaxy/runtime"
+```
+
+On Windows, for example:
+
+```cmd
+build.exe --server --output "D:\Galaxy Runtime"
+```
+
+Paths with spaces are supported. A relative destination is resolved from the builder's current working directory. The selected folder receives the complete multi-file runtime bundle; move or copy the whole folder together. Its `.env`, `databases/`, `logs/`, and `cache/` stay beside the executables. Direct Python source runs continue to use `.galaxy/server/`.
+
 ---
 
-## 4. Running the Project Binaries
+## 4. Running the Desktop Bundle and Runtime
 
-Once the one-command build finishes, your production-ready binaries are waiting in `build/`:
+Once the one-command build finishes, the desktop release bundle and the three-executable server/CLI runtime are in `build/`:
 
 ### Linux / macOS:
 ```bash
-# 1. Run backend server & interactive terminal agent (Nuitka binary):
-./build/server_cli_launcher
+# Run backend server & interactive terminal agent:
+./build/server/server_cli_launcher
 
 # 2. Or launch the Flutter desktop client:
 ./build/galaxy
@@ -128,8 +149,8 @@ Once the one-command build finishes, your production-ready binaries are waiting 
 
 ### Windows:
 ```cmd
-:: 1. Run backend server & interactive terminal agent (Nuitka binary):
-build\server_cli_launcher.exe
+:: Run backend server & interactive terminal agent:
+build\server\server_cli_launcher.exe
 
 :: 2. Or launch the Flutter desktop client:
 build\galaxy.exe
@@ -143,7 +164,7 @@ Verify that the backend server is operating properly:
 
 ```bash
 # Query health endpoint
-curl http://127.0.0.1:8000/health
+curl http://127.0.0.1:8000/server/health
 ```
 
 Expected output:
@@ -155,6 +176,6 @@ Expected output:
 
 ## 🔗 Cross-Document Reference
 - [Configuration Guide](configuration.md) — Configuring environment variables and ports
-- [Build Guide](build.md) — Detailed build flags (`--server`, `--agent`)
+- [Build Guide](build.md) — Build flags (`--server`, `--agent`, `--output`) and packaging details
 - [CLI Reference](cli.md) — Command line arguments for `startGalaxy`
 - [Troubleshooting](troubleshooting.md) — Resolving missing packages or compiler errors

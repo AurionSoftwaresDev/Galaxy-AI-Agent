@@ -1,0 +1,2 @@
+# Standalone backend/CLI packaging with Python 3.13 support.
+cx_Freeze==8.6.4

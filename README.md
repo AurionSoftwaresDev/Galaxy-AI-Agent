@@ -31,7 +31,7 @@ Every guide links back to this README. The guides are the source of detail; this
 - **Backend:** Local FastAPI server connected to the desktop over HTTP and WebSocket.
 - **Agent:** LangChain runtime with provider/model selection and **46 native tools**. Dynamically discovered MCP tools can also be made available.
 - **Speech:** Local Faster-Whisper recognition and independently configured TTS providers with fallback behavior.
-- **Storage:** Local SQLite stores and backend-owned JSON preferences under `.galaxy/server/databases/`.
+- **Storage:** Local SQLite stores and backend-owned JSON preferences under the active runtime `databases/` directory (beside the packaged executable; default `build/server/databases/`).
 - **Additional desktop features:** Galaxy browser, interactive maps, MCP connections and local system dashboard.
 
 See [Tools](docs/tools.md) for the current catalog and [Desktop UI](docs/desktop-ui.md) for the workspace screens.
@@ -39,7 +39,7 @@ See [Tools](docs/tools.md) for the current catalog and [Desktop UI](docs/desktop
 ## Quick start
 
 1. Review [system requirements and setup](docs/installation.md).
-2. Copy `.galaxy/server/.env.example` to `.galaxy/server/.env` and add credentials for the providers you plan to use. See [Configuration](docs/configuration.md) for key links and optional integrations.
+2. Start Galaxy without credentials, then use the desktop **Environment** page to add keys for any hosted providers you want. Galaxy stores them locally; no manual `.env` setup is needed. See [Configuration](docs/configuration.md) for key links and optional integrations.
 3. Build and launch with the steps for your platform in [Installation](docs/installation.md) and [Build and packaging](docs/build.md).
 
 The project can use local Ollama models. Cloud providers and integrations require their own credentials; they are optional unless you select a feature that needs them.
@@ -74,7 +74,8 @@ For component boundaries and dataflows, see [Architecture](docs/architecture.md)
 │       ├── source/models/      # Request and response models
 │       ├── source/routes/      # HTTP and WebSocket routes
 │       ├── source/speech/      # ASR, TTS and speech session code
-│       └── source/tools/       # Native tool implementations
+│       ├── source/tools/       # Native tool implementations
+│       └── packaging/          # cx_Freeze entry points and build-only requirements
 ├── scripts/                    # Platform build scripts
 └── tools/builder/              # Unified C++ build runner
 ```

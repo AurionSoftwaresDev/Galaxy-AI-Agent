@@ -2,11 +2,12 @@ import os
 
 import dotenv
 
+from source.config.RootPaths import ROOT_PATH
 from source.constants.agentInformations import agentinformations
 from source.constants.cliConstants import COMMANDS_LIST_TABLE, SHORTCUTS_LIST_TABLE
 from source.constants.ownerInformations import ownerInformations
 
-dotenv.load_dotenv()
+dotenv.load_dotenv(dotenv_path = ROOT_PATH / ".env")
 
 # Keep backslash-based replacements outside f-string expressions for Python 3.10 support.
 agentInformationForPrompt = agentinformations.replace("\n", "\n" + "\t\t")

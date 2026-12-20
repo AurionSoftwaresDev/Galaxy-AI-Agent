@@ -1,8 +1,9 @@
 import os
 import re
-from pathlib import Path
 
-GENERATED_IMAGES_ROOT = Path.home() / ".galaxy" / "server" / "databases" / "generated_images"
+from source.config.RootPaths import BACKEND_PATH
+
+GENERATED_IMAGES_ROOT = BACKEND_PATH / "databases" / "generated_images"
 GEMINI_IMAGE_MODEL = os.getenv(
     key = "GALAXY_GEMINI_IMAGE_MODEL",
     default = "gemini-3.1-flash-image",

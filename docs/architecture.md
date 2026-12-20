@@ -65,13 +65,13 @@ graph TB
 
 ## 2. Process Architecture
 
-When launched via `startGalaxy` (standalone binary or `python startGalaxy.py`), the system coordinates multi-process lifecycles:
+When launched via `build/server/server_cli_launcher[.exe]` or `python startGalaxy.py`, the system coordinates multi-process lifecycles. The packaged supervisor starts sibling `galaxy_server_runtime` and `galaxy_cli_runtime` executables. Source mode continues to use the virtual-environment interpreter for Uvicorn and `main.py`, with separate launch arguments for the two modes:
 
 1. **FastAPI Uvicorn Daemon Process**:
-   - Spawned as a background subprocess via `subprocess.Popen([sys.executable, "-m", "uvicorn", "server:agentServer", "--host", "127.0.0.1", "--port", ...])`.
+   - Spawned as a background subprocess via the packaged `galaxy_server_runtime` executable or, in source mode, `subprocess.Popen([sys.executable, "-m", "uvicorn", "server:agentServer", ...])`.
    - On Windows, uses `creationflags = subprocess.CREATE_NO_WINDOW` to avoid visual console clutter.
-   - Redirects stdout and stderr to rotating daily log files in `source/logs/` (e.g. `Server_YYYY-MM-DD.log`).
-   - Stores the active process ID in `source/logs/server.pid` for graceful shutdown and process lifecycle management.
+   - Redirects stdout and stderr to rotating daily log files beneath the active runtime's `logs/` directory (packaged default: `build/server/logs/`).
+   - Stores the active process ID in the same runtime `logs/` directory for graceful shutdown and process lifecycle management.
 
 2. **Interactive Terminal Agent Process**:
    - Launched in the terminal via `startNewTerminal([sys.executable, "main.py"], "Galaxy AI - Agent")`.
@@ -178,14 +178,14 @@ Speech entry orchestration remains in `source/speech/speechSession.py`. Recognit
 - `providerStatus.py`, `providerState.py`, and `providerErrors.py` own readiness probes, preference/usage persistence, and provider-specific error metadata.
 - `source/models/serverModels/Speech/` contains the provider result model. Provider URLs, defaults, model/voice catalogs and limits stay in `source/config/ttsConfigurations.py`; persistent paths stay in `source/config/databasePaths.py`.
 
-Weather location is persisted by the backend at `.galaxy/server/databases/weather-location.json`; `WEATHER_LOCATION_PATH` is the single path constant, while weather service endpoints and request limits live in `source/config/toolConfigurations/weatherTravelConfig.py`.
+Runtime paths resolve from `BACKEND_PATH`: the executable directory in packaged mode and `.galaxy/server/` in source mode. Persistent data (including weather location, databases, logs, cache, and `.env`) therefore lives beside packaged executables in the selected output folder (default: `build/server/`); the build publisher migrates source-mode state only when its packaged destination is absent. Weather location is persisted by the backend at `databases/weather-location.json`; `WEATHER_LOCATION_PATH` is the single path constant, while weather service endpoints and request limits live in `source/config/toolConfigurations/weatherTravelConfig.py`.
 
 ## 4. SQLite Database Schemas
 
 Galaxy AI Agent utilizes dual local SQLite databases to balance unpartitioned CLI memory with structured multi-session chat history.
 
 ### Database 1: `memory.db` (Flat Continuous Agent Memory)
-Located at: `.galaxy/server/databases/memory.db`
+Located at: `databases/memory.db` under the active runtime root
 
 ```sql
 CREATE TABLE messages (
@@ -197,7 +197,7 @@ CREATE TABLE messages (
 ```
 
 ### Database 2: `chats.db` (Multi-Session Structured Store)
-Located at: `.galaxy/server/databases/chats.db`
+Located at: `databases/chats.db` under the active runtime root
 
 ```sql
 CREATE TABLE IF NOT EXISTS chats (
@@ -225,7 +225,7 @@ CREATE INDEX IF NOT EXISTS idx_messages_chat_id ON messages(chat_id);
 
 1. **CLI Termination**: Typing `/exit` or `quit-agent` safely closes open SQLite cursors, shuts down GUI windows, and stops background listener threads.
 2. **Server Termination**:
-   - Calling `GET /server/disconnect` reads `server.pid` from `source/logs/server.pid` and terminates the Uvicorn process.
+   - Calling `GET /server/disconnect` reads the `server.pid` file from the active runtime's `logs/` directory and terminates the Uvicorn process.
    - Slash command `/terminate-server` terminates the background server directly from the terminal.
 
 ---

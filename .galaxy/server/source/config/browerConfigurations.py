@@ -1,6 +1,7 @@
 import re
 from pathlib import Path
 
+from source.config.RootPaths import BACKEND_PATH
 from source.config.serviceUrls import (
     GITHUB_HOME_URL,
     GOOGLE_HOME_URL,
@@ -14,7 +15,7 @@ APP_NAME : str = "Galaxy Browser"
 SEARCH_URL : str = GOOGLE_SEARCH_PREFIX
 ACCENT : str = "#1a73e8"
 BASE_DIR : Path = Path(__file__).resolve().parent
-ICON_PATH : Path = Path("source/assets/app_icon.png")
+ICON_PATH : Path = BACKEND_PATH / "assets" / "app_icon.png"
 _HOST_RE : re.Pattern[str] = re.compile(
     r"^(localhost|(\d{1,3}\.){3}\d{1,3}|([\w-]+\.)+[a-zA-Z]{2,})"
     r"(:\d+)?([/?#]\S*)?$"

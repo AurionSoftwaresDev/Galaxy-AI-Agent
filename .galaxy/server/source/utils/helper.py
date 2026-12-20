@@ -7,11 +7,7 @@ from dataclasses import fields
 from pathlib import Path
 from typing import Any
 
-from PyQt6.QtCore import QLoggingCategory
-from PyQt6.QtWidgets import QApplication
-
 from source.config.configs import getAgentServerRunningPort
-from source.config.EnviromentKeys import ENVRIOMENTAL_KEYS
 from source.config.LogPaths import (
     EXECUTABLE_PATH,
     SERVER_LOGS_PATH,
@@ -19,7 +15,6 @@ from source.config.LogPaths import (
 )
 from source.config.RootPaths import BACKEND_PATH
 from source.constants.agentHelpingMenu import HELPING_MENU
-from source.gui.widgets.DialogBox import NeonPremiumDialog
 from source.utils.logger import logger
 
 
@@ -52,54 +47,6 @@ def clearTerminalScreen(operatingSystem : str):
     else:
 
         os._exit(1)
-
-def validateUserEnviromentVariables():
-
-    logger.info("AI Agent Checking Enviroment Variables Key...")
-
-    foundedEmptyKeys : dict[str, bool] = {}
-    avaliableAPIKeys : dict[str, bool] = {}
-
-    for key, keyValue in ENVRIOMENTAL_KEYS.items():
-
-        if not keyValue:
-
-            foundedEmptyKeys[key] = True
-
-        else:
-
-            avaliableAPIKeys[key] = True
-
-    if all(foundedEmptyKeys.get(key) for key in ("geminiAPIKey", "mistralAPIKey", "openaiAPIKey")):
-
-        logger.exception("AI Agent Provider Keys Not Found. Configure GOOGLE_API_KEY, MISTRAL_API_KEY, or OPENAI_API_KEY.")
-
-        print("[Exception] Providers Keys Not Found Check Logs.")
-
-        try:
-
-            QLoggingCategory.setFilterRules("*debug=false\n*.info=false\n*.warning=false")
-
-            QApplication(sys.argv)
-
-            dialog = NeonPremiumDialog(
-                title_text = "CRTICAL AI Agent Error",
-                error_text = "Configure at least one provider key: GOOGLE_API_KEY, MISTRAL_API_KEY, or OPENAI_API_KEY."
-            )
-
-            dialog.show()
-
-            dialog.exec()
-
-        except Exception as guiError:
-
-            logger.warning(f"Could not display GUI error dialog: {guiError}")
-
-        os._exit(404)
-
-    logger.info(f"Empty OR Not Added API Keys : { foundedEmptyKeys } ")
-    logger.info(f"Avaliable API Keys : { avaliableAPIKeys } ")
-
 
 def getArguments():
 
@@ -195,8 +142,10 @@ def startServer():
 
         popenKwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
 
-    agentServerProcess = subprocess.Popen(
-        args = [
+    serverCommand = (
+        [str(getExecutableExtension("galaxy_server_runtime"))]
+        if getattr(sys, "frozen", False)
+        else [
             sys.executable,
             "-m",
             "uvicorn",
@@ -206,8 +155,12 @@ def startServer():
             "--port",
             f"{ getAgentServerRunningPort() }",
             "--log-level",
-            "info"
-        ],
+            "info",
+        ]
+    )
+
+    agentServerProcess = subprocess.Popen(
+        args = serverCommand,
         **popenKwargs
     )
 

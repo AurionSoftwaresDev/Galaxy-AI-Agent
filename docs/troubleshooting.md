@@ -14,16 +14,9 @@ This guide addresses common setup errors, runtime exceptions, quota limits, and 
 - **Model/voice setup**: `eleven_v3` is a valid model ID. After the provider connects, choose an ElevenLabs voice in **Voice & TTS** and save the settings. The speech request needs both a model ID and voice ID.
 - A plain request to `https://api.elevenlabs.io` only checks network reachability; authenticated API requests also need the `xi-api-key` header. The key is never returned by Galaxy's API or written to logs.
 
-### Symptom: `[Exception] Providers Keys Not Found Check Logs` (Exit code 404)
-- **Cause**: Galaxy requires at least one configured LLM provider key at startup. The function `validateUserEnviromentVariables()` checks both `GOOGLE_API_KEY` and `MISTRAL_API_KEY`.
-- **Solution**:
-  1. Generate or copy a valid key directly from [**Google AI Studio API Keys**](https://aistudio.google.com/app/apikey) or [**Mistral Console API Keys**](https://console.mistral.ai/api-keys/).
-  2. Open `.galaxy/server/.env` and ensure at least one API key is defined and not empty:
-     ```dotenv
-     GOOGLE_API_KEY="AIzaSy..."
-     # MISTRAL_API_KEY="your-mistral-api-key"
-     ```
-  3. Restart the server binary: `./build/server_cli_launcher` (or `python startGalaxy.py`).
+### Hosted LLM provider reports unavailable
+- Galaxy starts without an LLM API key. Open the desktop **Environment** page, choose **Set** beside the provider key, and save it. Saved values are written locally and not returned to the UI.
+- Restart the backend after changing a key, then use **LLM Providers** to refresh provider/model availability. Local Ollama does not need a cloud API key.
 
 ---
 
@@ -40,13 +33,6 @@ This guide addresses common setup errors, runtime exceptions, quota limits, and 
   - **Via REST API**: Send `PATCH /settings/change-agent-model` with your desired provider and model name.
 
 ---
-
-## 3. Platform & OS Quirks
-
-### Symptom: `AttributeError: module 'ctypes' has no attribute 'windll'` on Linux/macOS
-- **Cause**: The module `source/gui/widgets/DialogBox.py` contains a Windows-specific taskbar hook.
-- **Occurrence**: Happens only if `validateUserEnviromentVariables()` triggers the GUI error dialog because all API keys are missing on non-Windows systems.
-- **Solution**: Configure your `GOOGLE_API_KEY` in `.env` so that the missing-key dialog is never invoked.
 
 ---
 
@@ -66,7 +52,7 @@ This guide addresses common setup errors, runtime exceptions, quota limits, and 
     netstat -ano | findstr :8000
     taskkill /PID <PID> /F
     ```
-  - **Alternative**: Change the server port in `.galaxy/server/.env`:
+  - **Alternative**: Change the server port in the active runtime `.env`:
     ```dotenv
     AGENT_SERVER_RUNNING_PORT=8080
     ```
@@ -106,6 +92,12 @@ This guide addresses common setup errors, runtime exceptions, quota limits, and 
      sudo apt install -y libnss3 libasound2t64 libegl1 libgl1-mesa-glx
      ```
   2. Run the agent in a standard desktop session (X11, Wayland, macOS Quartz, or Windows Desktop) to allow WebEngine window rendering.
+
+## 8. Rebuilding the Runtime Bundle
+
+### Symptom: cx_Freeze cannot clean the staging folder or the package cannot publish
+- **Cause**: A previous build may have left its staging folder busy, or a running packaged Galaxy server/CLI process may have files open in the selected destination.
+- **Resolution**: Close the running server/CLI runtime and retry `build.exe --server` (or repeat the same `--output` destination you used before). The builder stages to a sibling `<destination>-staging` folder and merges the completed package into the destination while preserving `.env` and runtime data.
 
 ---
 

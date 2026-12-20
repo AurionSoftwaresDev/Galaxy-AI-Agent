@@ -12,11 +12,11 @@ Integration URLs used by backend features are collected in `.galaxy/server/sourc
 
 ## 1. Environment Variables (`.env`)
 
-Configuration is managed via Python `dotenv` loaded from `.galaxy/server/.env`. A template is provided at `.galaxy/server/.env.example`.
+Configuration is managed by the desktop **Environment** page. It saves supported values beside the active runtime: packaged mode uses the selected server output folder (default: `build/server/.env`), while direct Python source mode uses `.galaxy/server/.env`. The file does not need to be created or edited manually. `.galaxy/server/.env.example` remains a reference template for advanced setups.
 
 ### Quick Direct Links — Generate & Copy API Keys
 
-Click any direct link below to navigate straight to the provider's dashboard to create, copy, or manage your credentials for `.galaxy/server/.env`:
+Click a direct link below to create or manage a provider credential, then enter it in the desktop **Environment** page. Galaxy stores it locally in the active runtime's `.env` and hides saved secret values:
 
 | `.env` Variable | Direct Key Generator / Copy Page | Secondary Console, Quotas & Docs |
 |---|---|---|
@@ -40,27 +40,21 @@ Click any direct link below to navigate straight to the provider's dashboard to 
 1. Open [**Google AI Studio — API Keys**](https://aistudio.google.com/app/apikey) (or [**aistudio.google.com/apikey**](https://aistudio.google.com/apikey)) and sign in with your Google account.
 2. Click **"Create API key"** (you can create a key in a new or existing Google Cloud project).
 3. Click the **Copy** icon next to the generated `AIzaSy...` key.
-4. Paste it into `.galaxy/server/.env`:
-   ```dotenv
-   GOOGLE_API_KEY="AIzaSy..."
-   ```
+4. In Galaxy's **Environment** page, choose **Set** beside `GOOGLE_API_KEY` and paste the key there.
 5. *(Optional)* Manage project restrictions or monitor rate limits at [**Google Cloud Credentials**](https://console.cloud.google.com/apis/credentials) or [**AI Studio Usage**](https://aistudio.google.com/app/usage).
 
 #### 2. Mistral AI (`MISTRAL_API_KEY`)
 1. Open [**Mistral AI Console — API Keys**](https://console.mistral.ai/api-keys/) and log in.
 2. Ensure a free/paid workspace plan is active under [**Mistral Billing**](https://console.mistral.ai/billing/).
 3. Click **"Create new key"**, optionally set a name and expiration, and click **Copy**.
-4. Paste it into `.galaxy/server/.env`:
-   ```dotenv
-   MISTRAL_API_KEY="your-mistral-api-key"
-   ```
+4. In Galaxy's **Environment** page, choose **Set** beside `MISTRAL_API_KEY` and paste the key there.
 
 #### 3. Gmail / SMTP App Password (`SMTP_SENDER_PASSWORD`)
 > Standard Gmail passwords are rejected by SMTP (`smtp.gmail.com`). You must use a 16-character App Password.
 1. Enable 2-Step Verification at [**Google 2-Step Verification**](https://myaccount.google.com/signinoptions/two-step-verification).
 2. Open [**Google App Passwords**](https://myaccount.google.com/apppasswords).
 3. Enter an app name (e.g., `Galaxy AI Agent`) and click **Create**.
-4. Copy the generated 16-character password and paste it into `SMTP_SENDER_PASSWORD` in `.galaxy/server/.env`.
+4. Copy the generated 16-character password and enter it beside `SMTP_SENDER_PASSWORD` in Galaxy's **Environment** page.
 
 ---
 
@@ -81,7 +75,7 @@ Filesystem limits live in `source/config/toolConfigurations/fileSystemConfig.py`
 
 Use `GET /settings/discover-models` to query account-visible model IDs from configured hosted providers (Gemini, Mistral, OpenAI, Groq, and DeepSeek) and local Ollama. This makes read-only API requests; it does not alter the provider switcher's configured model list. Configure selected OpenAI IDs using `GALAXY_OPENAI_MODELS`.
 
-*At launcher startup, `validateUserEnviromentVariables()` requires at least one of `GOOGLE_API_KEY`, `MISTRAL_API_KEY`, or `OPENAI_API_KEY`. Gemini is selected first, followed by Mistral and OpenAI when their keys are configured; Groq and DeepSeek can be enabled as optional providers when their keys are set; Ollama remains available for switching when its local service is running.*
+*The launcher and backend start without provider credentials. Hosted providers report unavailable until their keys are entered through **Environment**; local Ollama is available when its service is running. Select a provider/model from the desktop **LLM Providers** page after configuration.*
 
 ### Network & Server Configuration
 
@@ -125,7 +119,7 @@ Configure an OAuth refresh token that was granted the `https://www.googleapis.co
 python -m source.services.googleCalendarOAuthSetup C:\path\to\client_secret.json
 ```
 
-It opens Google's consent page for read-only Calendar access, receives the callback on a temporary loopback port, and stores the client ID, client secret, and refresh token in `.galaxy/server/.env` without printing the token. Restart Galaxy afterward. The helper uses Google's [OAuth offline-access flow](https://developers.google.com/identity/protocols/oauth2/web-server); its browser consent and refresh-token setup are now local to Galaxy. Do not share the downloaded client JSON or `.env` file.
+It opens Google's consent page for read-only Calendar access, receives the callback on a temporary loopback port, and stores the client ID, client secret, and refresh token in the active runtime `.env` without printing the token. Restart Galaxy afterward. The helper uses Google's [OAuth offline-access flow](https://developers.google.com/identity/protocols/oauth2/web-server); its browser consent and refresh-token setup are now local to Galaxy. Do not share the downloaded client JSON or `.env` file.
 
 | Variable Name | Type | Description / Where to get it |
 |---|---|---|
@@ -133,7 +127,7 @@ It opens Google's consent page for read-only Calendar access, receives the callb
 | `GOOGLE_CALENDAR_CLIENT_SECRET` | Secret | Secret belonging to that OAuth client; available with the client in [Google Cloud Credentials](https://console.cloud.google.com/apis/credentials). |
 | `GOOGLE_CALENDAR_REFRESH_TOKEN` | Secret | Offline-access refresh token with the read-only Calendar events scope. Generate it during OAuth authorization as described in Google's [OAuth guide](https://developers.google.com/identity/protocols/oauth2/web-server) or with the [OAuth Playground](https://developers.google.com/oauthplayground/). |
 
-If you prefer manual setup, keep all three values in `.galaxy/server/.env`; do not commit or paste them into chat. OAuth verification/testing requirements depend on how the Google consent screen is configured.
+If you prefer manual setup, keep all three values in the active runtime `.env`; do not commit or paste them into chat. OAuth verification/testing requirements depend on how the Google consent screen is configured.
 
 ### Complete `.env` Template Example
 
@@ -185,7 +179,7 @@ OWNER="Made By Aurion"
 
 The desktop Voice screen records mono WAV locally and sends it only to this project's loopback backend for transcription with the existing Faster-Whisper integration. It does not require a speech API key. The default model is `small`, and model downloads are disabled unless explicitly enabled.
 
-If the model is not already present in the local speech-model cache, add this to `.galaxy/server/.env` for the one-time model download, then start the backend and submit a voice recording:
+If the model is not already present in the local speech-model cache, add this to the active runtime `.env` for the one-time model download, then start the backend and submit a voice recording:
 
 ```env
 SPEECH_ALLOW_MODEL_DOWNLOAD=1
@@ -195,7 +189,7 @@ The first transcription can take longer while the model is downloaded. After it 
 
 ## Independent text-to-speech providers
 
-Agent speech output is selected independently from OpenAI, Gemini, Ollama, and other LLM providers. Manage it in the desktop sidebar under **Voice & TTS**. Provider readiness, voices/models, monthly use, limits, active provider, and fallback order are retrieved from the backend; preferences and usage are kept locally in the ignored `.galaxy/server/databases/tts_preferences.json` and `tts_usage.json` files. Speech recognition language preferences use `speech_preferences.json`, and local recognition models use the `speech_models/` directory under the same databases root. Usage resets on the UTC calendar month.
+Agent speech output is selected independently from OpenAI, Gemini, Ollama, and other LLM providers. Manage it in the desktop sidebar under **Voice & TTS**. Provider readiness, voices/models, monthly use, limits, active provider, and fallback order are retrieved from the backend; preferences and usage are kept locally in the ignored active runtime `databases/tts_preferences.json` and `tts_usage.json` files. Speech recognition language preferences use `speech_preferences.json`, and local recognition models use the `speech_models/` directory under the same databases root. Usage resets on the UTC calendar month.
 
 - **Kokoro-82M** is the default, free, offline provider. Install its optional runtime and download the model/config/voice files once using the [Kokoro project guide](https://github.com/hexgrad/kokoro). Runtime checks only use locally cached assets and do not silently download model files. The current upstream package metadata supports Python `>=3.10,<3.14`, which includes this project's Python 3.13 runtime; `requirements.txt` lists Kokoro as an optional pinned dependency because it adds a sizeable PyTorch/runtime stack. `sounddevice` is already used by the project and handles generated audio playback.
 - **Ollama Phonon** is an optional English local fallback. Install Ollama 0.40.9 or later and `phonon`, then set its address/model/voice in **Voice & TTS**. The integration checks the model's speech capability and calls Ollama's local `/v1/audio/speech` endpoint. See the [Ollama speech guide](https://docs.ollama.com/capabilities/speech) and [Phonon model page](https://ollama.com/library/phonon). The Ollama API allows up to 4,096 characters per request; this app additionally limits each spoken reply to the configurable maximum.
@@ -221,7 +215,7 @@ ICON_PATH   : Path = Path("source/assets/app_icon.png")
 
 ## Backend data paths
 
-Persistent backend paths are declared in `.galaxy/server/source/config/databasePaths.py`. `DATABASES_ROOT_PATH` resolves to `.galaxy/server/databases/`; features should import the named path constant rather than build a JSON/database path in controllers, tools, or the Flutter client. Current non-SQLite speech/weather data includes:
+Persistent backend paths are declared in `.galaxy/server/source/config/databasePaths.py` relative to `BACKEND_PATH`. In packaged mode `BACKEND_PATH` is the executable directory (default: `build/server/`, or the folder selected with `--output`); in source mode it is `.galaxy/server/`. Features should import named path constants rather than build a JSON/database path in controllers, tools, or Flutter. Current non-SQLite speech/weather data includes:
 
 | Data | Backend path constant | Stored path |
 |---|---|---|
@@ -245,7 +239,7 @@ CHAT_STORE_PATH   = Path(...) / "databases" / "chats.db"
 - **`memory.db`**: Stores continuous conversational turns (`messages` table). Automatically initialized on startup by `initializeAgentMemory()`.
 - **`chats.db`**: Stores distinct named chat sessions and associated messages (`chats` and `messages` tables). Automatically initialized by `initializeChatAgentMemory()`.
 
-The database root is created as needed by storage code. The current files are `.galaxy/server/databases/memory.db` and `.galaxy/server/databases/chats.db`.
+The database root is created as needed by storage code. The files are `databases/memory.db` and `databases/chats.db` under the active runtime root (the selected package folder when packaged, default `build/server/`; `.galaxy/server/` in source mode).
 
 ---
 
@@ -253,7 +247,7 @@ The database root is created as needed by storage code. The current files are `.
 
 Logs and process state files are managed in `source/config/LogPaths.py`:
 
-- **Directory**: `.galaxy/server/source/logs/`
+- **Directory**: `logs/` under the active runtime root (selected package folder when packaged, default `build/server/logs/`; `.galaxy/server/logs/` in source mode)
 - **Daily Server Logs**: `Server_YYYY-MM-DD.log` captures all incoming requests, timing (`duration_ms`), and internal traces.
 - **PID Lockfile**: `server.pid` stores the active Uvicorn process ID. Used by `findServerPID()`, `/terminate-server`, and `/server/disconnect` to manage graceful process lifecycle.
 
@@ -269,10 +263,10 @@ The Flutter desktop client (`.galaxy/client/lib/api/http_websocket_backend_clien
 ---
 
 ## 🔗 Cross-Document Reference
-- [Installation Guide](installation.md) — Creating the `.env` file during initial setup
+- [Installation Guide](installation.md) — Building Galaxy and setting up optional credentials in the desktop app
 - [Architecture Guide](architecture.md) — Schema definitions for `memory.db` and `chats.db`
 - [API Reference](api.md) — Endpoints utilizing configured ports and credentials
-- [Troubleshooting](troubleshooting.md) — Diagnosing missing environment variables
+- [Troubleshooting](troubleshooting.md) — Diagnosing unavailable providers and integrations
 
 
 For the desktop model selector, account model discovery, and local Ollama downloads, see [LLM Provider Management](llm-provider-management.md).

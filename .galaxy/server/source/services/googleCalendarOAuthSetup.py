@@ -10,13 +10,14 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
+from source.config.RootPaths import BACKEND_PATH
 from source.config.serviceUrls import (
     GOOGLE_OAUTH_AUTHORIZATION_URL,
     GOOGLE_OAUTH_TOKEN_URL,
 )
 
 CALENDAR_READONLY_SCOPE = "https://www.googleapis.com/auth/calendar.events.readonly"
-BACKEND_ENV_PATH = Path(__file__).resolve().parents[2] / ".env"
+BACKEND_ENV_PATH = BACKEND_PATH / ".env"
 
 
 class _OAuthCallbackHandler(BaseHTTPRequestHandler):

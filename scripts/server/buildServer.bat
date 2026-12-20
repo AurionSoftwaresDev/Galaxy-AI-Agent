@@ -1,316 +1,85 @@
 @echo off
-setlocal EnableExtensions EnableDelayedExpansion
+setlocal EnableExtensions
 
-title AI Agent - Windows Startup
+title Galaxy AI Server and CLI Runtime Builder
 
-echo.
-echo ============================================================
-echo                    AI AGENT STARTUP
-echo ============================================================
-echo.
-
-REM ------------------------------------------------------------
-REM ROOT DIRECTORY
-REM ------------------------------------------------------------
-
-setlocal enabledelayedexpansion
-
-set "CURRENT_SCRIPT_DIR=%~dp0"
-
-for %%I in ("%CURRENT_SCRIPT_DIR%..\..") do set "ROOT=%%~fI"
-
-if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
-
-set "BACKEND=%ROOT%\.galaxy\server"
+for %%I in ("%~dp0..\..") do set "PROJECT_ROOT=%%~fI"
+set "BACKEND=%PROJECT_ROOT%\.galaxy\server"
+set "PACKAGING=%BACKEND%\packaging"
 set "VENV=%BACKEND%\.venv"
-set "VENV_PYTHON=%VENV%\Scripts\python.exe"
-set "ENV_VAR=%BACKEND%\.env"
+set "PYTHON=%VENV%\Scripts\python.exe"
+set "REQUIREMENTS=%BACKEND%\requirements.txt"
+set "BUILD_REQUIREMENTS=%PACKAGING%\requirements-build.txt"
+if defined GALAXY_BUILD_OUTPUT (
+    set "FINAL_OUTPUT=%GALAXY_BUILD_OUTPUT%"
+) else (
+    set "FINAL_OUTPUT=%PROJECT_ROOT%\build\server"
+)
+set "STAGING_OUTPUT=%FINAL_OUTPUT%-staging"
 
-set "BACKEND_BUILD=%ROOT%\build"
-
-set "ICON_PATH=%ROOT%\scripts\icons\galaxyIcon.ico"
-
-echo [INFO] Project:
-echo        %ROOT%
-echo.
-
-REM ------------------------------------------------------------
-REM CHECK BACKEND
-REM ------------------------------------------------------------
-
-if not exist "%BACKEND%" (
-    echo [ERROR] backend folder not found.
-    echo.
-    pause
+if not exist "%PACKAGING%\setup.py" (
+    echo [ERROR] Backend packaging setup.py was not found.
+    exit /b 1
+)
+if not exist "%REQUIREMENTS%" (
+    echo [ERROR] Backend requirements.txt was not found.
     exit /b 1
 )
 
-if not exist "%BACKEND%\startGalaxy.py" (
-    echo [ERROR] backend\startGalaxy.py Server File Not Found.
-    echo.
-    pause
-    exit /b 1
-)
-
-REM ------------------------------------------------------------
-REM FIND PYTHON
-REM ------------------------------------------------------------
-
-echo [INFO] Checking Python...
-
-set "PYTHON_CMD="
-
-where py >nul 2>&1
-
-if not errorlevel 1 (
-    py -3 --version >nul 2>&1
-
-    if not errorlevel 1 (
-        set "PYTHON_CMD=py -3"
-    )
-)
-
-if not defined PYTHON_CMD (
-    where python >nul 2>&1
-
-    if not errorlevel 1 (
-        python --version >nul 2>&1
-
-        if not errorlevel 1 (
-            set "PYTHON_CMD=python"
-        )
-    )
-)
-
-REM ------------------------------------------------------------
-REM INSTALL PYTHON IF MISSING
-REM ------------------------------------------------------------
-
-if not defined PYTHON_CMD (
-
-    echo [WARNING] Python was not found.
-    echo [INFO] Trying to install Python using winget...
-    echo.
-
-    where winget >nul 2>&1
-
-    if errorlevel 1 (
-        echo [ERROR] winget is not available.
-        echo.
-        echo Please install Python 3 from:
-        echo https://www.python.org/downloads/windows/
-        echo.
-        echo IMPORTANT:
-        echo Enable "Add Python to PATH" during installation.
-        echo.
-        pause
-        exit /b 1
-    )
-
-    winget install --id Python.Python.3.13 -e ^
-        --accept-package-agreements ^
-        --accept-source-agreements
-
-    if errorlevel 1 (
-        echo.
-        echo [ERROR] Python installation failed.
-        echo.
-        pause
-        exit /b 1
-    )
-
-    echo.
-    echo [INFO] Python installation finished.
-    echo [INFO] Starting a new environment check...
-    echo.
-
+if not exist "%PYTHON%" (
     where py >nul 2>&1
-
     if not errorlevel 1 (
-        py -3 --version >nul 2>&1
-
-        if not errorlevel 1 (
-            set "PYTHON_CMD=py -3"
+        py -3 -m venv "%VENV%"
+    ) else (
+        where python >nul 2>&1
+        if errorlevel 1 (
+            echo [ERROR] Python 3.10 or newer is required.
+            exit /b 1
         )
+        python -m venv "%VENV%"
     )
-)
-
-if not defined PYTHON_CMD (
-    echo.
-    echo [ERROR] Python is installed but could not be detected.
-    echo.
-    echo Close this window and run startAgent.bat again.
-    echo.
-    pause
-    exit /b 1
-)
-
-echo [OK] Python detected.
-%PYTHON_CMD% --version
-echo.
-
-REM ------------------------------------------------------------
-REM CREATE WINDOWS VIRTUAL ENVIRONMENT
-REM ------------------------------------------------------------
-
-if not exist "%VENV_PYTHON%" (
-
-    echo [INFO] Creating Windows Python virtual environment...
-    echo [INFO] Location:
-    echo        %VENV%
-    echo.
-
-    %PYTHON_CMD% -m venv "%VENV%"
-
     if errorlevel 1 (
-        echo.
-        echo ============================================================
-        echo [ERROR] Failed to create Python virtual environment.
-        echo ============================================================
-        echo.
-        echo Python venv/ensurepip is unavailable.
-        echo.
-        echo Please repair/reinstall Python and make sure:
-        echo   - pip is installed
-        echo   - Python Launcher is installed
-        echo   - standard library is installed
-        echo.
-        pause
+        echo [ERROR] Could not create the backend virtual environment.
         exit /b 1
     )
-
-    echo [OK] Windows virtual environment created.
-    echo.
-) else (
-    echo [OK] Existing Windows virtual environment found.
-    echo.
 )
 
-REM ------------------------------------------------------------
-REM CHECK VENV PYTHON
-REM ------------------------------------------------------------
-
-if not exist "%VENV_PYTHON%" (
-    echo [ERROR] Virtual environment Python was not created correctly.
-    echo.
-    pause
-    exit /b 1
-)
-
-echo [INFO] Virtual environment Python:
-echo        %VENV_PYTHON%
-echo.
-
-REM ------------------------------------------------------------
-REM Activate Virtual Environment
-REM ------------------------------------------------------------
-
-echo [INFO] Activating Virtual Environment...
-
-call %VENV%\Scripts\activate
-
-echo [OK] Virtual Environment Activated!
-
-REM ------------------------------------------------------------
-REM UPGRADE PIP
-REM ------------------------------------------------------------
-
-echo [INFO] Updating pip...
-
-"%VENV_PYTHON%" -m pip install --upgrade pip
-
+"%PYTHON%" -c "import sys; raise SystemExit(0 if sys.version_info >= (3,10) else 1)"
 if errorlevel 1 (
-    echo.
-    echo [ERROR] pip update failed.
-    echo.
-    pause
+    echo [ERROR] Python 3.10 or newer is required.
     exit /b 1
 )
 
-echo [OK] pip ready.
-echo.
-
-REM ------------------------------------------------------------
-REM FIND REQUIREMENTS FILE
-REM ------------------------------------------------------------
-
-set "REQUIREMENTS="
-
-if exist "%BACKEND%\requirements.txt" (
-    set "REQUIREMENTS=%BACKEND%\requirements.txt"
+"%PYTHON%" -m pip install --disable-pip-version-check -r "%REQUIREMENTS%"
+if errorlevel 1 (
+    echo [ERROR] Backend dependencies could not be installed.
+    exit /b 1
 )
 
-if not defined REQUIREMENTS (
-    if exist "%BACKEND%\requirement.txt" (
-        set "REQUIREMENTS=%BACKEND%\requirement.txt"
-    )
+"%PYTHON%" -m pip install --disable-pip-version-check -r "%BUILD_REQUIREMENTS%"
+if errorlevel 1 (
+    echo [ERROR] cx_Freeze build dependencies could not be installed.
+    exit /b 1
 )
 
-if not defined REQUIREMENTS (
-    echo [WARNING] No requirements.txt found.
-    echo [WARNING] Skipping Python dependency installation.
-    echo.
-) else (
-
-    echo [INFO] Installing backend dependencies...
-    echo        %REQUIREMENTS%
-    echo.
-
-    "%VENV_PYTHON%" -m pip install -r "%REQUIREMENTS%"
-
-    if errorlevel 1 (
-        echo.
-        echo [ERROR] Failed to install Python dependencies.
-        echo.
-        echo Check:
-        echo   %REQUIREMENTS%
-        echo.
-        pause
-        exit /b 1
-    )
-
-    echo.
-    echo [OK] Backend dependencies ready.
-    echo.
+pushd "%BACKEND%"
+set "GALAXY_SERVER_PACKAGE_OUTPUT=%STAGING_OUTPUT%"
+"%PYTHON%" "%PACKAGING%\setup.py" build_exe
+set "BUILD_RESULT=%ERRORLEVEL%"
+popd
+if not "%BUILD_RESULT%"=="0" (
+    echo [ERROR] Standalone server/CLI packaging failed.
+    exit /b %BUILD_RESULT%
 )
 
-echo [Info] Moving Envrionment .env File To /build...
-
-if not exist "%ROOT%\build" (
-    md "%ROOT%\build"
+"%PYTHON%" "%PROJECT_ROOT%\scripts\server\publishServerBuild.py" "%STAGING_OUTPUT%" "%FINAL_OUTPUT%" "%BACKEND%"
+if errorlevel 1 (
+    echo [ERROR] Package was built, but could not be published to the requested output folder. Close Galaxy if it is running and retry.
+    exit /b 1
 )
-
-copy /Y "%ENV_VAR%" "%ROOT%\build\" 
-
-echo [OK] Successfully Moved Environment File
-
-echo [Info] Building Server/CLI Executable Files...
-
-REM Use the exact Python from the project virtual environment.
-set "PYI=%VENV_PYTHON%"
-
-REM Build Server/CLI Launcher
-"%VENV_PYTHON%" -m nuitka --mode=standalone ^
-    --jobs=1 ^
-    --include-package=source ^
-    --include-package=fastapi ^
-    --include-package=uvicorn ^
-    --include-package=cryptography ^
-    --include-package=langchain ^
-    --output-dir="%BACKEND_BUILD%" ^
-    --windows-icon-from-ico="%ICON_PATH%" ^
-    --output-filename=server_cli_launcher.exe ^
-    "%BACKEND%\startGalaxy.py"
-
-if errorlevel 1 goto :BUILD_FAILED
 
 echo.
-echo [OK] All executables built successfully.
-goto :BUILD_END
-
-:BUILD_FAILED
-echo.
-echo [ERROR] Nuitka build failed.
-exit /b 1
-
-:BUILD_END
+echo [OK] Standalone runtime published in "%FINAL_OUTPUT%". Existing .env and runtime data were preserved.
+echo Executables: server_cli_launcher.exe, galaxy_server_runtime.exe, galaxy_cli_runtime.exe
+echo Run: "%FINAL_OUTPUT%\server_cli_launcher.exe" server=true agent=false
+exit /b 0

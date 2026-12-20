@@ -3,6 +3,8 @@
 # include "helper.h"
 
 # include <iostream>
+# include <filesystem>
+# include <string>
 # include <vector>
 
 using namespace buildPaths;
@@ -15,43 +17,89 @@ using namespace std;
 
 int main(int argc, char** argv) {
 
-    if (argc > 3) {
+    bool user_server_flag           =   false   ;
+    bool user_agent_frontend_flag   =   false   ;
+    bool output_flag_seen           =   false   ;
 
-        cerr << RED << "[Error] Your ARGs Must Be 2 Or 1 But Give " << argc - 1 << RESET << endl;
+    string server_output_directory              ;
 
-        print_help_menu();
-    }
+    vector<string> given_flags      =   {   }   ;
 
-    bool user_server_flag = NULL;
-    bool user_agent_frontend_flag = NULL;
+    for (int index = 1; index < argc; index++) {
 
-    vector<string> given_flags = {};
-
-    for (int index = 1; index <= argc - 1; index++)  {
-
-        string extracted_flag = (string) (char* ) argv[index];
+        string extracted_flag = argv[index];
 
         if (extracted_flag == SERVER_FLAG) user_server_flag = true;
 
-        if (extracted_flag == AGENT_FLAG) user_agent_frontend_flag = true; 
+        else if (extracted_flag == AGENT_FLAG) user_agent_frontend_flag = true;
 
-        if (extracted_flag == "-h" || extracted_flag == "--help") { 
+        else if (extracted_flag == "-h" || extracted_flag == "--help") {
 
             print_help_menu();
-            
+
             return 0;
         }
 
-        if (extracted_flag != SERVER_FLAG && extracted_flag != AGENT_FLAG) {
+        else if (extracted_flag == "--output") {
+
+            if (output_flag_seen || index + 1 >= argc) {
+
+                cerr << RED << "[Error] --output requires one destination path and can be used once." << RESET << endl;
+
+                print_help_menu();
+
+                return 2;
+            }
+
+            server_output_directory = argv[++index];
+
+            if (server_output_directory.empty() || server_output_directory.rfind("--", 0) == 0) {
+
+                cerr << RED << "[Error] --output requires a non-empty directory path." << RESET << endl;
+
+                print_help_menu();
+
+                return 2;
+            }
+            
+            output_flag_seen = true;
+        }
+
+        else if (extracted_flag.rfind("--output=", 0) == 0) {
+
+            if (output_flag_seen || extracted_flag.size() == 9) {
+
+                cerr << RED << "[Error] --output requires one non-empty destination path and can be used once." << RESET << endl;
+
+                print_help_menu();
+
+                return 2;
+            }
+
+            server_output_directory = extracted_flag.substr(9);
+
+            output_flag_seen = true;
+        }
+
+        else {
 
             cerr << RED << "[Error] Invalid Flag : " << extracted_flag << RESET << endl;        
 
             print_help_menu();
 
-            break;
+            return 2;
         }
 
         given_flags.push_back(extracted_flag);
+    }
+
+    if (output_flag_seen && !user_server_flag) {
+
+        cerr << RED << "[Error] --output applies to the server/CLI package; include --server." << RESET << endl;
+
+        print_help_menu();
+
+        return 2;
     }
 
     ExecuteScript executeScript;
@@ -62,27 +110,48 @@ int main(int argc, char** argv) {
 
     cout << endl;
 
-    if (user_agent_frontend_flag == false && user_server_flag == false && given_flags.size() == 0) {
-        
-        cerr << RED << "[Error] FLAGs Are Empty : " << RESET << endl;
-        
-        cout << "Automaticlly Selecting " << SERVER_FLAG << ", " << AGENT_FLAG << endl;
+    if (!user_agent_frontend_flag && !user_server_flag) {
+
+        cout << "Automatically selecting " << SERVER_FLAG << " and " << AGENT_FLAG << endl;
+
         cout << "Build Starting..." << endl;
 
-        executeScript.runScript(buildPaths::SERVER_FILE_PATH, buildFileName::SERVER_FILE);
-        executeScript.runScript(buildPaths::AGENT_FILE_PATH, buildFileName::AGENT_FILE);
+        user_server_flag = true;
 
-        return 0;
+        user_agent_frontend_flag = true;
+    }
+
+    if (output_flag_seen) {
+
+        namespace fs = std::filesystem;
+
+        fs::path output_path = fs::absolute(fs::path(server_output_directory)).lexically_normal();
+
+        if (fs::exists(output_path) && !fs::is_directory(output_path)) {
+
+            cerr << RED << "[Error] Output destination exists but is not a directory: " << output_path << RESET << endl;
+
+            return 2;
+        }
+        server_output_directory = output_path.string();
+
+        cout << "Server package destination: " << server_output_directory << endl;
     }
 
     if (user_server_flag) {
-        
-        executeScript.runScript(buildPaths::SERVER_FILE_PATH, buildFileName::SERVER_FILE);
+
+        if (!executeScript.runScript(buildPaths::SERVER_FILE_PATH, buildFileName::SERVER_FILE, server_output_directory)) {
+            
+            return 1;
+        }
     }
 
-    else if (user_agent_frontend_flag) {
+    if (user_agent_frontend_flag) {
 
-        executeScript.runScript(buildPaths::AGENT_FILE_PATH, buildFileName::AGENT_FILE);
+        if (!executeScript.runScript(buildPaths::AGENT_FILE_PATH, buildFileName::AGENT_FILE)) {
+
+            return 1;
+        }
     }
 
     return 0;

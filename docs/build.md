@@ -4,6 +4,8 @@
 
 Galaxy AI Agent includes a dual packaging workflow orchestrated either through a unified C++ build runner or individual platform scripts.
 
+The backend/CLI bundle uses **cx_Freeze** with three executable entry points and sibling Python/native dependency files. The Flutter client is compiled by Flutter's platform release builder. The server package is a relocatable multi-file folder, not a single self-contained executable; keep its executables, DLL/PYD files, libraries, and runtime data together.
+
 ---
 
 ## 1. Build Architecture
@@ -15,8 +17,8 @@ graph TD
     subgraph ServerBuild["Server Build Pipeline"]
         ServerScript["scripts/server/buildServer.[sh|bat]"]
         PyEnv["Create/Verify .venv<br/>Install requirements.txt"]
-        Nuitka["Nuitka Compiler<br/>--mode=onefile startGalaxy.py"]
-        ServerBin["Standalone Server Binary<br/>(build/server_cli_launcher)"]
+        RuntimeLauncher["cx_Freeze Setup<br/>(three entry points)"]
+        ServerBin["Standalone Runtime Bundle<br/>(build/server)"]
     end
 
     subgraph ClientBuild["Client Build Pipeline"]
@@ -28,7 +30,7 @@ graph TD
 
     Builder --> ServerScript
     Builder --> ClientScript
-    ServerScript --> PyEnv --> Nuitka --> ServerBin
+    ServerScript --> PyEnv --> RuntimeLauncher --> ServerBin
     ClientScript --> FlutterPub --> FlutterBuild --> ClientBundle
 ```
 
@@ -60,41 +62,33 @@ build.exe
 
 | Command / Flag | Action |
 |---|---|
-| `./build` (no flags) | Compiles **both** the backend server and the Flutter desktop client. |
-| `./build --server` | Compiles **only** the FastAPI server and terminal agent binary. |
-| `./build --agent` | Compiles **only** the Flutter desktop client release package. |
+| `./build` (no flags) | Builds the standalone backend/CLI runtime and Flutter desktop client. |
+| `./build --server` | Prepares **only** the FastAPI server and terminal agent runtime. |
+| `./build --server --output "/opt/galaxy/runtime"` | Builds the standalone server/CLI package into the requested folder. Paths with spaces are supported; relative paths resolve from the builder's current working directory. |
+| `./build --agent` | Builds **only** the Flutter desktop client release package. |
 | `./build -h` or `--help` | Displays builder options and usage menu. |
 
 ---
 
-## 3. Server Packaging (`buildServer.sh` / `buildServer.bat`)
+## 3. Server and CLI Runtime Packaging (`buildServer.sh` / `buildServer.bat`)
 
-Located at `scripts/server/`:
+The unified C++ builder invokes the platform server script. Application dependencies remain in `.galaxy/server/requirements.txt`; packaging-only dependencies and cx_Freeze entry-point configuration are grouped under `.galaxy/server/packaging/`. The script then creates one standalone runtime folder at `build/server/`. It contains three executables:
 
-1. **Environment Verification**:
-   - Checks for `python3` (or `python.exe`) and verifies version $\ge 3.10$.
-   - On Linux systems with missing Python, attempts automatic installation via apt, dnf, or pacman.
-2. **Virtual Environment**:
-   - Provisions `.galaxy/server/.venv` if not already present.
-   - Upgrades `pip` and installs all packages from `.galaxy/server/requirements.txt` (including `nuitka==4.3.4`).
-3. **Nuitka Compilation**:
-   - Compiles `.galaxy/server/startGalaxy.py` into a highly optimized, C-level standalone binary using Nuitka:
-     ```bash
-     python -m nuitka --mode=onefile \
-       --follow-imports \
-       --include-package="$BACKEND/source" \
-       --include-package=fastapi \
-       --include-package=uvicorn \
-       --include-package=cryptography \
-       --include-package=langchain \
-       --output-dir="$BACKEND_BUILD" \
-       --output-filename=server_cli_launcher \
-       "$BACKEND/startGalaxy.py"
-     ```
-   - Bundles icons (`--windows-icon-from-icon` on Windows, `--macos-create-app-bundle` on macOS, and automated `.desktop` entry registration on Linux).
-   - Moves the compiled binary into the project root `build/` directory (`build/server_cli_launcher` or `build\server_cli_launcher.exe`).
+- `server_cli_launcher[.exe]`: supervisor; accepts the existing `server=true` and `agent=true` options.
+- `galaxy_server_runtime[.exe]`: FastAPI/Uvicorn child process.
+- `galaxy_cli_runtime[.exe]`: interactive terminal agent child process.
 
----
+The supervisor starts sibling executables when frozen and keeps the existing Python child-process path for source runs. This avoids sending `-m uvicorn` or `main.py` arguments back to a frozen executable. cx_Freeze copies Python modules and native dependencies instead of compiling the complete Python dependency graph to C. A single setup builds all three entry points into the same directory, keeping the executable count to three.
+
+```powershell
+build\server\server_cli_launcher.exe server=true agent=false
+build\server\server_cli_launcher.exe server=false agent=true
+build\server\server_cli_launcher.exe server=true agent=true
+```
+
+The server package is first built in a sibling staging folder (`<destination>-staging`), then merged into the destination. The default destination is `build/server/`; pass `--server --output "D:\Galaxy Runtime"` to select a permanent custom folder. Existing user data is preserved. On the first publish to a destination, `.env`, `databases/`, `logs/`, and `cache/` are copied from `.galaxy/server/` only when the matching destination does not already exist. cx_Freeze 8.6.4 supports Python 3.10–3.14, including the project's Python 3.13 runtime. The setup explicitly includes Rich's versioned Unicode tables, Pydantic's deprecated compatibility package, Uvicorn's dynamic runtime modules, the setuptools `distutils` shim used by GPUtil, and the `backports.zstd` package used by py7zr.
+
+In packaged mode, the executable directory is the runtime root: `<destination>/.env`, `<destination>/databases/`, `<destination>/logs/`, and `<destination>/cache/`. The desktop Environment page writes to this active runtime `.env`; provider keys are not bundled into the executable package. When running Python source directly, the runtime root remains `.galaxy/server/`. Move or copy the entire package folder together so its sibling DLL/PYD files stay beside the executables.
 
 ## 4. Client Packaging (`buildAgent.sh` / `buildAgent.bat`)
 
@@ -121,8 +115,8 @@ The Flutter client includes **Style Studio** under **Settings → Appearance** w
 
 **Linux / macOS:**
 ```bash
-# 1. Run the backend server & interactive terminal CLI (Nuitka binary):
-./build/server_cli_launcher
+# Run the backend server & interactive terminal CLI:
+./build/server/server_cli_launcher
 
 # 2. Or launch the native Flutter desktop client:
 ./build/galaxy
@@ -130,8 +124,8 @@ The Flutter client includes **Style Studio** under **Settings → Appearance** w
 
 **Windows:**
 ```cmd
-:: 1. Run the backend server & interactive terminal CLI (Nuitka binary):
-build\server_cli_launcher.exe
+:: Run the backend server & interactive terminal CLI:
+build\server\server_cli_launcher.exe
 
 :: 2. Or launch the native Flutter desktop client:
 build\galaxy.exe
@@ -141,6 +135,6 @@ build\galaxy.exe
 
 ## 🔗 Cross-Document Reference
 - [Desktop UI Guide](desktop-ui.md) — Workspace screens, responsive layout, Tools catalog, connections, and themes
-- [Installation Guide](installation.md) — System requirements and compiler setup
+- [Installation Guide](installation.md) — System requirements and build prerequisites
 - [CLI Reference](cli.md) — Runtime arguments for `startGalaxy`
-- [Troubleshooting](troubleshooting.md) — Compiler or Nuitka build diagnostics
+- [Troubleshooting](troubleshooting.md) — Runtime launcher and dependency diagnostics

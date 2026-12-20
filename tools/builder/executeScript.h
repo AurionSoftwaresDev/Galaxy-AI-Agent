@@ -3,6 +3,7 @@
 # include <iostream>
 # include <string>
 # include <filesystem>
+# include <cstdlib>
 
 namespace fs = std::filesystem;
 
@@ -25,7 +26,7 @@ class ExecuteScript {
                 return "linux";
 
             # else
-            
+
                 return "unknown";
 
             # endif
@@ -33,7 +34,11 @@ class ExecuteScript {
 
     public:
 
-        inline auto runScript(const std::string &subFolder, const std::string &scriptName) -> void {
+        inline auto runScript(
+            const std::string &subFolder,
+            const std::string &scriptName,
+            const std::string &serverOutputDirectory = ""
+        ) -> bool {
 
             std::string os = getOS();
 
@@ -49,7 +54,7 @@ class ExecuteScript {
 
                 scriptPath.replace_extension(".bat");
 
-                command = scriptPath.string();
+                command = "\"" + scriptPath.string() + "\"";
 
             }
             else if (os == "linux" || os == "darwin") {
@@ -62,20 +67,48 @@ class ExecuteScript {
 
                 std::cerr << "Error: Unsupported OS type.\n";
 
-                return;
+                return false;
             }
 
             std::cout << "Building " << subFolder << " script : " << scriptName << "...\n";
+
+            if (!serverOutputDirectory.empty()) {
+
+                # if defined(_WIN32)
+
+                    if (_putenv_s("GALAXY_BUILD_OUTPUT", serverOutputDirectory.c_str()) != 0) {
+
+                        std::cerr << "Error: Could not pass the server output directory to the build script.\n";
+
+                        return false;
+                    }
+
+                # else
+
+                    if (setenv("GALAXY_BUILD_OUTPUT", serverOutputDirectory.c_str(), 1) != 0) {
+
+                        std::cerr << "Error: Could not pass the server output directory to the build script.\n";
+
+                        return false;
+                    }
+
+                # endif
+            }
 
             int result = std::system(command.c_str());
 
             if (result == 0) {
 
                 std::cout << "Successfully Builded!\n\n";
+
+                return true;
             }
+
             else {
-                
+
                 std::cerr << "Failed with exit code: " << result << "\n\n";
+
+                return false;
             }
         }
 };

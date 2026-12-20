@@ -2,10 +2,11 @@ import os
 
 from dotenv import load_dotenv
 
+from source.config.RootPaths import ROOT_PATH
 from source.config.serviceUrls import LOCAL_SERVER_URL_TEMPLATE
 
 ### Load Variables From The .env File In The System Variable ###
-load_dotenv()
+load_dotenv(dotenv_path = ROOT_PATH / ".env")
 
 def getGeminiAPIKey() -> (str | None):
     

@@ -6,15 +6,20 @@ Galaxy AI Agent includes a terminal-based interactive agent runtime powered by `
 
 ---
 
-## 1. Startup Arguments (`startGalaxy` / `server_cli_launcher`)
+## 1. Startup Arguments (`startGalaxy.py` / `server_cli_launcher`)
 
-The launcher binary (generated automatically by compiling `build.cpp` via Nuitka into `build/server_cli_launcher`) or the Python script accepts flags to toggle between the server daemon and the interactive agent:
+The packaged supervisor and the source supervisor accept the same `key=value` options. The packaged command is `build/server/server_cli_launcher[.exe]`; the source command is `python startGalaxy.py` from `.galaxy/server`:
+
+If the runtime was built with the C++ builder's `--output` option, replace `build/server/` in the packaged command examples below with the chosen destination folder.
 
 ```bash
-# Running compiled Nuitka binary:
-./build/server_cli_launcher [OPTIONS]
+# Linux/macOS launcher:
+./build/server/server_cli_launcher [OPTIONS]
 
-# Or via Python runtime:
+# Windows launcher:
+build\server\server_cli_launcher.exe [OPTIONS]
+
+# Or directly from the backend folder:
 python startGalaxy.py [OPTIONS]
 ```
 
@@ -22,12 +27,12 @@ python startGalaxy.py [OPTIONS]
 
 | Command | Effect |
 |---|---|
-| `./build/server_cli_launcher` (or `python startGalaxy.py`) | Starts **both** the FastAPI server (background) and the interactive terminal agent. |
-| `./build/server_cli_launcher server=true` | Starts only the background FastAPI server. |
-| `./build/server_cli_launcher agent=true` | Starts only the interactive terminal agent. |
-| `./build/server_cli_launcher server=true agent=false` | Starts only the server; omits the agent terminal. |
-| `./build/server_cli_launcher server=false agent=true` | Starts only the agent; omits starting the server. |
-| `./build/server_cli_launcher -h` or `--help` | Prints the launcher help menu and exits immediately. |
+| `build/server/server_cli_launcher[.exe]` (or `python startGalaxy.py`) | Starts **both** the FastAPI server (background) and the interactive terminal agent. |
+| `build/server/server_cli_launcher[.exe] server=true` | Starts only the background FastAPI server. |
+| `build/server/server_cli_launcher[.exe] agent=true` | Starts only the interactive terminal agent. |
+| `build/server/server_cli_launcher[.exe] server=true agent=false` | Starts only the server; omits the agent terminal. |
+| `build/server/server_cli_launcher[.exe] server=false agent=true` | Starts only the agent; omits starting the server. |
+| `build/server/server_cli_launcher[.exe] -h` or `--help` | Prints the launcher help menu and exits immediately. |
 
 At startup, the launcher checks the local MapLibre JavaScript and stylesheet files. Missing or incomplete files are downloaded with a live CLI progress display; startup continues if the network download fails, and the map reports that its assets are unavailable.
 
@@ -70,7 +75,7 @@ The agent parses slash commands entered at the `User : ` prompt via `source/term
 | `/model` | `commands.changeModel` | Alias for `/change-model`. |
 | `/start-server` | `commands.startServer` | Spawns or restarts the background FastAPI Uvicorn server. |
 | `/terminate-server` | `commands.terminateServer` | Terminates the running background FastAPI server process. |
-| `/cleanup-logs` | `commands.cleanUpLogs` | Rotates and purges old historical log files from `source/logs/`. |
+| `/cleanup-logs` | `commands.cleanUpLogs` | Rotates and purges old historical agent log files beneath the active runtime's `logs/` directory. |
 | `/download-maplibre` | `commands.downloadMapLibre` | Refreshes the local MapLibre JavaScript and stylesheet, showing live download progress. |
 | `/maplibre` | `commands.downloadMapLibre` | Alias for `/download-maplibre`. |
 

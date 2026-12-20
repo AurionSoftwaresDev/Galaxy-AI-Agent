@@ -4,8 +4,19 @@ from urllib.parse import urlparse
 from langchain_core.tools import StructuredTool, tool
 
 from source.models.toolModels.openBrowserModel import OpenBrowserModel
-from source.tools.features.browser.browser import start_browser, stop_browser
 from source.utils.logger import logger
+
+
+def _startGalaxyBrowser() -> None:
+    from source.tools.features.browser.browser import start_browser
+
+    start_browser()
+
+
+def _stopGalaxyBrowser() -> str:
+    from source.tools.features.browser.browser import stop_browser
+
+    return stop_browser()
 
 
 @tool(
@@ -44,7 +55,7 @@ def openDefaultBrowserTool(url : str):
     logger.info(f"AI Agent Opening In Browser : { url }")
 
 open_own_galaxy_custom_browser_tool : StructuredTool = StructuredTool.from_function(
-    func = start_browser,
+    func = _startGalaxyBrowser,
     name = "open_own_galaxy_custom_browser",
     description = """
         Launch the custom Galaxy AI Agent Browser, a dedicated Python-based desktop browser developed specifically for Galaxy AI Agent.
@@ -71,7 +82,7 @@ open_own_galaxy_custom_browser_tool : StructuredTool = StructuredTool.from_funct
 )
 
 close_own_galaxy_custom_browser_tool : StructuredTool = StructuredTool.from_function(
-    func = stop_browser,
+    func = _stopGalaxyBrowser,
     name = "close_own_galaxy_custom_browser",
     description = """
         Close the currently running Galaxy AI Agent Browser application.

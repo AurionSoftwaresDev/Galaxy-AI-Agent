@@ -1,7 +1,14 @@
+import sys
 from pathlib import Path
 
-AGENT_LOGS_PATH : Path = (Path(__file__).resolve().parents[2] / "logs" / "agentLogs" )
-SERVER_LOGS_PATH : Path = (Path(__file__).resolve().parents[2] / "logs" / "serverLogs" )
+from source.config.RootPaths import BACKEND_PATH
+
+AGENT_LOGS_PATH : Path = BACKEND_PATH / "logs" / "agentLogs"
+SERVER_LOGS_PATH : Path = BACKEND_PATH / "logs" / "serverLogs"
 SERVER_PID_STORE_FILE_NAME : str = "server.pid"
-EXECUTABLE_PATH : Path = (Path(__file__).resolve().parents[4] / "build" / "server" )
-LOGS_PATH : Path = (Path(__file__).resolve().parents[2] / "logs")
+EXECUTABLE_PATH : Path = (
+    Path(sys.executable).resolve().parent
+    if getattr(sys, "frozen", False)
+    else BACKEND_PATH.parents[1] / "build" / "server"
+)
+LOGS_PATH : Path = BACKEND_PATH / "logs"

@@ -1,6 +1,8 @@
 from pathlib import Path
 
-DATABASES_ROOT_PATH : Path = Path(__file__).resolve().parents[2] / "databases" 
+from source.config.RootPaths import BACKEND_PATH
+
+DATABASES_ROOT_PATH : Path = BACKEND_PATH / "databases"
 
 MEMORY_STORE_PATH : Path = DATABASES_ROOT_PATH / "memory.db"
 CHAT_STORE_PATH : Path = DATABASES_ROOT_PATH / "chats.db"
@@ -10,4 +12,4 @@ SPEECH_MODELS_PATH : Path = DATABASES_ROOT_PATH / "speech_models"
 TTS_PREFERENCES_PATH : Path = DATABASES_ROOT_PATH / "tts_preferences.json"
 TTS_USAGE_PATH : Path = DATABASES_ROOT_PATH / "tts_usage.json"
 
-CACHE_STORE_PATH : Path = Path(__file__).resolve().parents[2] / "cache"
+CACHE_STORE_PATH : Path = BACKEND_PATH / "cache"

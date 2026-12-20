@@ -1,6 +1,12 @@
 import subprocess
 import sys
 
+if getattr(sys, "frozen", False) and any(
+    argument in {"-h", "--help"} for argument in sys.argv[1:]
+):
+    print("Galaxy AI Runtime\nUsage: server_cli_launcher [server=true] [agent=true]")
+    raise SystemExit(0)
+
 from rich.console import Console
 
 from source.config.RootPaths import BACKEND_PATH
@@ -10,13 +16,13 @@ from source.terminal.cli.commands.downloadMapLibre import ensureMapLibreAssets
 from source.terminal.openTerminal import startNewTerminal
 from source.utils.helper import (
     getArguments,
+    getExecutableExtension,
     startServer,
-    validateUserEnviromentVariables,
 )
 from source.utils.logger import logger
 
-serverPID : int
-console : Console = Console()
+serverPID   : int 
+console     : Console = Console()
 
 
 def mainHandler(arguments : dict[str, bool]):
@@ -55,13 +61,19 @@ def mainHandler(arguments : dict[str, bool]):
 
         console.print("[bold green]•[/bold green] Launching Galaxy AI Agent CLI...")
 
+        cliCommand = [
+            (
+                str(getExecutableExtension("galaxy_cli_runtime"))
+                if getattr(sys, "frozen", False)
+                else sys.executable
+            ),
+            *([] if getattr(sys, "frozen", False) else ["main.py"]),
+        ]
+
         try:
 
             startNewTerminal(
-                commandArguments = [
-                    sys.executable,
-                    "main.py"
-                ],
+                commandArguments = cliCommand,
                 windowTitle = "Galaxy AI - Agent"
             )
 
@@ -73,15 +85,13 @@ def mainHandler(arguments : dict[str, bool]):
             )
 
             subprocess.run(
-                args = [sys.executable, "main.py"],
+                args = cliCommand,
                 cwd = BACKEND_PATH,
                 check = False
             )
 
 
 if __name__ == "__main__":
-
-    validateUserEnviromentVariables()
 
     userArguments : dict[str, bool] = getArguments()
 

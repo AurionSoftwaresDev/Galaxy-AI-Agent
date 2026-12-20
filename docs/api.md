@@ -46,15 +46,15 @@ These loopback-only routes provide the Flutter dashboard with system usage, back
 - `POST /system/speech/stop`: asks the local TTS process to stop its current playback; loopback-only.
 - `GET /system/tts`: returns backend-discovered provider readiness, active provider, fallback order, current UTC-month character usage and configured caps. ElevenLabs includes `voices_verified` and `models_verified` flags to distinguish live API validation from fallback model options. Credentials are never returned.
 - `PUT /system/tts`: saves provider, tier, voice/model choices, fallback ordering, per-month character/spend caps, and maximum spoken reply length. Example: `{"provider":"kokoro","tier":"free","fallbacks":["kokoro","ollama_phonon"]}`.
-- `PUT /system/tts/credential`: body `{"elevenlabs_api_key":"…"}`; stores the key in the backend's private `.env`, updates the running process, and returns only a configured status. Loopback-only.
+- `PUT /system/tts/credential`: body `{"elevenlabs_api_key":"…"}`; stores the key in the active runtime `.env`, updates the running process, and returns only a configured status. Loopback-only.
 - `GET /system/logs?source=agent|server&limit=100`: latest bounded agent/server log lines.
 - `GET /system/environment`: configuration groups and configured/not-configured status.
-- `PUT /system/environment`: body `{"name":"TOMTOM_TRAFFIC_API_KEY","value":"…"}`; allowlisted only, writes `.galaxy/server/.env`, returns no value.
+- `PUT /system/environment`: body `{"name":"TOMTOM_TRAFFIC_API_KEY","value":"…"}`; allowlisted only, writes the active runtime `.env` (beside the packaged executable; default `build/server/.env`, or `.galaxy/server/.env` in source mode), returns no value.
 - `GET /system/weather/location`: loads the saved weather-location preference from the backend database directory.
-- `PUT /system/weather/location`: saves the selected city or device coordinates as `.galaxy/server/databases/weather-location.json`; the Flutter client does not own the persistent JSON file.
+- `PUT /system/weather/location`: saves the selected city or device coordinates under the active runtime root at `databases/weather-location.json`; the Flutter client does not own the persistent JSON file.
 - `GET /system/weather?location=Delhi`: accepts a city/place or a `latitude,longitude` pair from device location. Returns resolved location; current temperature, humidity, apparent temperature, weather code, wind, precipitation, pressure, visibility, and UV; hourly forecast arrays for temperature, apparent temperature, humidity, rain probability, weather code, wind and UV; up to three daily forecast rows with high/low, precipitation probability, sunrise and sunset; and current air-quality index/pollutants. Weather variables/endpoints are configured in `source/config/toolConfigurations/weatherTravelConfig.py` and fetched by the existing Open-Meteo integration.
 
-The weather-location preference is stored by the backend at `.galaxy/server/databases/weather-location.json`; the desktop sends the selected city/coordinates to the routes above. The environment editor is for desktop-local configuration. Do not expose these routes through a public reverse proxy.
+The weather-location preference is stored by the backend at `databases/weather-location.json` under the active runtime root; the desktop sends the selected city/coordinates to the routes above. The environment editor is for desktop-local configuration. Do not expose these routes through a public reverse proxy.
 
 ## 4. Agent Execution Endpoints
 
