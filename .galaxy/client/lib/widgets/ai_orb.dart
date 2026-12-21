@@ -5,10 +5,13 @@ import 'package:flutter/material.dart';
 import '../models/assistant_state.dart';
 import '../theme/galaxy_theme.dart';
 
-/// Central circular AI orb with breathing, pulsing, rotation, and dynamic scale animations.
+/// A mathematically rendered, audio-reactive holographic assistant core.
+/// Every layer is vector painted so it stays sharp at any display density.
 class AIOrb extends StatefulWidget {
   final AssistantState state;
   final double amplitude;
+  final List<double> spectrum;
+  final List<double> amplitudeHistory;
   final bool isMuted;
   final double size;
   final VoidCallback onTap;
@@ -17,6 +20,8 @@ class AIOrb extends StatefulWidget {
     super.key,
     required this.state,
     required this.amplitude,
+    this.spectrum = const [],
+    this.amplitudeHistory = const [],
     required this.isMuted,
     required this.size,
     required this.onTap,
@@ -27,362 +32,570 @@ class AIOrb extends StatefulWidget {
 }
 
 class _AIOrbState extends State<AIOrb> with TickerProviderStateMixin {
-  late final AnimationController _breathingController;
-  late final AnimationController _rotationController;
-  late final AnimationController _pulseController;
-  bool _isHovered = false;
+  late final AnimationController _breathing = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 4200),
+  )..repeat(reverse: true);
+  late final AnimationController _rotation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 18000),
+  )..repeat();
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2200),
+  )..repeat(reverse: true);
+  bool _hovered = false;
 
   @override
   void initState() {
     super.initState();
-    _breathingController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 3600),
-    )..repeat(reverse: true);
-
-    _rotationController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 9000),
-    )..repeat();
-
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    )..repeat(reverse: true);
+    _syncMotion();
   }
 
   @override
   void didUpdateWidget(covariant AIOrb oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.state != widget.state) {
-      _syncAnimationSpeeds();
+    if (oldWidget.state != widget.state ||
+        oldWidget.isMuted != widget.isMuted) {
+      _syncMotion();
     }
   }
 
-  void _syncAnimationSpeeds() {
-    switch (widget.state) {
-      case AssistantState.thinking:
-        _rotationController.duration = const Duration(milliseconds: 3200);
-        _rotationController.repeat();
-        break;
-      case AssistantState.speaking:
-        _rotationController.duration = const Duration(milliseconds: 6500);
-        _rotationController.repeat();
-        break;
-      case AssistantState.connecting:
-        _rotationController.duration = const Duration(milliseconds: 4500);
-        _rotationController.repeat();
-        break;
-      default:
-        _rotationController.duration = const Duration(milliseconds: 11000);
-        _rotationController.repeat();
-        break;
-    }
+  void _syncMotion() {
+    final duration = switch (widget.state) {
+      AssistantState.thinking => const Duration(milliseconds: 6200),
+      AssistantState.speaking => const Duration(milliseconds: 10000),
+      AssistantState.recognizing => const Duration(milliseconds: 13000),
+      AssistantState.connecting => const Duration(milliseconds: 8000),
+      AssistantState.error => const Duration(milliseconds: 26000),
+      AssistantState.paused ||
+      AssistantState.disconnected => const Duration(milliseconds: 40000),
+      AssistantState.listening => const Duration(milliseconds: 22000),
+    };
+    _rotation.duration = duration;
+    _rotation.repeat();
   }
 
-  Color _primaryAccentColor(BuildContext context) {
+  Color _primaryColor(BuildContext context) {
     final palette = Theme.of(context).extension<GalaxyPalette>()!;
-    if (widget.isMuted && widget.state == AssistantState.listening) {
+    if ((widget.isMuted || widget.state == AssistantState.paused) &&
+        widget.state == AssistantState.listening) {
       return const Color(0xFF64748B);
     }
-    switch (widget.state) {
-      case AssistantState.disconnected:
-        return const Color(0xFF475569);
-      case AssistantState.paused:
-        return const Color(0xFF64748B);
-      case AssistantState.connecting:
-        return const Color(0xFF38BDF8);
-      case AssistantState.listening:
-        return palette.accent;
-      case AssistantState.recognizing:
-        return const Color(0xFFFBBF24);
-      case AssistantState.thinking:
-        return const Color(0xFF818CF8);
-      case AssistantState.speaking:
-        return palette.accent;
-      case AssistantState.error:
-        return const Color(0xFFF43F5E);
-    }
+    return switch (widget.state) {
+      AssistantState.disconnected ||
+      AssistantState.paused => const Color(0xFF52647C),
+      AssistantState.connecting => const Color(0xFF62CFFF),
+      AssistantState.recognizing => const Color(0xFFFFD36B),
+      AssistantState.thinking => const Color(0xFFA99DFF),
+      AssistantState.error => const Color(0xFFFF7187),
+      AssistantState.listening || AssistantState.speaking => palette.accent,
+    };
   }
 
-  Color _secondaryHaloColor(BuildContext context) {
-    final palette = Theme.of(context).extension<GalaxyPalette>()!;
-    switch (widget.state) {
-      case AssistantState.disconnected:
-        return const Color(0xFF1E293B);
-      case AssistantState.paused:
-        return const Color(0xFF334155);
-      case AssistantState.connecting:
-        return const Color(0xFF0284C7);
-      case AssistantState.listening:
-        return const Color(0xFF0EA5E9);
-      case AssistantState.recognizing:
-        return const Color(0xFFF59E0B);
-      case AssistantState.thinking:
-        return const Color(0xFF6366F1);
-      case AssistantState.speaking:
-        return palette.accentSecondary;
-      case AssistantState.error:
-        return const Color(0xFFE11D48);
-    }
-  }
+  Color _secondaryColor(BuildContext context) => switch (widget.state) {
+    AssistantState.disconnected ||
+    AssistantState.paused => const Color(0xFF27374C),
+    AssistantState.connecting => const Color(0xFF238FCB),
+    AssistantState.recognizing => const Color(0xFFF4A43A),
+    AssistantState.thinking => const Color(0xFF5D5EEB),
+    AssistantState.error => const Color(0xFFDA3F68),
+    AssistantState.listening || AssistantState.speaking => Theme.of(
+      context,
+    ).extension<GalaxyPalette>()!.accentSecondary,
+  };
 
   @override
   void dispose() {
-    _breathingController.dispose();
-    _rotationController.dispose();
-    _pulseController.dispose();
+    _breathing.dispose();
+    _rotation.dispose();
+    _pulse.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final primaryColor = _primaryAccentColor(context);
-    final secondaryColor = _secondaryHaloColor(context);
+    final primary = _primaryColor(context);
+    final secondary = _secondaryColor(context);
+    final energy = widget.amplitude.clamp(0.0, 1.0).toDouble();
+    final isLive =
+        widget.state == AssistantState.listening ||
+        widget.state == AssistantState.speaking;
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: AnimatedBuilder(
-          animation: Listenable.merge([
-            _breathingController,
-            _rotationController,
-            _pulseController,
-          ]),
-          builder: (context, _) {
-            final breath = Curves.easeInOutSine.transform(
-              _breathingController.value,
-            );
-            final pulse = Curves.easeInOut.transform(_pulseController.value);
-
-            double dynamicScale = 1.0 + (breath * 0.035);
-            if (widget.state == AssistantState.listening && !widget.isMuted) {
-              dynamicScale += widget.amplitude * 0.12;
-            } else if (widget.state == AssistantState.speaking) {
-              dynamicScale += (widget.amplitude * 0.18) + (pulse * 0.04);
-            } else if (widget.state == AssistantState.disconnected) {
-              dynamicScale = 0.94 + (breath * 0.015);
-            }
-            if (_isHovered) {
-              dynamicScale += 0.025;
-            }
-
-            return Transform.scale(
-              scale: dynamicScale,
-              child: SizedBox(
-                width: widget.size,
-                height: widget.size,
-                child: CustomPaint(
-                  painter: _OrbPainter(
-                    state: widget.state,
-                    primaryColor: primaryColor,
-                    secondaryColor: secondaryColor,
-                    rotationAngle: _rotationController.value * math.pi * 2,
-                    breathValue: breath,
-                    pulseValue: pulse,
-                    amplitude: widget.amplitude,
-                    isMuted: widget.isMuted,
+    return Semantics(
+      button: true,
+      label: 'Voice assistant, ${widget.state.displayLabel}',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: AnimatedBuilder(
+            animation: Listenable.merge([_breathing, _rotation, _pulse]),
+            builder: (context, _) {
+              final breath = Curves.easeInOutSine.transform(_breathing.value);
+              final pulse = Curves.easeInOutCubic.transform(_pulse.value);
+              final stateMotion = widget.state == AssistantState.speaking
+                  ? pulse * 0.018 + energy * 0.055
+                  : widget.state == AssistantState.listening && !widget.isMuted
+                  ? energy * 0.095
+                  : widget.state == AssistantState.thinking
+                  ? pulse * 0.018
+                  : 0.0;
+              final scale =
+                  0.992 + breath * 0.018 + stateMotion + (_hovered ? 0.012 : 0);
+              return Transform.scale(
+                scale: scale,
+                child: SizedBox.square(
+                  dimension: widget.size,
+                  child: CustomPaint(
+                    isComplex: true,
+                    willChange: true,
+                    painter: _HolographicCorePainter(
+                      state: widget.state,
+                      primary: primary,
+                      secondary: secondary,
+                      rotation: _rotation.value * math.pi * 2,
+                      breath: breath,
+                      pulse: pulse,
+                      amplitude: energy,
+                      spectrum: widget.spectrum,
+                      amplitudeHistory: widget.amplitudeHistory,
+                      isMuted: widget.isMuted,
+                      isLive: isLive,
+                    ),
                   ),
-                  child: Center(child: _buildCenterGlyph(primaryColor)),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildCenterGlyph(Color accent) {
-    IconData icon;
-    if (widget.state == AssistantState.disconnected) {
-      icon = Icons.portable_wifi_off_outlined;
-    } else if (widget.state == AssistantState.error) {
-      icon = Icons.error_outline_rounded;
-    } else if (widget.isMuted) {
-      icon = Icons.mic_off_rounded;
-    } else if (widget.state == AssistantState.speaking) {
-      icon = Icons.graphic_eq_rounded;
-    } else if (widget.state == AssistantState.thinking) {
-      icon = Icons.auto_awesome_motion_rounded;
-    } else if (widget.state == AssistantState.recognizing) {
-      icon = Icons.graphic_eq_rounded;
-    } else {
-      icon = Icons.mic_none_rounded;
-    }
-
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 260),
-      child: Icon(
-        icon,
-        key: ValueKey<Object>(Object.hash(widget.state, widget.isMuted)),
-        size: widget.size * 0.16,
-        color: Colors.white.withValues(
-          alpha: widget.state == AssistantState.disconnected ? 0.45 : 0.92,
-        ),
-        shadows: [
-          Shadow(color: accent.withValues(alpha: 0.65), blurRadius: 18),
-        ],
       ),
     );
   }
 }
 
-class _OrbPainter extends CustomPainter {
+class _HolographicCorePainter extends CustomPainter {
   final AssistantState state;
-  final Color primaryColor;
-  final Color secondaryColor;
-  final double rotationAngle;
-  final double breathValue;
-  final double pulseValue;
+  final Color primary;
+  final Color secondary;
+  final double rotation;
+  final double breath;
+  final double pulse;
   final double amplitude;
+  final List<double> spectrum;
+  final List<double> amplitudeHistory;
   final bool isMuted;
+  final bool isLive;
 
-  const _OrbPainter({
+  const _HolographicCorePainter({
     required this.state,
-    required this.primaryColor,
-    required this.secondaryColor,
-    required this.rotationAngle,
-    required this.breathValue,
-    required this.pulseValue,
+    required this.primary,
+    required this.secondary,
+    required this.rotation,
+    required this.breath,
+    required this.pulse,
     required this.amplitude,
+    required this.spectrum,
+    required this.amplitudeHistory,
     required this.isMuted,
+    required this.isLive,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
     final center = Offset(size.width / 2, size.height / 2);
-    final baseRadius = size.width * 0.28;
-    final isInactive = state == AssistantState.disconnected;
+    final unit = math.min(size.width, size.height).toDouble();
+    final radius = unit * (0.255 + breath * 0.007);
+    final isOffline = state == AssistantState.disconnected;
+    final signal = isLive ? amplitude : 0.12 + pulse * 0.1;
 
-    // 1. Ambient outer radial glow
-    final glowMultiplier = state == AssistantState.speaking
-        ? (1.35 + amplitude * 0.45)
-        : state == AssistantState.listening
-        ? (1.15 + amplitude * 0.30)
-        : isInactive
-        ? 0.65
-        : 1.05;
+    _paintAtmosphere(canvas, center, radius, signal, isOffline);
+    _paintOrbitals(canvas, center, radius, isOffline);
+    _paintSpectrumHalo(canvas, center, radius, isOffline);
+    _paintParticles(canvas, center, radius, isOffline);
+    _paintSphere(canvas, center, radius, isOffline);
+  }
 
-    final outerGlowPaint = Paint()
-      ..shader =
-          RadialGradient(
+  void _paintAtmosphere(
+    Canvas canvas,
+    Offset center,
+    double radius,
+    double signal,
+    bool isOffline,
+  ) {
+    final rect = Rect.fromCircle(center: center, radius: radius * 2.16);
+    canvas.drawCircle(
+      center,
+      radius * 2.16,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            primary.withValues(alpha: isOffline ? 0.055 : 0.10 + signal * 0.08),
+            secondary.withValues(alpha: isOffline ? 0.018 : 0.052),
+            Colors.transparent,
+          ],
+          stops: const [0, 0.54, 1],
+        ).createShader(rect),
+    );
+    for (var ring = 0; ring < 3; ring++) {
+      final ringRadius = radius * (1.53 + ring * 0.105 + signal * 0.045);
+      canvas.drawCircle(
+        center,
+        ringRadius,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = ring == 0 ? 1.1 : 0.65
+          ..color = primary.withValues(
+            alpha: (isOffline ? 0.045 : 0.08 - ring * 0.018),
+          ),
+      );
+    }
+  }
+
+  void _paintOrbitals(
+    Canvas canvas,
+    Offset center,
+    double radius,
+    bool isOffline,
+  ) {
+    final orbitRadius = radius * 1.48;
+    final orbitals = [
+      (rotation * 0.42, 0.36, 0.26, 0.72),
+      (-rotation * 0.31 + 0.8, 0.23, 0.43, 0.48),
+      (rotation * 0.19 + 2.1, 0.16, 0.52, 0.33),
+    ];
+    for (var index = 0; index < orbitals.length; index++) {
+      final orbital = orbitals[index];
+      final rect = Rect.fromCenter(
+        center: center,
+        width: orbitRadius * 2,
+        height: orbitRadius * 2 * orbital.$2,
+      );
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      canvas.rotate(orbital.$1);
+      final localRect = rect.shift(Offset(-center.dx, -center.dy));
+      final opacity = isOffline ? 0.11 : orbital.$4;
+      canvas.drawOval(
+        localRect,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = index == 0 ? 1.05 : 0.72
+          ..shader = SweepGradient(
             colors: [
-              primaryColor.withValues(alpha: isInactive ? 0.08 : 0.26),
-              secondaryColor.withValues(alpha: isInactive ? 0.03 : 0.09),
+              Colors.transparent,
+              primary.withValues(alpha: opacity * 0.25),
+              secondary.withValues(alpha: opacity),
+              Colors.white.withValues(alpha: opacity * 0.72),
               Colors.transparent,
             ],
-            stops: const [0.0, 0.55, 1.0],
-          ).createShader(
-            Rect.fromCircle(
-              center: center,
-              radius: baseRadius * 1.85 * glowMultiplier,
+            stops: const [0, 0.31, 0.56, 0.69, 1],
+            transform: GradientRotation(orbital.$1),
+          ).createShader(localRect),
+      );
+      final pointAngle = rotation * orbital.$3 + index * 2.05;
+      final point = Offset(
+        orbitRadius * math.cos(pointAngle),
+        orbitRadius * orbital.$2 * math.sin(pointAngle),
+      );
+      final dotRadius = index == 0 ? 2.25 : 1.55;
+      canvas.drawCircle(
+        point,
+        dotRadius * 3,
+        Paint()..color = primary.withValues(alpha: opacity * 0.2),
+      );
+      canvas.drawCircle(
+        point,
+        dotRadius,
+        Paint()..color = Colors.white.withValues(alpha: opacity),
+      );
+      canvas.restore();
+    }
+  }
+
+  void _paintSpectrumHalo(
+    Canvas canvas,
+    Offset center,
+    double radius,
+    bool isOffline,
+  ) {
+    const count = 112;
+    final ringRadius = radius * 1.29;
+    final activeSignal = isOffline || isMuted ? 0.025 : 1.0;
+    final halo = Paint()
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 3.1
+      ..color = primary.withValues(alpha: isOffline ? 0.04 : 0.12);
+    final filament = Paint()..strokeCap = StrokeCap.round;
+    for (var index = 0; index < count; index++) {
+      final angle = (index / count) * math.pi * 2 + rotation * 0.08;
+      final energy = spectrum.isEmpty
+          ? amplitudeHistory.isEmpty
+                ? amplitude
+                : amplitudeHistory[(index * amplitudeHistory.length ~/ count)
+                      .clamp(0, amplitudeHistory.length - 1)
+                      .toInt()]
+          : spectrum[(index * spectrum.length ~/ count)
+                    .clamp(0, spectrum.length - 1)
+                    .toInt()]
+                .clamp(0.025, 1.0)
+                .toDouble();
+      final measuredEnergy = energy.clamp(0.0, 1.0).toDouble();
+      final length = radius * (0.012 + measuredEnergy * activeSignal * 0.34);
+      final inner = ringRadius - length * 0.38;
+      final outer = ringRadius + length * 0.62;
+      final start = Offset(
+        center.dx + math.cos(angle) * inner,
+        center.dy + math.sin(angle) * inner,
+      );
+      final end = Offset(
+        center.dx + math.cos(angle) * outer,
+        center.dy + math.sin(angle) * outer,
+      );
+      final opacity = isOffline
+          ? 0.1
+          : (0.12 + measuredEnergy * 0.72).clamp(0.0, 0.88).toDouble();
+      halo.color = primary.withValues(alpha: opacity * 0.22);
+      filament.color = Color.lerp(
+        secondary.withValues(alpha: opacity * 0.58),
+        Colors.white.withValues(alpha: opacity),
+        (measuredEnergy * activeSignal * 0.42).clamp(0.0, 0.42).toDouble(),
+      )!;
+      canvas.drawLine(start, end, halo);
+      filament.strokeWidth = index % 7 == 0 ? 1.15 : 0.7;
+      canvas.drawLine(start, end, filament);
+    }
+  }
+
+  void _paintParticles(
+    Canvas canvas,
+    Offset center,
+    double radius,
+    bool isOffline,
+  ) {
+    for (var index = 0; index < 52; index++) {
+      final angle = rotation * (index.isEven ? 0.16 : -0.11) + index * 2.399963;
+      final orbit = radius * (1.48 + 0.12 * math.sin(index * 1.7));
+      final xScale = 0.72 + 0.25 * math.sin(index * 0.37 + 1.2);
+      final point = Offset(
+        center.dx + math.cos(angle) * orbit * xScale,
+        center.dy + math.sin(angle) * orbit * 0.72,
+      );
+      final twinkle = 0.3 + 0.7 * (0.5 + 0.5 * math.sin(rotation * 2 + index));
+      final dot = (index % 9 == 0 ? 1.15 : 0.48) * twinkle;
+      canvas.drawCircle(
+        point,
+        dot,
+        Paint()
+          ..color = (index.isEven ? primary : secondary).withValues(
+            alpha: isOffline ? 0.13 : 0.23 + twinkle * 0.54,
+          ),
+      );
+    }
+  }
+
+  void _paintSphere(
+    Canvas canvas,
+    Offset center,
+    double radius,
+    bool isOffline,
+  ) {
+    final sphere = Rect.fromCircle(center: center, radius: radius);
+    final quiet = isOffline ? 0.3 : 1.0;
+    canvas.drawCircle(
+      center,
+      radius * 1.14,
+      Paint()
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.16)
+        ..color = primary.withValues(alpha: (isOffline ? 0.08 : 0.24) * quiet),
+    );
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.38, -0.48),
+          radius: 1.18,
+          colors: [
+            Color.lerp(const Color(0xFF172642), primary, 0.27)!,
+            const Color(0xFF0B1427),
+            const Color(0xFF040812),
+          ],
+          stops: const [0, 0.59, 1],
+        ).createShader(sphere),
+    );
+
+    canvas.save();
+    canvas.clipPath(Path()..addOval(sphere));
+    final lightPoint = Offset(
+      center.dx - radius * 0.35 + math.sin(rotation * 0.2) * radius * 0.12,
+      center.dy - radius * 0.42,
+    );
+    canvas.drawCircle(
+      lightPoint,
+      radius * 0.94,
+      Paint()
+        ..shader =
+            RadialGradient(
+              colors: [
+                primary.withValues(
+                  alpha: isOffline ? 0.04 : 0.15 + amplitude * 0.06,
+                ),
+                secondary.withValues(alpha: 0.045),
+                Colors.transparent,
+              ],
+              stops: const [0, 0.46, 1],
+            ).createShader(
+              Rect.fromCircle(center: lightPoint, radius: radius * 0.94),
             ),
-          );
+    );
+    _paintGlobeMesh(canvas, center, radius, isOffline);
+    _paintCoreLens(canvas, center, radius, isOffline);
+    canvas.restore();
 
     canvas.drawCircle(
       center,
-      baseRadius * 1.85 * glowMultiplier,
-      outerGlowPaint,
+      radius,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.15
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.white.withValues(alpha: isOffline ? 0.13 : 0.52),
+            primary.withValues(alpha: isOffline ? 0.16 : 0.74),
+            secondary.withValues(alpha: 0.22),
+            Colors.white.withValues(alpha: 0.12),
+          ],
+        ).createShader(sphere),
     );
+    canvas.drawArc(
+      sphere.deflate(2),
+      -math.pi * 0.82,
+      math.pi * 0.52,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 1.5
+        ..color = Colors.white.withValues(alpha: isOffline ? 0.1 : 0.48),
+    );
+  }
 
-    // 2. Pulsing concentric acoustic ripple rings
-    if (!isInactive && !isMuted) {
-      final rippleCount = state == AssistantState.speaking ? 3 : 2;
-      for (int i = 0; i < rippleCount; i++) {
-        final phaseOffset = ((pulseValue + (i * 0.33)) % 1.0);
-        final rippleRadius =
-            baseRadius * (1.08 + phaseOffset * 0.55 + amplitude * 0.18);
-        final rippleAlpha = ((1.0 - phaseOffset) * 0.28).clamp(0.0, 0.35);
-
-        final ripplePaint = Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2
-          ..color = primaryColor.withValues(alpha: rippleAlpha);
-
-        canvas.drawCircle(center, rippleRadius, ripplePaint);
-      }
+  void _paintGlobeMesh(
+    Canvas canvas,
+    Offset center,
+    double radius,
+    bool isOffline,
+  ) {
+    final meshPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.62;
+    for (var latitude = -3; latitude <= 3; latitude++) {
+      final normalized = latitude / 4.1;
+      final y = normalized * radius;
+      final width =
+          radius *
+          math.sqrt(math.max(0.02, 1 - normalized * normalized).toDouble());
+      final height = radius * (0.1 + 0.12 * (1 - normalized.abs()));
+      final rect = Rect.fromCenter(
+        center: Offset(center.dx, center.dy + y),
+        width: width * 2,
+        height: height * 2,
+      );
+      meshPaint.color = primary.withValues(
+        alpha: isOffline ? 0.055 : (0.09 + 0.055 * (1 - normalized.abs())),
+      );
+      canvas.drawOval(rect, meshPaint);
     }
-
-    // 3. Rotating orbital arc ring (prominent during Thinking & Connecting)
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(rotationAngle);
-
-    final orbitalRadius = baseRadius * 1.16;
-    final orbitalRect = Rect.fromCircle(
-      center: Offset.zero,
-      radius: orbitalRadius,
+    for (var longitude = 0; longitude < 9; longitude++) {
+      final angle = longitude * math.pi / 9 + rotation * 0.42;
+      final width = radius * math.max(0.055, math.sin(angle).abs()).toDouble();
+      final rect = Rect.fromCenter(
+        center: center,
+        width: width * 2,
+        height: radius * 1.96,
+      );
+      meshPaint.color = secondary.withValues(
+        alpha: isOffline ? 0.045 : 0.065 + 0.045 * math.cos(angle).abs(),
+      );
+      canvas.drawOval(rect, meshPaint);
+    }
+    final equator = Paint()
+      ..strokeWidth = 0.85
+      ..color = primary.withValues(alpha: isOffline ? 0.06 : 0.17);
+    canvas.drawLine(
+      Offset(center.dx - radius * 0.92, center.dy),
+      Offset(center.dx + radius * 0.92, center.dy),
+      equator,
     );
+  }
 
-    final sweepOpacity = state == AssistantState.thinking
-        ? 0.75
-        : state == AssistantState.connecting
-        ? 0.60
-        : isInactive
-        ? 0.12
-        : 0.32;
-
-    final orbitalPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = state == AssistantState.thinking ? 2.2 : 1.4
-      ..strokeCap = StrokeCap.round
-      ..shader = SweepGradient(
-        colors: [
-          Colors.transparent,
-          primaryColor.withValues(alpha: sweepOpacity),
-          secondaryColor.withValues(alpha: sweepOpacity * 0.5),
-          Colors.transparent,
-        ],
-        stops: const [0.0, 0.45, 0.75, 1.0],
-      ).createShader(orbitalRect);
-
-    canvas.drawArc(orbitalRect, 0, math.pi * 1.65, false, orbitalPaint);
-    canvas.restore();
-
-    // 4. Core dark glassmorphic sphere with inner rim illumination
-    final coreRect = Rect.fromCircle(center: center, radius: baseRadius);
-    final coreSpherePaint = Paint()
-      ..shader = RadialGradient(
-        center: const Alignment(-0.28, -0.32),
-        radius: 1.1,
-        colors: [
-          primaryColor.withValues(alpha: isInactive ? 0.14 : 0.38),
-          const Color(0xFF0F172A),
-          const Color(0xFF07090E),
-        ],
-        stops: const [0.0, 0.62, 1.0],
-      ).createShader(coreRect);
-
-    canvas.drawCircle(center, baseRadius, coreSpherePaint);
-
-    // 5. Crisp 1px specular rim border
-    final rimPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.25
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          primaryColor.withValues(alpha: isInactive ? 0.22 : 0.72),
-          secondaryColor.withValues(alpha: 0.15),
-          primaryColor.withValues(alpha: isInactive ? 0.10 : 0.40),
-        ],
-      ).createShader(coreRect);
-
-    canvas.drawCircle(center, baseRadius, rimPaint);
+  void _paintCoreLens(
+    Canvas canvas,
+    Offset center,
+    double radius,
+    bool isOffline,
+  ) {
+    final lensCenter = Offset(
+      center.dx - radius * 0.055,
+      center.dy - radius * 0.035,
+    );
+    final lensRadius = radius * 0.105;
+    canvas.drawCircle(
+      lensCenter,
+      lensRadius * 2.7,
+      Paint()
+        ..shader =
+            RadialGradient(
+              colors: [
+                Colors.white.withValues(alpha: isOffline ? 0.08 : 0.26),
+                primary.withValues(alpha: isOffline ? 0.04 : 0.12),
+                Colors.transparent,
+              ],
+            ).createShader(
+              Rect.fromCircle(center: lensCenter, radius: lensRadius * 2.7),
+            ),
+    );
+    canvas.drawCircle(
+      lensCenter,
+      lensRadius,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.35, -0.4),
+          colors: [
+            Colors.white.withValues(alpha: isOffline ? 0.3 : 0.88),
+            primary.withValues(alpha: isOffline ? 0.22 : 0.72),
+            const Color(0xFF071020),
+          ],
+          stops: const [0, 0.27, 1],
+        ).createShader(Rect.fromCircle(center: lensCenter, radius: lensRadius)),
+    );
+    canvas.drawCircle(
+      lensCenter,
+      lensRadius * 1.58,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.72
+        ..color = primary.withValues(alpha: isOffline ? 0.16 : 0.4),
+    );
   }
 
   @override
-  bool shouldRepaint(covariant _OrbPainter oldDelegate) {
-    return oldDelegate.state != state ||
-        oldDelegate.rotationAngle != rotationAngle ||
-        oldDelegate.breathValue != breathValue ||
-        oldDelegate.pulseValue != pulseValue ||
-        oldDelegate.amplitude != amplitude ||
-        oldDelegate.isMuted != isMuted;
-  }
+  bool shouldRepaint(covariant _HolographicCorePainter oldDelegate) =>
+      oldDelegate.state != state ||
+      oldDelegate.rotation != rotation ||
+      oldDelegate.breath != breath ||
+      oldDelegate.pulse != pulse ||
+      oldDelegate.amplitude != amplitude ||
+      oldDelegate.spectrum != spectrum ||
+      !identical(oldDelegate.amplitudeHistory, amplitudeHistory) ||
+      oldDelegate.primary != primary ||
+      oldDelegate.secondary != secondary ||
+      oldDelegate.isMuted != isMuted ||
+      oldDelegate.isLive != isLive;
 }

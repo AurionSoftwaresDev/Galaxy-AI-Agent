@@ -72,6 +72,8 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
   AssistantError? get activeError => _activeError;
   AgentSettingsSnapshot get settings => _settings;
   double get currentAmplitude => _currentAmplitude;
+  List<double> get playbackSpectrum => _voiceService.playbackSpectrum;
+  List<double> get amplitudeHistory => _voiceService.amplitudeHistory;
   bool get isMuted => _voiceService.isMuted;
   bool get isMicActive =>
       _assistantState == AssistantState.listening && !_voiceService.isMuted;
@@ -109,21 +111,61 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
   Future<void> fetchGeneratedImages() => _chatController.fetchGeneratedImages();
 
   Future<void> refreshSystemUsage() async {
-    _systemUsage = await _backendClient.fetchSystemUsage() ?? _systemUsage;
+    if (_connectionStatus != ConnectionStatus.connected) {
+      if (_systemUsage != null) {
+        _systemUsage = null;
+        notifyListeners();
+      }
+      return;
+    }
+    final usage = await _backendClient.fetchSystemUsage();
+    _systemUsage = _connectionStatus == ConnectionStatus.connected
+        ? usage
+        : null;
     notifyListeners();
   }
 
   Future<void> refreshSystemLogs({String source = 'agent'}) async {
     _dashboardLogSource = source;
-    _systemLogs =
-        await _backendClient.fetchSystemLogs(source: source) ?? _systemLogs;
+    if (_connectionStatus != ConnectionStatus.connected) {
+      if (_systemLogs != null) {
+        _systemLogs = null;
+        notifyListeners();
+      }
+      return;
+    }
+    final logs = await _backendClient.fetchSystemLogs(source: source);
+    _systemLogs = _connectionStatus == ConnectionStatus.connected ? logs : null;
     notifyListeners();
   }
 
   Future<void> refreshEnvironmentStatus() async {
-    _environmentStatus =
-        await _backendClient.fetchEnvironmentStatus() ?? _environmentStatus;
+    if (_connectionStatus != ConnectionStatus.connected) {
+      if (_environmentStatus != null) {
+        _environmentStatus = null;
+        notifyListeners();
+      }
+      return;
+    }
+    final status = await _backendClient.fetchEnvironmentStatus();
+    _environmentStatus = _connectionStatus == ConnectionStatus.connected
+        ? status
+        : null;
     notifyListeners();
+  }
+
+  Future<ConnectionStatus> _waitForSettledConnection() => _backendClient
+      .connectionStatusStream
+      .firstWhere((status) => status != ConnectionStatus.connecting)
+      .timeout(
+        _backendClient.config.connectionTimeout + const Duration(seconds: 1),
+        onTimeout: () => ConnectionStatus.offline,
+      );
+
+  Future<void> _connectAndWait() async {
+    final settledConnection = _waitForSettledConnection();
+    await _backendClient.connect();
+    await settledConnection;
   }
 
   Future<void> refreshToolCatalog() async {
@@ -190,6 +232,15 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
     return success;
   }
 
+  Future<String?> revealEnvironmentValue(String name) =>
+      _backendClient.revealEnvironmentValue(name);
+
+  Future<bool> removeEnvironmentValue(String name) async {
+    final success = await _backendClient.removeEnvironmentValue(name);
+    if (success) await refreshEnvironmentStatus();
+    return success;
+  }
+
   /// Creates a new chat session via `POST /chats/create`.
   Future<void> createNewChat([String? title]) =>
       _chatController.createNewChat(title);
@@ -219,7 +270,7 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
     }
 
     await _voiceService.startListening();
-    await _backendClient.connect();
+    await _connectAndWait();
 
     if (_connectionStatus == ConnectionStatus.connected) {
       await refreshAgentSettings();
@@ -558,7 +609,39 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
     final playbackToken = ++_voicePlaybackToken;
     _setAssistantState(AssistantState.speaking);
     _voiceService.syncAssistantState(AssistantState.speaking);
-    final result = await _backendClient.speakSpeechResponse(text);
+    var meterRequestInFlight = false;
+    final playbackMeter = Timer.periodic(const Duration(milliseconds: 72), (
+      _,
+    ) async {
+      if (meterRequestInFlight ||
+          _disposed ||
+          playbackToken != _voicePlaybackToken) {
+        return;
+      }
+      meterRequestInFlight = true;
+      try {
+        final metrics = await _backendClient.fetchSpeechPlaybackActivity();
+        if (metrics == null || playbackToken != _voicePlaybackToken) return;
+        final amplitude = metrics['amplitude'];
+        final spectrum = metrics['spectrum'];
+        if (amplitude is num) {
+          _voiceService.pushRealtimeAmplitude(amplitude.toDouble());
+        }
+        if (spectrum is List) {
+          _voiceService.pushRealtimeSpectrum(spectrum.whereType<num>());
+        }
+      } finally {
+        meterRequestInFlight = false;
+      }
+    });
+    Map<String, dynamic>? result;
+    try {
+      result = await _backendClient.speakSpeechResponse(text);
+    } finally {
+      playbackMeter.cancel();
+      _voiceService.pushRealtimeAmplitude(0);
+      _voiceService.pushRealtimeSpectrum(const []);
+    }
     if (_disposed || playbackToken != _voicePlaybackToken) return;
     if (result == null) {
       if (_assistantState != AssistantState.error) {
@@ -578,7 +661,7 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
     _chatController.clearStreamingSubtitle();
     _setAssistantState(AssistantState.connecting);
     await _voiceService.startListening();
-    await _backendClient.connect();
+    await _connectAndWait();
 
     if (_connectionStatus == ConnectionStatus.connected) {
       await refreshAgentSettings();
@@ -599,9 +682,13 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
       return false;
     }
 
-    await _backendClient.connect();
+    await _connectAndWait();
     final connected = _connectionStatus == ConnectionStatus.connected;
-    if (!connected) _setAssistantState(AssistantState.disconnected);
+    if (connected) {
+      await Future.wait([refreshSystemUsage(), refreshEnvironmentStatus()]);
+    } else {
+      _setAssistantState(AssistantState.disconnected);
+    }
     notifyListeners();
     return connected;
   }
@@ -626,9 +713,11 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
     _activeError = null;
     _chatController.clearStreamingSubtitle();
     _setAssistantState(AssistantState.connecting);
+    final settledConnection = _waitForSettledConnection();
     await _backendClient.updateConfig(
       _backendClient.config.copyWith(baseUrl: sanitized),
     );
+    await settledConnection;
     if (_connectionStatus == ConnectionStatus.connected) {
       await refreshAgentSettings();
     }
@@ -649,6 +738,11 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
   void _bindStreams() {
     _connectionSub = _backendClient.connectionStatusStream.listen((status) {
       _connectionStatus = status;
+      if (status != ConnectionStatus.connected) {
+        _systemUsage = null;
+        _systemLogs = null;
+        _environmentStatus = null;
+      }
       if (status == ConnectionStatus.offline) {
         _setAssistantState(AssistantState.disconnected);
       } else if (status == ConnectionStatus.connecting) {
@@ -679,9 +773,6 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
 
       if (event.textDelta != null) {
         _chatController.queueStreamingDelta(event.textDelta!);
-        if (_assistantState != AssistantState.paused) {
-          _voiceService.onStreamingTextDelta(event.textDelta!);
-        }
         _voiceReplyBuffer.write(event.textDelta!);
       }
 

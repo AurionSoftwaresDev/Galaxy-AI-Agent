@@ -86,6 +86,6 @@ if errorlevel 1 (
 
 echo.
 echo [OK] Standalone runtime published in "%FINAL_OUTPUT%". Source .env and runtime data were not copied.
-echo Executables: server_cli_launcher.exe, galaxy_server_runtime.exe, galaxy_cli_runtime.exe
-echo Run: "%FINAL_OUTPUT%\server_cli_launcher.exe" server=true agent=false
+echo Executables: "Galaxy Runtime.exe", "Galaxy Server.exe", "Galaxy CLI.exe"
+echo Run: "%FINAL_OUTPUT%\Galaxy Runtime.exe" server=true agent=false
 exit /b 0

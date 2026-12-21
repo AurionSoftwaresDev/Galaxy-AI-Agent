@@ -5,7 +5,7 @@ import '../models/assistant_state.dart';
 
 export 'http_websocket_backend_client.dart';
 
-/// Contract for communicating with the Galaxy AI Python FastAPI backend (`server.py`).
+/// Contract for communicating with the Galaxy AI server (`server.py`).
 abstract class BackendClient {
   BackendConfig get config;
   Stream<ConnectionStatus> get connectionStatusStream;
@@ -62,6 +62,8 @@ abstract class BackendClient {
   Future<Map<String, dynamic>?> fetchEnvironmentStatus();
   Future<Map<String, dynamic>?> fetchToolCatalog();
   Future<bool> updateEnvironmentValue(String name, String value);
+  Future<String?> revealEnvironmentValue(String name);
+  Future<bool> removeEnvironmentValue(String name);
   Future<Map<String, dynamic>?> fetchWeather(String location);
   Future<Map<String, dynamic>?> fetchWeatherLocation();
   Future<bool> saveWeatherLocation(Map<String, dynamic> location);
@@ -72,6 +74,7 @@ abstract class BackendClient {
   Future<Map<String, dynamic>?> fetchSpeechPreferences();
   Future<Map<String, dynamic>?> updateSpeechPreferences(String language);
   Future<Map<String, dynamic>?> speakSpeechResponse(String text);
+  Future<Map<String, dynamic>?> fetchSpeechPlaybackActivity();
   Future<bool> stopSpeechResponse();
   Future<Map<String, dynamic>?> fetchTtsStatus();
   Future<Map<String, dynamic>?> updateTtsSettings(

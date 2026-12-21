@@ -61,7 +61,7 @@ enum AssistantState {
   }
 }
 
-/// Represents the transport connection status to the Python FastAPI backend.
+/// Represents the transport connection status to the Galaxy server.
 enum ConnectionStatus {
   offline,
   connecting,

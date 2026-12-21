@@ -1,18 +1,18 @@
 {
-  "example_local_server": {
-    "transport": "stdio",
-    "command": "python",
-    "args": ["C:\\absolute\\path\\to\\your_mcp_server.py"],
-    "cwd": "C:\\absolute\\path\\to\\server_directory",
-    "env": {
-      "SERVICE_API_KEY": "${SERVICE_API_KEY}"
+    "example_local_server": {
+        "transport": "stdio",
+        "command": "python",
+        "args": ["C:\\absolute\\path\\to\\your_mcp_server.py"],
+        "cwd": "C:\\absolute\\path\\to\\server_directory",
+        "env": {
+            "SERVICE_API_KEY": "${SERVICE_API_KEY}"
+        }
+    },
+    "example_remote_server": {
+        "transport": "http",
+        "url": "https://mcp.example.com/mcp",
+        "headers": {
+            "Authorization": "${MCP_REMOTE_AUTHORIZATION}"
+        }
     }
-  },
-  "example_remote_server": {
-    "transport": "http",
-    "url": "https://mcp.example.com/mcp",
-    "headers": {
-      "Authorization": "${MCP_REMOTE_AUTHORIZATION}"
-    }
-  }
 }

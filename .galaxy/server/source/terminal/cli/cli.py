@@ -1,4 +1,5 @@
 import difflib
+import shlex
 import re
 
 from rich import box
@@ -25,9 +26,15 @@ class CLI:
 
             return []
 
-        extractCommandPattern = r"/[\w-]+"
-
-        commands : list[str] = re.findall(pattern = extractCommandPattern, string = strippedPrompt)
+        try:
+            parts = shlex.split(strippedPrompt, posix=False)
+        except ValueError:
+            parts = strippedPrompt.split()
+        commands: list[str] = [parts[0]]
+        if parts[0].lower() in {"/keys", "/env-key", "/env-keys"}:
+            self._pending_command_args = parts[1:]
+        else:
+            self._pending_command_args = []
 
         logger.info(f"Extracted CLI COMMANDs From User Prompt : { commands }")
 
@@ -45,7 +52,11 @@ class CLI:
 
                 registryCommandExecuteFunction = COMMAND_REGISTRY[normalizedCommand]
 
-                commandResponse = registryCommandExecuteFunction()
+                commandResponse = (
+                    registryCommandExecuteFunction(*getattr(self, "_pending_command_args", []))
+                    if normalizedCommand in {"/keys", "/env-key", "/env-keys"}
+                    else registryCommandExecuteFunction()
+                )
 
                 if len(commands) == 1:
 

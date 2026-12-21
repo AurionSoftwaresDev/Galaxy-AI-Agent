@@ -65,10 +65,10 @@ graph TB
 
 ## 2. Process Architecture
 
-When launched via `build/server/server_cli_launcher[.exe]` or `python startGalaxy.py`, the system coordinates multi-process lifecycles. The packaged supervisor starts sibling `galaxy_server_runtime` and `galaxy_cli_runtime` executables. Source mode continues to use the virtual-environment interpreter for Uvicorn and `main.py`, with separate launch arguments for the two modes:
+When launched via `build/server/Galaxy Runtime[.exe]` or `python startGalaxy.py`, the system coordinates multi-process lifecycles. The packaged supervisor starts sibling `Galaxy Server` and `Galaxy CLI` executables. Source mode continues to use the virtual-environment interpreter for Uvicorn and `main.py`, with separate launch arguments for the two modes:
 
 1. **FastAPI Uvicorn Daemon Process**:
-   - Spawned as a background subprocess via the packaged `galaxy_server_runtime` executable or, in source mode, `subprocess.Popen([sys.executable, "-m", "uvicorn", "server:agentServer", ...])`.
+   - Spawned as a background subprocess via the packaged `Galaxy Server` executable or, in source mode, `subprocess.Popen([sys.executable, "-m", "uvicorn", "server:agentServer", ...])`.
    - On Windows, uses `creationflags = subprocess.CREATE_NO_WINDOW` to avoid visual console clutter.
    - Redirects stdout and stderr to rotating daily log files beneath the active runtime's `logs/` directory (packaged default: `build/server/logs/`).
    - Stores the active process ID in the same runtime `logs/` directory for graceful shutdown and process lifecycle management.
@@ -174,7 +174,7 @@ Speech entry orchestration remains in `source/speech/speechSession.py`. Recognit
 
 - `source/speech/tts/ttsProviders.py` is the compatibility/runtime facade used by routes and existing callers; provider selection, fallback and usage admission are coordinated here.
 - `source/speech/tts/providers/` contains the focused audio playback, Kokoro, ElevenLabs, Ollama Phonon, operating-system voice adapters, and platform voice scripts.
-- ASR language labels, default UI choices, and the Hinglish recognition prompt are data in `source/config/speechLanguageConfig.py`; `source/speech/asr/speechLanguages.py` handles supported-language discovery and saved preference I/O. This keeps the expandable language map out of the runtime module.
+- ASR language labels and default UI choices are data in `source/config/speechLanguageConfig.py`; `source/speech/asr/speechLanguages.py` handles supported-language discovery and saved preference I/O. Auto and Hinglish both use automatic language detection; transcription does not apply a custom Hinglish prompt or script conversion.
 - `providerStatus.py`, `providerState.py`, and `providerErrors.py` own readiness probes, preference/usage persistence, and provider-specific error metadata.
 - `source/models/serverModels/Speech/` contains the provider result model. Provider URLs, defaults, model/voice catalogs and limits stay in `source/config/ttsConfigurations.py`; persistent paths stay in `source/config/databasePaths.py`.
 
@@ -225,7 +225,7 @@ CREATE INDEX IF NOT EXISTS idx_messages_chat_id ON messages(chat_id);
 
 1. **CLI Termination**: Typing `/exit` or `quit-agent` safely closes open SQLite cursors, shuts down GUI windows, and stops background listener threads.
 2. **Server Termination**:
-   - The desktop launches `server_cli_launcher` (packaged) or the source supervisor in detached mode and waits for the health endpoint before reconnecting.
+   - The desktop launches `Galaxy Runtime` (packaged) or the source supervisor in detached mode and waits for the health endpoint before reconnecting.
    - `POST /server/desktop/disconnect` schedules termination of only the current Galaxy server process after its response is sent. Legacy `GET /server/disconnect` remains supported for the CLI.
    - Slash commands `/run-server` and `/start-server` launch the background server; `/terminate-server` requests shutdown through the same safe endpoint.
 

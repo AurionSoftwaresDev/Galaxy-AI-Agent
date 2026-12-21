@@ -1,13 +1,13 @@
 import ctypes
 import os
 import shlex
-import shutil
+import struct
 import subprocess
 import tempfile
 import time
 from typing import Any
 
-from source.config.RootPaths import ICON_PATH
+from source.config.RootPaths import ICON_PATH, WINDOW_ICON_PATH
 from source.utils.logger import logger
 
 
@@ -16,7 +16,8 @@ def setWindowsTaskbarIcon(windowTitle : str) -> None:
         Polls for the newly spawned Windows console matching `windowTitle`
         and sets its taskbar and titlebar icon using Win32 user32.dll APIs.
     """
-    if not ICON_PATH or not os.path.exists(ICON_PATH): return
+    iconPath = WINDOW_ICON_PATH
+    if not iconPath or not os.path.exists(iconPath): return
 
     # Load user32.dll to access Windows GUI and window management functions.
     user32Library           :   ctypes.WinDLL   =   ctypes.windll.user32
@@ -30,7 +31,7 @@ def setWindowsTaskbarIcon(windowTitle : str) -> None:
 
     # Load the .ico file from disk into a native Windows icon handle (HICON).
     iconHandle : Any = user32Library.LoadImageW(
-        None, str(object = ICON_PATH), 
+        None, str(object = iconPath), 
         imageTypeIcon, 
         0, 
         0, 
@@ -39,7 +40,7 @@ def setWindowsTaskbarIcon(windowTitle : str) -> None:
 
     if not iconHandle:
 
-        logger.warning(f"Failed to load Windows icon from: {ICON_PATH}")
+        logger.warning(f"Failed to load Windows icon from: {iconPath}")
 
 
         return
@@ -135,7 +136,11 @@ def launchMacOSCustomAppBundle(shellCommand : str, windowTitle : str) -> None:
 
     destinationIconPath     :    str    =   os.path.join(resourcesDirectory, "AppIcon.icns")
 
-    shutil.copy2(src = ICON_PATH, dst = destinationIconPath)
+    with open(ICON_PATH, "rb") as iconFile:
+        pngBytes = iconFile.read()
+    iconChunk = b"ic10" + struct.pack(">I", len(pngBytes) + 8) + pngBytes
+    with open(destinationIconPath, "wb") as iconFile:
+        iconFile.write(b"icns" + struct.pack(">I", len(iconChunk) + 8) + iconChunk)
 
     infoPlistContent : str = f"""\
 <?xml version="1.0" encoding="UTF-8"?>

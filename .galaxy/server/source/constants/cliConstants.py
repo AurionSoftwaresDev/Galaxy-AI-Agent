@@ -33,10 +33,22 @@ COMMANDS_LIST : list[
         "/providers",
     ),
     (
+        "/env-keys",
+        "Configuration",
+        "Review or manage allowlisted environment settings; alias: /env-key, /keys",
+        "/env-keys [status|--show|set KEY VALUE|remove KEY]",
+    ),
+    (
         "/change-model",
         "Configuration",
         "Open interactive dialog to switch active LLM provider and model (alias: /model)",
         "/change-model",
+    ),
+    (
+        "/model",
+        "Configuration",
+        "Alias for /change-model; switch the active provider and model",
+        "/model",
     ),
     (
         "/version",
@@ -61,6 +73,12 @@ COMMANDS_LIST : list[
         "Maintenance",
         "Refresh the local MapLibre JavaScript and stylesheet with live download progress",
         "/download-maplibre",
+    ),
+    (
+        "/maplibre",
+        "Maintenance",
+        "Alias for /download-maplibre; refresh local map assets",
+        "/maplibre",
     ),
     (
         "/terminate-server",

@@ -15,7 +15,7 @@ This guide addresses common setup errors, runtime exceptions, quota limits, and 
 - A plain request to `https://api.elevenlabs.io` only checks network reachability; authenticated API requests also need the `xi-api-key` header. The key is never returned by Galaxy's API or written to logs.
 
 ### Hosted LLM provider reports unavailable
-- Galaxy starts without an LLM API key. Open the desktop **Environment** page, choose **Set** beside the provider key, and save it. Saved values are written locally and not returned to the UI.
+- Galaxy starts without an LLM API key. Open the desktop **Environment** page, choose **Set** beside the provider key, and save it. Status only shows whether a value is configured; use **Replace** to update it. The reveal control intentionally displays an existing value when selected. The CLI can manage the same allowlisted settings with `/env-keys`; see the [CLI guide](cli.md#3-built-in-slash-commands-16-commands).
 - Restart the backend after changing a key, then use **LLM Providers** to refresh provider/model availability. Local Ollama does not need a cloud API key.
 
 ### Build stops with a LangChain dependency `ResolutionImpossible`
@@ -28,7 +28,7 @@ This guide addresses common setup errors, runtime exceptions, quota limits, and 
 
 ### Packaged CLI fails with `ModuleNotFoundError: No module named 'main'`
 - The CLI executable imports the backend's top-level `main.py`, which is outside the packaging entry-point folder. The cx_Freeze setup now adds the backend directory to its module search path and explicitly includes `main`.
-- Rebuild the server/CLI package with `build.exe --server` and launch the newly published `galaxy_cli_runtime.exe` through `server_cli_launcher.exe`. An executable built before this packaging fix still contains the missing-module error.
+- Rebuild the server/CLI package with `build.exe --server` and launch the newly published `Galaxy CLI.exe` through `Galaxy Runtime.exe`. An executable built before this packaging fix still contains the missing-module error.
 
 ---
 

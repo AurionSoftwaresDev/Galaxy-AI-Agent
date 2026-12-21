@@ -409,6 +409,12 @@ class _MainScreenState extends State<MainScreen> {
                                               AIOrb(
                                                 state: state,
                                                 amplitude: amplitude,
+                                                spectrum: widget
+                                                    .controller
+                                                    .playbackSpectrum,
+                                                amplitudeHistory: widget
+                                                    .controller
+                                                    .amplitudeHistory,
                                                 isMuted: isMuted,
                                                 size: orbSize,
                                                 onTap: widget
@@ -419,6 +425,12 @@ class _MainScreenState extends State<MainScreen> {
                                               WaveformVisualizer(
                                                 state: state,
                                                 amplitude: amplitude,
+                                                spectrum: widget
+                                                    .controller
+                                                    .playbackSpectrum,
+                                                amplitudeHistory: widget
+                                                    .controller
+                                                    .amplitudeHistory,
                                                 isMuted: isMuted,
                                                 width: waveWidth,
                                                 height: 52,
@@ -527,6 +539,10 @@ class _MainScreenState extends State<MainScreen> {
                               .refreshSystemLogs(source: source),
                           onUpdateEnvironment:
                               widget.controller.updateEnvironmentValue,
+                          onRevealEnvironment:
+                              widget.controller.revealEnvironmentValue,
+                          onRemoveEnvironment:
+                              widget.controller.removeEnvironmentValue,
                           onRefreshEnvironment:
                               widget.controller.refreshEnvironmentStatus,
                           themeController: widget.themeController,

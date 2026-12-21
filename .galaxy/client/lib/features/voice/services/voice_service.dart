@@ -26,12 +26,15 @@ class VoiceService {
   bool _isMuted = false;
   double _externalAmplitude = 0;
   double _smoothedAmplitude = 0;
-  double _phase = 0;
+  List<double> _playbackSpectrum = const [];
+  final List<double> _amplitudeHistory = List<double>.filled(48, 0);
   AssistantState _activeMode = AssistantState.disconnected;
 
   bool get isInitialized => _isInitialized;
   bool get isCapturing => _isCapturing;
   bool get isMuted => _isMuted;
+  List<double> get playbackSpectrum => _playbackSpectrum;
+  List<double> get amplitudeHistory => List.unmodifiable(_amplitudeHistory);
   Stream<double> get amplitudeStream => _amplitudeController.stream;
   Stream<String> get recognizedSpeechStream =>
       _recognizedSpeechController.stream;
@@ -72,7 +75,9 @@ class VoiceService {
           encoder: AudioEncoder.wav,
           sampleRate: 16000,
           numChannels: 1,
-          autoGain: true,
+          // Preserve real loudness changes for the live meter. Automatic gain
+          // control can normalize quiet and loud speech to a similar level.
+          autoGain: false,
           echoCancel: true,
           noiseSuppress: true,
         ),
@@ -84,7 +89,11 @@ class VoiceService {
       _meteringSubscription = _recorder
           .onAmplitudeChanged(const Duration(milliseconds: 50))
           .listen((level) {
-            _externalAmplitude = ((level.current + 60) / 60).clamp(0.0, 1.0);
+            // record reports dBFS. Convert to normalized linear RMS so the
+            // visual meter preserves quiet-to-loud differences.
+            final dbfs = level.current.clamp(-72.0, 0.0).toDouble();
+            final linearRms = math.pow(10.0, dbfs / 20).toDouble();
+            _externalAmplitude = (linearRms * 3.2).clamp(0.0, 1.0).toDouble();
           });
       _startMeteringLoop();
     } catch (_) {
@@ -141,17 +150,6 @@ class VoiceService {
     }
   }
 
-  void onStreamingTextDelta(String textChunk) {
-    if (textChunk.isEmpty) return;
-    _activeMode = AssistantState.speaking;
-    _externalAmplitude = (0.35 + (textChunk.trim().length % 12) * 0.045).clamp(
-      0.3,
-      0.95,
-    );
-  }
-
-  void speak(String text) => onStreamingTextDelta(text);
-
   void onBackendStreamDone() {
     _externalAmplitude = 0;
     if (!_speakingCompletedController.isClosed) {
@@ -170,21 +168,29 @@ class VoiceService {
     _externalAmplitude = level.clamp(0.0, 1.0);
   }
 
+  void pushRealtimeSpectrum(Iterable<num> values) {
+    _playbackSpectrum = values
+        .map((value) => value.toDouble().clamp(0.0, 1.0).toDouble())
+        .toList(growable: false);
+  }
+
   void _startMeteringLoop() {
     _meteringTimer?.cancel();
     _meteringTimer = Timer.periodic(const Duration(milliseconds: 32), (_) {
-      _phase += 0.14;
       final target =
           _activeMode == AssistantState.listening && !_isMuted && _isCapturing
           ? _externalAmplitude
           : _activeMode == AssistantState.speaking
-          ? math.max(0.16, _externalAmplitude)
-          : _activeMode == AssistantState.thinking
-          ? 0.12 + (math.sin(_phase * 0.5) + 1) * 0.04
+          ? _externalAmplitude
           : 0.0;
-      _smoothedAmplitude += (target - _smoothedAmplitude) * 0.24;
+      final smoothing = target > _smoothedAmplitude ? 0.52 : 0.19;
+      _smoothedAmplitude += (target - _smoothedAmplitude) * smoothing;
+      for (var index = 0; index < _amplitudeHistory.length - 1; index++) {
+        _amplitudeHistory[index] = _amplitudeHistory[index + 1];
+      }
+      _amplitudeHistory.last = _smoothedAmplitude.clamp(0.0, 1.0).toDouble();
       if (!_amplitudeController.isClosed) {
-        _amplitudeController.add(_smoothedAmplitude.clamp(0.0, 1.0));
+        _amplitudeController.add(_amplitudeHistory.last);
       }
     });
   }

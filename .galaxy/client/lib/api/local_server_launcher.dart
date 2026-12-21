@@ -31,20 +31,26 @@ class LocalServerLauncher {
 
   static _ServerLaunch? _resolveLaunch() {
     final executableSuffix = Platform.isWindows ? '.exe' : '';
-    final launcherName = 'server_cli_launcher$executableSuffix';
-    final serverName = 'galaxy_server_runtime$executableSuffix';
+    final launcherNames = [
+      'Galaxy Runtime$executableSuffix',
+      'server_cli_launcher$executableSuffix',
+    ];
+    final serverNames = [
+      'Galaxy Server$executableSuffix',
+      'galaxy_server_runtime$executableSuffix',
+    ];
 
     final override = Platform.environment[_runtimeOverride]?.trim();
     if (override != null && override.isNotEmpty) {
       final overridePath = File(override);
       final overrideDirectory = Directory(override);
       final launch = overridePath.existsSync()
-          ? _launchFromFile(overridePath.path, launcherName, serverName)
+          ? _launchFromFile(overridePath.path, launcherNames, serverNames)
           : overrideDirectory.existsSync()
           ? _launchFromDirectory(
               overrideDirectory.path,
-              launcherName,
-              serverName,
+              launcherNames,
+              serverNames,
             )
           : null;
       if (launch != null) return launch;
@@ -69,8 +75,8 @@ class LocalServerLauncher {
       for (final candidate in [_join(root, 'server'), root]) {
         final launch = _launchFromDirectory(
           candidate,
-          launcherName,
-          serverName,
+          launcherNames,
+          serverNames,
         );
         if (launch != null) return launch;
       }
@@ -94,29 +100,33 @@ class LocalServerLauncher {
 
   static _ServerLaunch? _launchFromDirectory(
     String directory,
-    String launcherName,
-    String serverName,
+    List<String> launcherNames,
+    List<String> serverNames,
   ) {
-    final launcher = File(_join(directory, launcherName));
-    if (launcher.existsSync()) {
-      return _launchFromFile(launcher.path, launcherName, serverName);
+    for (final launcherName in launcherNames) {
+      final launcher = File(_join(directory, launcherName));
+      if (launcher.existsSync()) {
+        return _launchFromFile(launcher.path, launcherNames, serverNames);
+      }
     }
 
-    final serverRuntime = File(_join(directory, serverName));
-    if (serverRuntime.existsSync()) {
-      return _launchFromFile(serverRuntime.path, launcherName, serverName);
+    for (final serverName in serverNames) {
+      final serverRuntime = File(_join(directory, serverName));
+      if (serverRuntime.existsSync()) {
+        return _launchFromFile(serverRuntime.path, launcherNames, serverNames);
+      }
     }
     return null;
   }
 
   static _ServerLaunch? _launchFromFile(
     String path,
-    String launcherName,
-    String serverName,
+    List<String> launcherNames,
+    List<String> serverNames,
   ) {
     final fileName = File(path).uri.pathSegments.last;
-    if (fileName != launcherName && fileName != serverName) return null;
-    final isLauncher = fileName == launcherName;
+    final isLauncher = launcherNames.contains(fileName);
+    if (!isLauncher && !serverNames.contains(fileName)) return null;
     return _ServerLaunch(
       executable: path,
       arguments: isLauncher ? const ['server=true', 'agent=false'] : const [],

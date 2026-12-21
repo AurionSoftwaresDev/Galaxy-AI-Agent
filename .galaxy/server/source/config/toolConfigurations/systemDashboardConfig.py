@@ -32,7 +32,9 @@ SYSTEM_DASHBOARD_ENV_SECTIONS : dict[str, tuple[str, tuple[str,...]]] = {
         (
             "GOOGLE_API_KEY",
             "OPENAI_API_KEY",
-            "MISTRAL_API_KEY"
+            "MISTRAL_API_KEY",
+            "GROQ_API_KEY",
+            "DEEPSEEK_API_KEY",
         ),
     ),
     "Email" : (
@@ -68,6 +70,12 @@ SYSTEM_DASHBOARD_ENV_SECTIONS : dict[str, tuple[str, tuple[str,...]]] = {
             "ELEVENLABS_API_KEY",
         )
     ),
+    "MCP" : (
+        "mcp",
+        (
+            "MCP_REMOTE_AUTHORIZATION",
+        ),
+    ),
 }
 
 SYSTEM_DASHBOARD_EDITABLE_ENV_KEYS = frozenset(
@@ -75,7 +83,10 @@ SYSTEM_DASHBOARD_EDITABLE_ENV_KEYS = frozenset(
 )
 SYSTEM_DASHBOARD_SECRET_ENV_KEYS = frozenset(
     key for _, keys in SYSTEM_DASHBOARD_ENV_SECTIONS.values() for key in keys
-    if any(token in key for token in ("KEY", "PASSWORD", "SECRET", "TOKEN"))
+    if any(
+        token in key
+        for token in ("KEY", "PASSWORD", "SECRET", "TOKEN", "AUTHORIZATION")
+    )
 )
 SYSTEM_DASHBOARD_SECRET_LOG_PATTERN = r"(?i)(api[_ -]?key|access[_ -]?token|password|passwd|secret|authorization)\s*[:=]\s*\S+"
 SYSTEM_DASHBOARD_SECRET_LOG_REGEX = re.compile(pattern = SYSTEM_DASHBOARD_SECRET_LOG_PATTERN)

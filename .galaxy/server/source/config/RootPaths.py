@@ -8,3 +8,4 @@ ROOT_PATH = (
 )
 BACKEND_PATH = ROOT_PATH
 ICON_PATH  = f"{BACKEND_PATH}/assets/app_icon.png"
+WINDOW_ICON_PATH = f"{BACKEND_PATH}/assets/app_icon.ico"

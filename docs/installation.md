@@ -64,7 +64,7 @@ Galaxy completely eliminates running multiple manual setup commands across diffe
 
 ### Step 1: Optional Provider Setup
 
-No API key or manual `.env` file setup is required to start Galaxy. After the desktop opens, use its **Environment** page to save any provider credentials you want to use. Galaxy stores them beside the active runtime (the selected server output folder, default `build/server/.env`; `.galaxy/server/.env` in source mode) and keeps saved values hidden.
+No API key or manual `.env` file setup is required to start Galaxy. After the desktop opens, use its **Environment** page to save any provider credentials you want to use. Galaxy stores them beside the active runtime (the selected server output folder, default `build/server/.env`; `.galaxy/server/.env` in source mode). Values are not shown in the status view; use the page's reveal control only when you need to inspect a saved value. See the [Environment screen guide](desktop-ui.md#environment) or the [CLI guide](cli.md#3-built-in-slash-commands-16-commands) for the terminal workflow.
 
 Create a key from the relevant official portal when you are ready to use that provider:
 - **Google Gemini (`GOOGLE_API_KEY`)**: [**Generate / Copy in Google AI Studio**](https://aistudio.google.com/app/apikey) *(or [Google Cloud Credentials](https://console.cloud.google.com/apis/credentials))*
@@ -141,7 +141,7 @@ Once the one-command build finishes, the desktop release bundle and the three-ex
 ### Linux / macOS:
 ```bash
 # Run backend server & interactive terminal agent:
-./build/server/server_cli_launcher
+./build/server/"Galaxy Runtime"
 
 # 2. Or launch the Flutter desktop client:
 ./build/galaxy
@@ -150,7 +150,7 @@ Once the one-command build finishes, the desktop release bundle and the three-ex
 ### Windows:
 ```cmd
 :: Run backend server & interactive terminal agent:
-build\server\server_cli_launcher.exe
+"build\server\Galaxy Runtime.exe"
 
 :: 2. Or launch the Flutter desktop client:
 build\galaxy.exe

@@ -74,23 +74,23 @@ build.exe
 
 The unified C++ builder invokes the platform server script. Application dependencies remain in `.galaxy/server/requirements.txt`; packaging-only dependencies and cx_Freeze entry-point configuration are grouped under `.galaxy/server/packaging/`. The script then creates one standalone runtime folder at `build/server/`. It contains three executables:
 
-- `server_cli_launcher[.exe]`: supervisor; accepts the existing `server=true` and `agent=true` options.
-- `galaxy_server_runtime[.exe]`: FastAPI/Uvicorn child process.
-- `galaxy_cli_runtime[.exe]`: interactive terminal agent child process.
+- `Galaxy Runtime[.exe]`: supervisor; accepts the existing `server=true` and `agent=true` options.
+- `Galaxy Server[.exe]`: FastAPI/Uvicorn child process.
+- `Galaxy CLI[.exe]`: interactive terminal agent child process.
 
-The supervisor starts sibling executables when frozen and keeps the existing Python child-process path for source runs. This avoids sending `-m uvicorn` or `main.py` arguments back to a frozen executable. cx_Freeze copies Python modules and native dependencies instead of compiling the complete Python dependency graph to C. A single setup builds all three entry points into the same directory, keeping the executable count to three.
+The supervisor starts sibling executables when frozen and keeps the existing Python child-process path for source runs. The executable names are branded across platforms. Windows packages embed the existing Galaxy `.ico` and set the Windows file description to `Galaxy AI Agent` instead of a generic frontend sentence. Terminal windows use the Galaxy logo and the title `Galaxy CLI` on Windows, Linux, and macOS. cx_Freeze copies Python modules and native dependencies instead of compiling the complete Python dependency graph to C. A single setup builds all three entry points into the same directory, keeping the executable count to three.
 
 ```powershell
-build\server\server_cli_launcher.exe server=true agent=false
-build\server\server_cli_launcher.exe server=false agent=true
-build\server\server_cli_launcher.exe server=true agent=true
+"build\server\Galaxy Runtime.exe" server=true agent=false
+"build\server\Galaxy Runtime.exe" server=false agent=true
+"build\server\Galaxy Runtime.exe" server=true agent=true
 ```
 
 The server package is first built in a sibling staging folder (`<destination>-staging`), then merged into the destination. The default destination is `build/server/`; pass `--server --output "D:\Galaxy Runtime"` to select a permanent custom folder. The publisher copies only staged application/runtime files; it never copies `.env`, databases, logs, or cache from `.galaxy/server/`. Existing files already in the selected destination are left in place. Runtime databases, logs, and cache are created by the application when needed. Create or copy `.env` into the selected runtime folder yourself, or enter keys through the desktop Environment page after starting it. cx_Freeze 8.6.4 supports Python 3.10–3.14, including the project's Python 3.13 runtime. The setup explicitly includes Rich's versioned Unicode tables, Pydantic's deprecated compatibility package, Uvicorn's dynamic runtime modules, the setuptools `distutils` shim used by GPUtil, and the `backports.zstd` package used by py7zr.
 
 In packaged mode, the executable directory is the runtime root: `<destination>/.env`, `<destination>/databases/`, `<destination>/logs/`, and `<destination>/cache/`. These are created as the program needs them. The desktop Environment page writes to the active runtime `.env`; provider keys are not bundled or imported from the source tree. When running Python source directly, the runtime root remains `.galaxy/server/`. Move or copy the entire package folder together so its sibling DLL/PYD files stay beside the executables.
 
-The desktop's **Run server** control resolves the packaged runtime relative to the running desktop executable: it checks a `server/` child beside the executable, then ancestor runtime roots, without assuming a folder named `build` or `release`. Place the server runtime in that sibling `server/` folder for automatic discovery. For a custom runtime folder, set `GALAXY_SERVER_RUNTIME_DIR` in the environment inherited by the desktop app. In source development, the launcher falls back to the project's `.galaxy/server/.venv` and `startGalaxy.py`. The server starts detached, with no terminal window; the desktop waits for `/health` before reconnecting.
+The desktop's **Run server** control resolves the packaged runtime relative to the running desktop executable: it checks a `server/` child beside the executable, then ancestor runtime roots, without assuming a folder named `build` or `release`. The launcher also recognizes the previous `server_cli_launcher` and `galaxy_server_runtime` names so an existing package continues to launch while it is being rebuilt. A custom runtime folder can still use `GALAXY_SERVER_RUNTIME_DIR`; the standard sibling layout needs no manual path setting. In source development, the launcher falls back to the project's `.galaxy/server/.venv` and `startGalaxy.py`. The server starts detached, with no terminal window; the desktop waits for `/health` before reconnecting.
 
 ## 4. Client Packaging (`buildAgent.sh` / `buildAgent.bat`)
 
@@ -118,7 +118,7 @@ The Flutter client includes **Style Studio** under **Settings → Appearance** w
 **Linux / macOS:**
 ```bash
 # Run the backend server & interactive terminal CLI:
-./build/server/server_cli_launcher
+./build/server/"Galaxy Runtime"
 
 # 2. Or launch the native Flutter desktop client:
 ./build/galaxy
@@ -127,7 +127,7 @@ The Flutter client includes **Style Studio** under **Settings → Appearance** w
 **Windows:**
 ```cmd
 :: Run the backend server & interactive terminal CLI:
-build\server\server_cli_launcher.exe
+build\server\Galaxy Runtime.exe
 
 :: 2. Or launch the native Flutter desktop client:
 build\galaxy.exe

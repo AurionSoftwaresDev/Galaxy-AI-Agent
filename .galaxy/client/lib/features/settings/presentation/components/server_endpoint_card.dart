@@ -33,7 +33,7 @@ class ServerEndpointCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'FastAPI Server',
+          'Galaxy Server',
           style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
         ),
         const SizedBox(height: 6),

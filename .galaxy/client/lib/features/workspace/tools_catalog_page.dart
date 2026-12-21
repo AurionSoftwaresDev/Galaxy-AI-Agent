@@ -126,7 +126,22 @@ class _ToolsCatalogPageState extends State<ToolsCatalogPage> {
               message: 'Try a different search or category.',
             )
           else
-            ...visibleTools.map((tool) => _toolCard(context, palette, tool)),
+            SizedBox(
+              height: (MediaQuery.sizeOf(context).height * .58).clamp(
+                240.0,
+                620.0,
+              ),
+              child: Scrollbar(
+                thumbVisibility: true,
+                child: ListView.builder(
+                  primary: false,
+                  padding: EdgeInsets.zero,
+                  itemCount: visibleTools.length,
+                  itemBuilder: (context, index) =>
+                      _toolCard(context, palette, visibleTools[index]),
+                ),
+              ),
+            ),
         ],
       ],
     );

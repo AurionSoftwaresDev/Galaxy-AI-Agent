@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'assistant_state.dart';
 
-/// Central configuration matching the FastAPI backend in `backend/startGalaxy.py`
+/// Central configuration matching the Galaxy server in `backend/startGalaxy.py`
 /// and `backend/source/routers/allRoutes.py`.
 @immutable
 class BackendConfig {
@@ -92,6 +92,10 @@ class BackendConfig {
   Uri get systemLogsUri => Uri.parse('$_normalizedBase/system/logs');
   Uri get systemEnvironmentUri =>
       Uri.parse('$_normalizedBase/system/environment');
+  Uri get systemEnvironmentRevealUri =>
+      Uri.parse('$_normalizedBase/system/environment/reveal');
+  Uri get systemEnvironmentRemoveUri =>
+      Uri.parse('$_normalizedBase/system/environment/remove');
   Uri get systemToolsUri => Uri.parse('$_normalizedBase/system/tools');
   Uri get systemSpeechTranscribeUri =>
       Uri.parse('$_normalizedBase/system/speech/transcribe');
@@ -101,6 +105,8 @@ class BackendConfig {
       Uri.parse('$_normalizedBase/system/speech/speak');
   Uri get systemSpeechStopUri =>
       Uri.parse('$_normalizedBase/system/speech/stop');
+  Uri get systemSpeechActivityUri =>
+      Uri.parse('$_normalizedBase/system/speech/activity');
   Uri get systemTtsUri => Uri.parse('$_normalizedBase/system/tts');
   Uri get systemTtsCredentialUri =>
       Uri.parse('$_normalizedBase/system/tts/credential');

@@ -4,7 +4,7 @@ import sys
 if getattr(sys, "frozen", False) and any(
     argument in {"-h", "--help"} for argument in sys.argv[1:]
 ):
-    print("Galaxy AI Runtime\nUsage: server_cli_launcher [server=true] [agent=true]")
+    print("Galaxy Runtime\nUsage: Galaxy Runtime [server=true] [agent=true]")
     raise SystemExit(0)
 
 from rich.console import Console
@@ -65,11 +65,11 @@ def mainHandler(arguments : dict[str, bool]):
 
         logger.info("Starting Interactive AI Agent...")
 
-        console.print("[bold green]•[/bold green] Launching Galaxy AI Agent CLI...")
+        console.print("[bold green]•[/bold green] Launching Galaxy CLI...")
 
         cliCommand = [
             (
-                str(getExecutableExtension("galaxy_cli_runtime"))
+                str(getExecutableExtension("Galaxy CLI"))
                 if getattr(sys, "frozen", False)
                 else sys.executable
             ),
@@ -80,7 +80,7 @@ def mainHandler(arguments : dict[str, bool]):
 
             startNewTerminal(
                 commandArguments = cliCommand,
-                windowTitle = "Galaxy AI - Agent"
+                windowTitle = "Galaxy CLI"
             )
 
         except (RuntimeError, OSError) as terminalError:

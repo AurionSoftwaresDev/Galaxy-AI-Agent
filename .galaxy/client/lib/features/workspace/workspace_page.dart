@@ -38,6 +38,8 @@ class WorkspacePage extends StatefulWidget {
   final Future<bool> Function(Map<String, dynamic>) onSaveWeatherLocation;
   final Future<void> Function(String source) onRefreshLogs;
   final Future<bool> Function(String name, String value) onUpdateEnvironment;
+  final Future<String?> Function(String name) onRevealEnvironment;
+  final Future<bool> Function(String name) onRemoveEnvironment;
   final Future<void> Function() onRefreshEnvironment;
   final GalaxyThemeController themeController;
   final AssistantController assistantController;
@@ -70,6 +72,8 @@ class WorkspacePage extends StatefulWidget {
     required this.onSaveWeatherLocation,
     required this.onRefreshLogs,
     required this.onUpdateEnvironment,
+    required this.onRevealEnvironment,
+    required this.onRemoveEnvironment,
     required this.onRefreshEnvironment,
     required this.themeController,
     required this.assistantController,
@@ -84,6 +88,9 @@ class _WorkspacePageState extends State<WorkspacePage> {
   bool _autoScrollLogs = true;
   bool _initialLogPositionSet = false;
   String _logSource = 'agent';
+  final Map<String, String> _revealedEnvironmentValues = {};
+  final Set<String> _environmentBusy = {};
+  final Set<String> _hoveredEnvironmentActions = {};
 
   @override
   void dispose() {
@@ -835,6 +842,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
   }
 
   Widget _environmentPanel() {
+    final palette = Theme.of(context).extension<GalaxyPalette>()!;
     final groups = widget.environmentStatus?['groups'] as List? ?? const [];
     final configured = groups.fold<int>(0, (sum, group) {
       final items = (group as Map)['items'] as List? ?? const [];
@@ -852,20 +860,53 @@ class _WorkspacePageState extends State<WorkspacePage> {
           children: [
             Expanded(
               child: _sectionTitle(
-                'Environment setup',
-                'Keys are masked; only configured status is shown',
+                'Environment & integrations',
+                'Manage the credentials Galaxy uses to connect your services',
               ),
             ),
             Text(
               '$configured/$total',
-              style: const TextStyle(
-                color: Color(0xFF22D3EE),
+              style: TextStyle(
+                color: palette.accent,
                 fontWeight: FontWeight.w700,
               ),
             ),
           ],
         ),
         const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+          decoration: BoxDecoration(
+            color: palette.panel.withValues(alpha: .84),
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: palette.border.withValues(alpha: .9)),
+            boxShadow: [
+              BoxShadow(
+                color: palette.accent.withValues(alpha: .06),
+                blurRadius: 20,
+                offset: const Offset(0, 7),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.shield_rounded, size: 17, color: palette.accent),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  'Credentials stay private',
+                  style: TextStyle(color: palette.textPrimary, fontSize: 11, fontWeight: FontWeight.w600),
+                ),
+              ),
+              Text(
+                '$configured configured',
+                style: TextStyle(color: palette.textSecondary, fontSize: 10, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
         if (groups.isEmpty)
           Container(
             padding: const EdgeInsets.all(14),
@@ -898,24 +939,66 @@ class _WorkspacePageState extends State<WorkspacePage> {
         for (final group in groups)
           Container(
             margin: const EdgeInsets.only(bottom: 9),
-            padding: const EdgeInsets.all(13),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xB3121A29),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFF233047)),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  palette.panel.withValues(alpha: .96),
+                  palette.surface.withValues(alpha: .92),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: palette.border.withValues(alpha: .92)),
+              boxShadow: [
+                BoxShadow(
+                  color: palette.accent.withValues(alpha: .055),
+                  blurRadius: 22,
+                  offset: const Offset(0, 8),
+                ),
+                const BoxShadow(
+                  color: Color(0x25000000),
+                  blurRadius: 8,
+                  offset: Offset(0, 3),
+                ),
+              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${(group as Map)['name']}',
-                  style: const TextStyle(
-                    color: Color(0xFFE2E8F0),
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
-                  ),
+                Row(
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: palette.accent.withValues(alpha: .12),
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: palette.accent.withValues(alpha: .28)),
+                      ),
+                      child: Icon(
+                        _environmentGroupIcon('${(group as Map)['name']}'),
+                        size: 16,
+                        color: palette.accent,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '${group['name']}',
+                        style: TextStyle(color: palette.textPrimary, fontWeight: FontWeight.w700, fontSize: 12),
+                      ),
+                    ),
+                    Text(
+                      '${(group['items'] as List? ?? const []).where((item) => (item as Map)['configured'] == true).length}/${(group['items'] as List? ?? const []).length}',
+                      style: TextStyle(color: palette.textSecondary, fontSize: 10, fontWeight: FontWeight.w600),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 9),
+                Divider(height: 1, color: palette.border.withValues(alpha: .76)),
+                const SizedBox(height: 5),
                 for (final item in (group['items'] as List? ?? const []))
                   Builder(
                     builder: (context) {
@@ -942,16 +1025,83 @@ class _WorkspacePageState extends State<WorkspacePage> {
                           ),
                         ],
                       );
-                      final action = TextButton(
-                        onPressed: () => _editEnvironment(item),
-                        child: Text(
-                          item['configured'] == true ? 'Replace' : 'Set',
-                        ),
+                      final name = '${item['name']}';
+                      final configured = item['configured'] == true;
+                      final revealed = _revealedEnvironmentValues.containsKey(
+                        name,
                       );
-                      return Row(
+                      return Column(
                         children: [
-                          Expanded(child: indicator),
-                          action,
+                          Row(
+                            children: [
+                              Expanded(child: indicator),
+                              _environmentAction(
+                                actionKey: '$name:reveal',
+                                tooltip: configured
+                                    ? (revealed ? 'Hide value' : 'Show value')
+                                    : 'Not set',
+                                onPressed: !configured ||
+                                        _environmentBusy.contains(name)
+                                    ? null
+                                    : () => _toggleEnvironmentReveal(name),
+                                palette: palette,
+                                icon: Icon(
+                                  revealed
+                                      ? Icons.visibility_off_rounded
+                                      : Icons.visibility_rounded,
+                                  size: 17,
+                                ),
+                              ),
+                              _environmentAction(
+                                actionKey: '$name:edit',
+                                tooltip: configured
+                                    ? 'Replace value'
+                                    : 'Set value',
+                                onPressed: () => _editEnvironment(item),
+                                palette: palette,
+                                icon: Icon(
+                                  configured
+                                      ? Icons.edit_rounded
+                                      : Icons.add_rounded,
+                                  size: 17,
+                                ),
+                              ),
+                              if (configured)
+                                _environmentAction(
+                                  actionKey: '$name:remove',
+                                  tooltip: 'Remove value',
+                                  onPressed: _environmentBusy.contains(name)
+                                      ? null
+                                      : () => _removeEnvironment(name),
+                                  palette: palette,
+                                  icon: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 17,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          if (revealed)
+                            Container(
+                              width: double.infinity,
+                              margin: const EdgeInsets.only(top: 3, bottom: 7),
+                              padding: const EdgeInsets.all(9),
+                              decoration: BoxDecoration(
+                                color: palette.background.withValues(alpha: .82),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: palette.accent.withValues(alpha: .2),
+                                ),
+                              ),
+                              child: SelectableText(
+                                _revealedEnvironmentValues[name] ?? '',
+                                style: TextStyle(
+                                  color: palette.accent,
+                                  fontFamily: 'monospace',
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ),
                         ],
                       );
                     },
@@ -960,11 +1110,145 @@ class _WorkspacePageState extends State<WorkspacePage> {
             ),
           ),
         if (widget.environmentStatus?['restart_required_after_update'] == true)
-          const Text(
+          Text(
             'Updated settings may need a backend restart before connected tools use them.',
-            style: TextStyle(color: Color(0xFF8492A8), fontSize: 11),
+            style: TextStyle(color: palette.textSecondary, fontSize: 11),
           ),
       ],
+    );
+  }
+
+  Widget _environmentAction({
+    required String actionKey,
+    required String tooltip,
+    required VoidCallback? onPressed,
+    required GalaxyPalette palette,
+    required Widget icon,
+  }) {
+    final hovered = _hoveredEnvironmentActions.contains(actionKey) &&
+        onPressed != null;
+    return MouseRegion(
+      cursor: onPressed == null
+          ? SystemMouseCursors.basic
+          : SystemMouseCursors.click,
+      onEnter: onPressed == null
+          ? null
+          : (_) => setState(() => _hoveredEnvironmentActions.add(actionKey)),
+      onExit: (_) => setState(() => _hoveredEnvironmentActions.remove(actionKey)),
+      child: Tooltip(
+        message: tooltip,
+        child: AnimatedScale(
+          scale: hovered ? 1.08 : 1,
+          duration: const Duration(milliseconds: 150),
+          curve: Curves.easeOutCubic,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onPressed,
+              borderRadius: BorderRadius.circular(10),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                curve: Curves.easeOutCubic,
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: hovered
+                      ? palette.accent.withValues(alpha: .14)
+                      : palette.surface.withValues(alpha: .56),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: hovered
+                        ? palette.accent.withValues(alpha: .78)
+                        : palette.border.withValues(alpha: .72),
+                    width: hovered ? 1.2 : .8,
+                  ),
+                  boxShadow: hovered
+                      ? [
+                          BoxShadow(
+                            color: palette.accent.withValues(alpha: .24),
+                            blurRadius: 12,
+                            spreadRadius: 1,
+                          ),
+                        ]
+                      : const [],
+                ),
+                child: Center(
+                  child: IconTheme(
+                    data: IconThemeData(
+                      color: onPressed == null
+                          ? palette.textSecondary.withValues(alpha: .42)
+                          : hovered
+                              ? palette.accent
+                              : palette.textSecondary,
+                    ),
+                    child: icon,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  IconData _environmentGroupIcon(String name) {
+    final value = name.toLowerCase();
+    if (value.contains('provider')) return Icons.auto_awesome_rounded;
+    if (value.contains('email')) return Icons.mark_email_read_rounded;
+    if (value.contains('calendar')) return Icons.calendar_month_rounded;
+    if (value.contains('weather') || value.contains('travel')) return Icons.route_rounded;
+    if (value.contains('voice') || value.contains('tts')) return Icons.graphic_eq_rounded;
+    if (value.contains('mcp')) return Icons.hub_rounded;
+    return Icons.key_rounded;
+  }
+
+  Future<void> _toggleEnvironmentReveal(String name) async {
+    if (_revealedEnvironmentValues.containsKey(name)) {
+      setState(() => _revealedEnvironmentValues.remove(name));
+      return;
+    }
+    setState(() => _environmentBusy.add(name));
+    final value = await widget.onRevealEnvironment(name);
+    if (!mounted) return;
+    setState(() {
+      _environmentBusy.remove(name);
+      if (value != null) _revealedEnvironmentValues[name] = value;
+    });
+  }
+
+  Future<void> _removeEnvironment(String name) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Remove $name?'),
+        content: const Text(
+          'This clears the saved value from the backend environment file.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _environmentBusy.add(name));
+    final removed = await widget.onRemoveEnvironment(name);
+    if (!mounted) return;
+    setState(() {
+      _environmentBusy.remove(name);
+      _revealedEnvironmentValues.remove(name);
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(removed ? '$name removed.' : 'Could not remove $name.'),
+      ),
     );
   }
 

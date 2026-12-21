@@ -6,18 +6,18 @@ Galaxy AI Agent includes a terminal-based interactive agent runtime powered by `
 
 ---
 
-## 1. Startup Arguments (`startGalaxy.py` / `server_cli_launcher`)
+## 1. Startup Arguments (`startGalaxy.py` / `Galaxy Runtime`)
 
-The packaged supervisor and the source supervisor accept the same `key=value` options. The packaged command is `build/server/server_cli_launcher[.exe]`; the source command is `python startGalaxy.py` from `.galaxy/server`:
+The packaged supervisor is named `Galaxy Runtime`; its server and terminal child processes are named `Galaxy Server` and `Galaxy CLI`. The packaged command is `build/server/"Galaxy Runtime"` (or `"build\\server\\Galaxy Runtime.exe"` on Windows). The source command is `python startGalaxy.py` from `.galaxy/server`.
 
 If the runtime was built with the C++ builder's `--output` option, replace `build/server/` in the packaged command examples below with the chosen destination folder.
 
 ```bash
 # Linux/macOS launcher:
-./build/server/server_cli_launcher [OPTIONS]
+./build/server/"Galaxy Runtime" [OPTIONS]
 
 # Windows launcher:
-build\server\server_cli_launcher.exe [OPTIONS]
+"build\server\Galaxy Runtime.exe" [OPTIONS]
 
 # Or directly from the backend folder:
 python startGalaxy.py [OPTIONS]
@@ -27,12 +27,12 @@ python startGalaxy.py [OPTIONS]
 
 | Command | Effect |
 |---|---|
-| `build/server/server_cli_launcher[.exe]` (or `python startGalaxy.py`) | Starts **both** the FastAPI server (background) and the interactive terminal agent. |
-| `build/server/server_cli_launcher[.exe] server=true` | Starts only the background FastAPI server. |
-| `build/server/server_cli_launcher[.exe] agent=true` | Starts only the interactive terminal agent. |
-| `build/server/server_cli_launcher[.exe] server=true agent=false` | Starts only the server; omits the agent terminal. |
-| `build/server/server_cli_launcher[.exe] server=false agent=true` | Starts only the agent; omits starting the server. |
-| `build/server/server_cli_launcher[.exe] -h` or `--help` | Prints the launcher help menu and exits immediately. |
+| `build/server/Galaxy Runtime[.exe]` (or `python startGalaxy.py`) | Starts **both** the FastAPI server (background) and the interactive terminal agent. |
+| `build/server/Galaxy Runtime[.exe] server=true` | Starts only the background FastAPI server. |
+| `build/server/Galaxy Runtime[.exe] agent=true` | Starts only the interactive terminal agent. |
+| `build/server/Galaxy Runtime[.exe] server=true agent=false` | Starts only the server; omits the agent terminal. |
+| `build/server/Galaxy Runtime[.exe] server=false agent=true` | Starts only the agent; omits starting the server. |
+| `build/server/Galaxy Runtime[.exe] -h` or `--help` | Prints the launcher help menu and exits immediately. |
 
 At startup, the launcher checks the local MapLibre JavaScript and stylesheet files. Missing or incomplete files are downloaded with a live CLI progress display; startup continues if the network download fails, and the map reports that its assets are unavailable.
 
@@ -58,19 +58,20 @@ When launched with `agent=true` (or directly via `python main.py`):
 
 ---
 
-## 3. Built-in Slash Commands (15 Commands)
+## 3. Built-in Slash Commands (16 Commands)
 
 The agent parses slash commands entered at the `User : ` prompt via `source/terminal/cli/commandRegistry.py`:
 
 | Slash Command | Handler | Description |
 |---|---|---|
-| `/help` | `commands.help` | Lists all available slash commands and usage help. |
+| `/help` | `commands.help` | Lists the current slash command reference, syntax, categories, and keyboard shortcuts. |
 | `/status` | `commands.status` | Displays the current runtime health and operational status. |
 | `/tools` | `commands.tools` | Renders an animated live table of all 46 active agent tools. |
-| `/version` | `commands.version` | Displays the release version (**v1.3**), maintainer (**Aurion-Dev**), active provider, active model, and tool count. |
+| `/version` | `commands.version` | Displays the current release version, maintainer (**Aurion-Dev**), active provider, active model, tool count, Python version, platform, and server endpoint. |
 | `/exit` | `commands.exit` | Gracefully closes the interactive agent session. |
 | `/clear` | `commands.clear` | Clears the terminal screen buffer. |
 | `/providers` | `commands.provider` | Displays configured and account-discovered providers/models, plus the active provider and model. |
+| `/env-keys` | `commands.environmentKeys` | Shows configured status for allowlisted environment settings. Use `--show` to reveal values in the terminal, `set KEY VALUE` to save one, or `remove KEY` to delete one. Aliases: `/env-key`, `/keys`. |
 | `/change-model` | `commands.changeModel` | Opens an interactive dialog to select and hot-swap active LLM provider and model. |
 | `/model` | `commands.changeModel` | Alias for `/change-model`. |
 | `/start-server` | `commands.startServer` | Spawns or restarts the background FastAPI Uvicorn server. |

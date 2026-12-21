@@ -13,6 +13,7 @@ PACKAGING_ROOT = Path(
 ).resolve().parent
 BACKEND_ROOT = PACKAGING_ROOT.parent
 PROJECT_ROOT = PACKAGING_ROOT.parents[2]
+RUNTIME_ICON_ICO = BACKEND_ROOT / "source" / "assets" / "app_icon.ico"
 OUTPUT_DIRECTORY = Path(
     os.environ.get(
         "GALAXY_SERVER_PACKAGE_OUTPUT",
@@ -90,7 +91,8 @@ build_exe_options = {
 }
 
 setup(
-    name = "Galaxy AI Runtime",
+    name = "Galaxy AI Agent",
+    description = "Galaxy AI Agent",
     version = "1.0.0",
     options = {
         "build_exe" : build_exe_options,
@@ -100,22 +102,25 @@ setup(
             script = str(
                 BACKEND_ROOT / "startGalaxy.py",
             ),
-            target_name = "server_cli_launcher",
+            target_name = "Galaxy Runtime",
             base = "console",
+            icon = str(RUNTIME_ICON_ICO) if sys.platform == "win32" else None,
         ),
         Executable(
             script = str(
                 PACKAGING_ROOT / "serverRuntime.py",
             ),
-            target_name = "galaxy_server_runtime",
+            target_name = "Galaxy Server",
             base = "console",
+            icon = str(RUNTIME_ICON_ICO) if sys.platform == "win32" else None,
         ),
         Executable(
             script = str(
                 PACKAGING_ROOT / "cliRuntime.py",
             ),
-            target_name = "galaxy_cli_runtime",
+            target_name = "Galaxy CLI",
             base = "console",
+            icon = str(RUNTIME_ICON_ICO) if sys.platform == "win32" else None,
         ),
     ],
 )

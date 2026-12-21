@@ -11,6 +11,8 @@ playbackStopEvent   : threading.Event = threading.Event()
 _lock               : threading.Lock  = threading.Lock()
 _isRecording        : bool            = False
 _isSpeaking         : bool            = False
+_playbackAmplitude  : float           = 0.0
+_playbackSpectrum   : tuple[float, ...] = ()
 
 
 def setRecording(value : bool) -> None:
@@ -25,10 +27,40 @@ def setRecording(value : bool) -> None:
 def setSpeaking(value : bool) -> None:
 
     global _isSpeaking
+    global _playbackAmplitude
+    global _playbackSpectrum
 
     with _lock:
 
         _isSpeaking = value
+        if not value:
+
+            _playbackAmplitude = 0.0
+            _playbackSpectrum = ()
+
+
+def setPlaybackMetrics(amplitude : float, spectrum : tuple[float, ...]) -> None:
+
+    global _playbackAmplitude
+    global _playbackSpectrum
+
+    with _lock:
+
+        _playbackAmplitude = max(0.0, min(float(amplitude), 1.0))
+        _playbackSpectrum = tuple(
+            max(0.0, min(float(value), 1.0)) for value in spectrum
+        )
+
+
+def getPlaybackMetrics() -> dict[str, object]:
+
+    with _lock:
+
+        return {
+            "speaking" : _isSpeaking,
+            "amplitude" : _playbackAmplitude,
+            "spectrum" : list(_playbackSpectrum),
+        }
 
 
 def isRecording() -> bool:

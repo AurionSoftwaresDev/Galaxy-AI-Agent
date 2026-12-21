@@ -49,9 +49,26 @@ def _audioPlay(
 
                     break
 
-                stream.write(
-                    samples[offset:offset + 1024],
+                frame = samples[offset:offset + 1024]
+                monoFrame = frame if frame.ndim == 1 else numpy.mean(frame, axis = 1)
+                rms = float(numpy.sqrt(numpy.mean(numpy.square(monoFrame))))
+                frequencies = numpy.abs(numpy.fft.rfft(monoFrame))[1:]
+                bands = numpy.array_split(frequencies, 32)
+                bandLevels = numpy.asarray(
+                    [float(numpy.mean(band)) if band.size else 0.0 for band in bands],
+                    dtype = numpy.float32,
                 )
+                peak = float(bandLevels.max()) if bandLevels.size else 0.0
+                spectrum = (
+                    tuple(float(value / peak) for value in bandLevels)
+                    if peak > 0
+                    else ()
+                )
+                speechState.setPlaybackMetrics(
+                    min(1.0, rms * 4.0),
+                    spectrum,
+                )
+                stream.write(frame)
 
         return True
 

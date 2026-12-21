@@ -1,173 +1,199 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../models/assistant_state.dart';
 
-/// Dynamic multi-harmonic waveform visualizer synchronized with voice/audio amplitude.
-class WaveformVisualizer extends StatefulWidget {
-    final AssistantState state;
-    final double amplitude;
-    final bool isMuted;
-    final double width;
-    final double height;
+/// Shows the recent measured audio-level envelope and optional PCM spectrum.
+class WaveformVisualizer extends StatelessWidget {
+  final AssistantState state;
+  final double amplitude;
+  final List<double> spectrum;
+  final List<double> amplitudeHistory;
+  final bool isMuted;
+  final double width;
+  final double height;
 
-    const WaveformVisualizer({
-        super.key,
-        required this.state,
-        required this.amplitude,
-        required this.isMuted,
-        this.width = 340,
-        this.height = 56,
-    });
+  const WaveformVisualizer({
+    super.key,
+    required this.state,
+    required this.amplitude,
+    this.spectrum = const [],
+    this.amplitudeHistory = const [],
+    required this.isMuted,
+    this.width = 340,
+    this.height = 56,
+  });
 
-    @override
-    State<WaveformVisualizer> createState() => _WaveformVisualizerState();
+  Color _color() => switch (state) {
+    AssistantState.recognizing => const Color(0xFFFFD36B),
+    AssistantState.thinking => const Color(0xFFA39BFF),
+    AssistantState.error => const Color(0xFFFF7187),
+    AssistantState.connecting => const Color(0xFF8EDBFF),
+    AssistantState.disconnected ||
+    AssistantState.paused => const Color(0xFF526985),
+    AssistantState.listening ||
+    AssistantState.speaking => const Color(0xFF59DEFF),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final active =
+        !isMuted &&
+        state != AssistantState.paused &&
+        state != AssistantState.disconnected &&
+        state != AssistantState.error;
+    return SizedBox(
+      width: width,
+      height: height,
+      child: CustomPaint(
+        painter: _AudioEnvelopePainter(
+          amplitude: active ? amplitude : 0,
+          spectrum: spectrum,
+          amplitudeHistory: amplitudeHistory,
+          color: _color(),
+          active: active,
+        ),
+      ),
+    );
+  }
 }
 
-class _WaveformVisualizerState extends State<WaveformVisualizer>
-    with SingleTickerProviderStateMixin {
-    late final AnimationController _waveController;
+class _AudioEnvelopePainter extends CustomPainter {
+  final double amplitude;
+  final List<double> spectrum;
+  final List<double> amplitudeHistory;
+  final Color color;
+  final bool active;
 
-    @override
-    void initState() {
-        super.initState();
-        _waveController = AnimationController(
-            vsync: this,
-            duration: const Duration(milliseconds: 2000),
-        )..repeat();
-    }
+  const _AudioEnvelopePainter({
+    required this.amplitude,
+    required this.spectrum,
+    required this.amplitudeHistory,
+    required this.color,
+    required this.active,
+  });
 
-    @override
-    void dispose() {
-        _waveController.dispose();
-        super.dispose();
-    }
+  double _historyAt(double position) {
+    if (amplitudeHistory.isEmpty) return amplitude;
+    final index = (position * (amplitudeHistory.length - 1))
+        .round()
+        .clamp(0, amplitudeHistory.length - 1)
+        .toInt();
+    return amplitudeHistory[index].clamp(0.0, 1.0).toDouble();
+  }
 
-    Color _waveColor() {
-        if (widget.isMuted || widget.state == AssistantState.disconnected) {
-            return const Color(0xFF475569);
-        }
-        switch (widget.state) {
-            case AssistantState.paused:
-                return const Color(0xFF475569);
-            case AssistantState.listening:
-                return const Color(0xFF06B6D4);
-            case AssistantState.recognizing:
-                return const Color(0xFFFBBF24);
-            case AssistantState.thinking:
-                return const Color(0xFF818CF8);
-            case AssistantState.speaking:
-                return const Color(0xFF22D3EE);
-            case AssistantState.connecting:
-                return const Color(0xFF38BDF8);
-            case AssistantState.error:
-                return const Color(0xFFF43F5E);
-            case AssistantState.disconnected:
-                return const Color(0xFF475569);
-        }
-    }
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final centerY = size.height / 2;
+    final bounds = Offset.zero & size;
+    final capsule = RRect.fromRectAndRadius(
+      bounds.deflate(1),
+      Radius.circular(size.height / 2),
+    );
+    canvas.drawRRect(
+      capsule,
+      Paint()..color = color.withValues(alpha: active ? 0.035 : 0.018),
+    );
+    canvas.drawRRect(
+      capsule,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = color.withValues(alpha: active ? 0.13 : 0.055),
+    );
 
-    @override
-    Widget build(BuildContext context) {
-        final color = _waveColor();
-        final isActive = (widget.state == AssistantState.listening && !widget.isMuted) ||
-            widget.state == AssistantState.speaking ||
-            widget.state == AssistantState.thinking ||
-            widget.state == AssistantState.recognizing;
-
-        return SizedBox(
-            width: widget.width,
-            height: widget.height,
-            child: AnimatedBuilder(
-                animation: _waveController,
-                builder: (context, _) {
-                    return CustomPaint(
-                        painter: _WaveformPainter(
-                            phase: _waveController.value * math.pi * 2,
-                            amplitude: isActive ? widget.amplitude : 0.02,
-                            primaryColor: color,
-                            isSpeaking: widget.state == AssistantState.speaking,
-                            isInactive: !isActive,
-                        ),
-                    );
-                },
+    final backgroundGlow = Paint()
+      ..shader =
+          RadialGradient(
+            colors: [
+              color.withValues(alpha: active ? 0.105 : 0.02),
+              color.withValues(alpha: 0),
+            ],
+          ).createShader(
+            Rect.fromCenter(
+              center: Offset(size.width / 2, centerY),
+              width: size.width * 0.8,
+              height: size.height * 1.6,
             ),
-        );
-    }
-}
+          );
+    canvas.drawRect(bounds, backgroundGlow);
 
-class _WaveformPainter extends CustomPainter {
-    final double phase;
-    final double amplitude;
-    final Color primaryColor;
-    final bool isSpeaking;
-    final bool isInactive;
+    final sidePadding = size.width * 0.07;
+    final count = amplitudeHistory.isEmpty
+        ? 48
+        : math.min(64, amplitudeHistory.length * 2);
+    final step = (size.width - sidePadding * 2) / (count - 1);
+    final halo = Paint()
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = math.max(3.0, size.width / 150).toDouble();
+    final signal = Paint()
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = math.max(1.35, size.width / 240).toDouble();
+    final upperTrace = Path();
+    final lowerTrace = Path();
 
-    const _WaveformPainter({
-        required this.phase,
-        required this.amplitude,
-        required this.primaryColor,
-        required this.isSpeaking,
-        required this.isInactive,
-    });
+    for (var index = 0; index < count; index++) {
+      final xRatio = index / (count - 1);
+      final historyLevel = _historyAt(xRatio);
+      final spectrumLevel = spectrum.isEmpty
+          ? 1.0
+          : spectrum[(index * spectrum.length ~/ count)
+                    .clamp(0, spectrum.length - 1)
+                    .toInt()]
+                .clamp(0.0, 1.0)
+                .toDouble();
+      final edgeFade = 0.52 + 0.48 * math.sin(math.pi * xRatio);
+      final energy = active ? historyLevel * spectrumLevel : 0.012;
+      final halfHeight = (1.1 + energy * size.height * 0.39 * edgeFade)
+          .clamp(1.1, size.height * 0.43)
+          .toDouble();
+      final x = sidePadding + index * step;
+      final top = Offset(x, centerY - halfHeight);
+      final bottom = Offset(x, centerY + halfHeight);
+      if (index == 0) {
+        upperTrace.moveTo(top.dx, top.dy);
+        lowerTrace.moveTo(bottom.dx, bottom.dy);
+      } else {
+        upperTrace.lineTo(top.dx, top.dy);
+        lowerTrace.lineTo(bottom.dx, bottom.dy);
+      }
 
-    @override
-    void paint(Canvas canvas, Size size) {
-        final centerY = size.height / 2;
-        const int barCount = 35;
-        final double spacing = size.width / (barCount - 1);
-
-        // Baseline hairline
-        final baselinePaint = Paint()
-            ..color = primaryColor.withValues(alpha: isInactive ? 0.14 : 0.22)
-            ..strokeWidth = 1.0;
-
-        canvas.drawLine(
-            Offset(0, centerY),
-            Offset(size.width, centerY),
-            baselinePaint,
-        );
-
-        // Vertical symmetric harmonic bars with Gaussian window envelope
-        final barPaint = Paint()
-            ..strokeCap = StrokeCap.round
-            ..strokeWidth = 2.4;
-
-        for (int i = 0; i < barCount; i++) {
-            final normalizedX = (i / (barCount - 1)) * 2.0 - 1.0; // [-1, 1]
-            final window = math.exp(-3.2 * normalizedX * normalizedX);
-
-            final waveA = math.sin((i * 0.42) + phase);
-            final waveB = math.cos((i * 0.78) - phase * 1.4);
-            final combined = ((waveA * 0.65 + waveB * 0.35) + 1.0) * 0.5;
-
-            final effectiveAmp = isInactive
-                ? 0.03
-                : (amplitude * (isSpeaking ? 1.25 : 0.95)).clamp(0.06, 1.0);
-
-            final halfHeight = (2.0 + combined * effectiveAmp * window * (size.height * 0.46))
-                .clamp(1.5, size.height * 0.48);
-
-            final alpha = isInactive
-                ? 0.22
-                : (0.30 + window * 0.65).clamp(0.25, 0.95);
-
-            barPaint.color = primaryColor.withValues(alpha: alpha);
-
-            final x = i * spacing;
-            canvas.drawLine(
-                Offset(x, centerY - halfHeight),
-                Offset(x, centerY + halfHeight),
-                barPaint,
-            );
-        }
+      halo.color = color.withValues(
+        alpha: active ? 0.105 + energy * 0.13 : 0.025,
+      );
+      signal.color = Color.lerp(
+        color.withValues(alpha: active ? 0.29 : 0.1),
+        Colors.white.withValues(alpha: 0.92),
+        (energy * 0.58).clamp(0.0, 0.58).toDouble(),
+      )!;
+      canvas.drawLine(top, bottom, halo);
+      canvas.drawLine(top, bottom, signal);
     }
 
-    @override
-    bool shouldRepaint(covariant _WaveformPainter oldDelegate) {
-        return oldDelegate.phase != phase ||
-            oldDelegate.amplitude != amplitude ||
-            oldDelegate.primaryColor != primaryColor ||
-            oldDelegate.isInactive != isInactive;
-    }
+    final tracePaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8
+      ..strokeCap = StrokeCap.round
+      ..shader = LinearGradient(
+        colors: [
+          color.withValues(alpha: 0),
+          color.withValues(alpha: active ? 0.48 : 0.12),
+          Colors.white.withValues(alpha: active ? 0.62 : 0.14),
+          color.withValues(alpha: active ? 0.48 : 0.12),
+          color.withValues(alpha: 0),
+        ],
+      ).createShader(bounds);
+    canvas.drawPath(upperTrace, tracePaint);
+    canvas.drawPath(lowerTrace, tracePaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _AudioEnvelopePainter oldDelegate) =>
+      oldDelegate.amplitude != amplitude ||
+      !identical(oldDelegate.spectrum, spectrum) ||
+      !identical(oldDelegate.amplitudeHistory, amplitudeHistory) ||
+      oldDelegate.color != color ||
+      oldDelegate.active != active;
 }

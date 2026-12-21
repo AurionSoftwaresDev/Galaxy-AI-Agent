@@ -143,7 +143,7 @@ def startServer():
         popenKwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
 
     serverCommand = (
-        [str(getExecutableExtension("galaxy_server_runtime"))]
+        [str(getExecutableExtension("Galaxy Server"))]
         if getattr(sys, "frozen", False)
         else [
             sys.executable,

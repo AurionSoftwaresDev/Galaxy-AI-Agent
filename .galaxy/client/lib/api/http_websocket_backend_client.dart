@@ -83,7 +83,7 @@ class HttpWebSocketBackendClient
     _emitConnectionStatus(ConnectionStatus.connecting);
 
     try {
-      // 1. Verify FastAPI server health via `GET /health`
+      // 1. Verify Galaxy server health via `GET /health`
       final response = await _httpClient
           .get(_config.healthUri)
           .timeout(_config.connectionTimeout);
@@ -541,6 +541,44 @@ class HttpWebSocketBackendClient
   }
 
   @override
+  Future<String?> revealEnvironmentValue(String name) async {
+    if (_isDisposed) return null;
+    try {
+      final response = await _httpClient
+          .post(
+            _config.systemEnvironmentRevealUri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({'name': name}),
+          )
+          .timeout(_config.requestTimeout);
+      if (response.statusCode != 200) return null;
+      final decoded = jsonDecode(response.body);
+      return decoded is Map<String, dynamic>
+          ? decoded['value'] as String?
+          : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<bool> removeEnvironmentValue(String name) async {
+    if (_isDisposed) return false;
+    try {
+      final response = await _httpClient
+          .post(
+            _config.systemEnvironmentRemoveUri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({'name': name}),
+          )
+          .timeout(_config.requestTimeout);
+      return response.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
   Future<Map<String, dynamic>?> transcribeSpeechAudio(
     List<int> wavBytes, {
     required String language,
@@ -622,6 +660,21 @@ class HttpWebSocketBackendClient
       _emitSpeechRequestError('Could not play the spoken agent response.');
     }
     return null;
+  }
+
+  @override
+  Future<Map<String, dynamic>?> fetchSpeechPlaybackActivity() async {
+    if (_isDisposed) return null;
+    try {
+      final response = await _httpClient
+          .get(_config.systemSpeechActivityUri)
+          .timeout(const Duration(milliseconds: 700));
+      if (response.statusCode != 200) return null;
+      final decoded = jsonDecode(response.body);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   @override

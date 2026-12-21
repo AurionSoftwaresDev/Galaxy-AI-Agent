@@ -45,5 +45,5 @@ GALAXY_SERVER_PACKAGE_OUTPUT="$STAGING_OUTPUT" \
     || error_exit "Package built but could not be published. Close Galaxy if it is running and retry."
 
 printf '\n[OK] Standalone runtime published in %s; source .env and runtime data were not copied.\n' "$FINAL_OUTPUT"
-printf 'Executables: server_cli_launcher, galaxy_server_runtime, galaxy_cli_runtime\n'
-printf 'Run: build/server/server_cli_launcher server=true agent=false\n'
+printf 'Executables: "Galaxy Runtime", "Galaxy Server", "Galaxy CLI"\n'
+printf 'Run: "build/server/Galaxy Runtime" server=true agent=false\n'

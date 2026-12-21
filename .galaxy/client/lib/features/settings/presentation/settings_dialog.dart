@@ -115,7 +115,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
         _isStartingServer = false;
         _serverActionFeedback = success
             ? 'Server is running in the background and connected.'
-            : 'Could not start the local server. Check that the runtime is beside the desktop app or set GALAXY_SERVER_RUNTIME_DIR.';
+            : 'Could not start the local server. Put the server runtime in a “server” folder beside the desktop app, then try again.';
       });
     }
   }

@@ -12,6 +12,11 @@ class EnvironmentValueUpdate(BaseModel):
     value : str = Field(max_length = 4096)
 
 
+class EnvironmentValueRequest(BaseModel):
+
+    name : str = Field(min_length = 1, max_length = 80, pattern = r"^[A-Z][A-Z0-9_]*$")
+
+
 class MCPDiscoveryRequest(BaseModel):
 
     server_name : str = Field(min_length = 1, max_length = 80, pattern = r"^[A-Za-z0-9_-]+$")

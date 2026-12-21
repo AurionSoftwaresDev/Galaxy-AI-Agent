@@ -90,11 +90,11 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.aurion_products" "\0"
-            VALUE "FileDescription", "Frontend desktop application for the Galaxy AI voice assistant." "\0"
+            VALUE "FileDescription", "Galaxy AI Agent" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "galaxy" "\0"
+            VALUE "InternalName", "Galaxy_AI_Agent" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.aurion_products. All rights reserved." "\0"
-            VALUE "OriginalFilename", "GalaxyAI-Agent.exe" "\0"
+            VALUE "OriginalFilename", "Galaxy_AI_Agent.exe" "\0"
             VALUE "ProductName", "Galaxy AI Agent" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
