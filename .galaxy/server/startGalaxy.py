@@ -37,17 +37,23 @@ def mainHandler(arguments : dict[str, bool]):
                 "MapLibre assets are unavailable. The map window may not load until they can be downloaded."
             )
 
-    logger.info("Initializing Agent Memory...")
+    # The interactive agent runs in its own process and initializes both stores
+    # in mainAgentHandler(). Initialize them here only for server-only startup,
+    # otherwise the launcher and CLI child emit duplicate startup logs and
+    # validate the same databases twice.
+    if not arguments["agent"]:
 
-    initializeAgentMemory()
+        logger.info("Initializing Agent Memory...")
 
-    logger.info("Memory Initialized Successfully")
+        initializeAgentMemory()
 
-    logger.info("Chat Memory Initializing...")
+        logger.info("Memory Initialized Successfully")
 
-    initializeChatAgentMemory()
+        logger.info("Chat Memory Initializing...")
 
-    logger.info("Chat Memory Initlized")
+        initializeChatAgentMemory()
+
+        logger.info("Chat Memory Initialized")
 
     if arguments["server"]:
 

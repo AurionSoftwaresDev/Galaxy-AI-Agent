@@ -1,86 +1,72 @@
 import os
+import signal
+import time
 
 import psutil
-from fastapi import Response, status
+from fastapi import BackgroundTasks, Response, status
 
-from source.config.configs import getAgentServerRunningPort
-from source.utils.helper import findServerPID
 from source.utils.logger import logger
 
 
-def terminateServer(response : Response) -> None:
+def _terminateCurrentServer(
+    serverPID : int,
+) -> None:
 
-    serverPID : int = findServerPID()
+    # Let FastAPI finish the response before signalling the process that serves it.
+    time.sleep(
+        0.35,
+    )
 
-    serverPort : int = getAgentServerRunningPort()
+    try:
 
-    serverPort = serverPort if serverPort and serverPort != -1 else 8000
+        os.kill(
+            serverPID,
+            signal.SIGTERM,
+        )
 
-    response.status_code = status.HTTP_204_NO_CONTENT
-
-    if serverPID and serverPID != -1:
-
-        try:
-
-            if psutil.pid_exists(pid = serverPID):
-
-                serverProcess = psutil.Process(pid = serverPID)
-
-                if "python" in serverProcess.name().lower() or "uvicorn" in serverProcess.name().lower():
-
-                    serverProcess.terminate()
-
-        except (
-            psutil.AccessDenied,
-            psutil.ProcessLookupError,
-            psutil.RuntimeError,
-            KeyboardInterrupt
-        ):
-
-            logger.exception("Failed To Terminate Agent Server(It-Self)")
-
-            logger.exception("Try Again To Terminating Using PORT PID Process Already Failed")
-
-    else:
-
-        logger.exception("PID Was Wrong!")
-
-    logger.info("Killing Server In Hardcore Mode All Process Killing...")
-
-    for serverProcess in psutil.process_iter(attrs = ["name", "pid"]):
+    except (
+        OSError, 
+        ProcessLookupError
+    ):
 
         try:
 
-            for serverConnection in serverProcess.net_connections():
+            psutil.Process(
+                pid = serverPID,
+            ).terminate()
 
-                if serverConnection.laddr.port == serverPort:
-
-                    serverProcess.terminate()
-
-        except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
-
-            continue
-
-    logger.exception("Failed To Terminate Server With PORT OR PID")
-
-    logger.exception("Kill All Python Servers!")
-
-    currentPID = os.getpid() 
-    
-    pythonKillCounts = 0
-    
-    for proc in psutil.process_iter(['pid', 'name']):
-
-        try:
-
-            if "python" in proc.info['name'].lower() and proc.info['pid'] != currentPID:
-
-                proc.kill() 
-
-                pythonKillCounts += 1
-
-                logger.info(f"Killed { proc.name() }. Current Kills : { pythonKillCounts }")    
-                
         except (psutil.NoSuchProcess, psutil.AccessDenied):
 
-            continue
+            logger.info(
+                "Galaxy server process %s was already stopped.",
+                serverPID,
+            )
+
+
+def terminateServer(
+    response : Response,
+    background_tasks : BackgroundTasks,
+) -> dict[
+    str,
+    int | bool | str
+]:
+
+    serverPID = os.getpid()
+    
+    response.status_code = status.HTTP_202_ACCEPTED
+    
+    background_tasks.add_task(
+        _terminateCurrentServer,
+        serverPID,
+    )
+
+    logger.info(
+        "Scheduled Galaxy server shutdown for PID %s.",
+        serverPID,
+    )
+
+    return {
+        "success" : True,
+        "pid" : serverPID,
+        "message" : "Server shutdown requested.",
+    }

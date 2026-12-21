@@ -244,8 +244,7 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
       ...fetchedModels.keys,
     }.toList();
     final models = <String, List<String>>{
-      for (final entry in fetchedModels.entries)
-        entry.key: [...entry.value],
+      for (final entry in fetchedModels.entries) entry.key: [...entry.value],
     };
 
     // Preserve a previously loaded catalog during a temporary endpoint or
@@ -586,12 +585,34 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
     }
   }
 
+  /// Starts the configured local backend without opening a terminal, then connects.
+  Future<bool> startDesktopServer() async {
+    _activeError = null;
+    _activeTool = null;
+    _chatController.clearStreamingSubtitle();
+    _setAssistantState(AssistantState.connecting);
+
+    final launchReady = await _backendClient.startDesktopServer();
+    if (!launchReady) {
+      _setAssistantState(AssistantState.disconnected);
+      notifyListeners();
+      return false;
+    }
+
+    await _backendClient.connect();
+    final connected = _connectionStatus == ConnectionStatus.connected;
+    if (!connected) _setAssistantState(AssistantState.disconnected);
+    notifyListeners();
+    return connected;
+  }
+
   /// Requests desktop server termination/kill via `POST /server/desktop/disconnect`,
   /// closes local streaming connection, and updates status to offline/disconnected.
   Future<bool> disconnectDesktopServer() async {
     _activeError = null;
     _activeTool = null;
     _chatController.clearStreamingSubtitle();
+    await _voiceService.stopListening();
     _setAssistantState(AssistantState.disconnected);
     final result = await _backendClient.disconnectDesktopServer();
     notifyListeners();

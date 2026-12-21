@@ -45,6 +45,9 @@ abstract class BackendClient {
   /// Calls `PATCH /settings/change-agent-temperature` with `{"temperature": temperature}`.
   Future<bool> changeAgentTemperature(double temperature);
 
+  /// Starts the local packaged/source server in the background and waits for health.
+  Future<bool> startDesktopServer();
+
   /// Calls `POST /server/desktop/disconnect` to kill/terminate the backend server process.
   Future<bool> disconnectDesktopServer();
 

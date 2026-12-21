@@ -65,12 +65,14 @@ class CustomStyle(cst.CSTTransformer):
         super().__init__()
 
         self.depth = 0
-        
+
         self.block = 0
-        
+
         self.annotation = 0
-        
+
         self.fstring = 0
+
+        self.direct_tuples = {}
 
     # ------------------------------------------------------------------
     # Context tracking
@@ -122,7 +124,7 @@ class CustomStyle(cst.CSTTransformer):
         if self._ifexp_ok(
             node,
         ):
-            
+
             self.depth += 1
 
     def leave_IfExp(
@@ -134,17 +136,17 @@ class CustomStyle(cst.CSTTransformer):
         if not self._ifexp_ok(
             original_node,
         ):
-            
+
             return updated_node
 
         self.depth -= 1
-        
+
         level = self.depth
 
         lpar = list(
             updated_node.lpar,
         )
-        
+
         rpar = list(
             updated_node.rpar,
         )
@@ -154,7 +156,7 @@ class CustomStyle(cst.CSTTransformer):
                 level + 1,
             ),
         )
-        
+
         rpar[-1] = rpar[-1].with_changes(
             whitespace_before = self._ws(
                 level,
@@ -209,7 +211,7 @@ class CustomStyle(cst.CSTTransformer):
             left,
             cst.BooleanOperation,
         ) and not left.lpar:
-            
+
             left = self._break_operators(
                 left,
                 level,
@@ -237,7 +239,7 @@ class CustomStyle(cst.CSTTransformer):
         if self._bool_ok(
             node,
         ):
-            
+
             self.depth += 1
 
     def leave_IndentedBlock(
@@ -255,7 +257,7 @@ class CustomStyle(cst.CSTTransformer):
         )
 
         if not body:
-            
+
             return updated_node
 
         for index, statement in enumerate(
@@ -267,7 +269,7 @@ class CustomStyle(cst.CSTTransformer):
             )
 
             if not leading_lines or leading_lines[0].comment is not None:
-                
+
                 leading_lines.insert(
                     0,
                     cst.EmptyLine(),
@@ -299,11 +301,14 @@ class CustomStyle(cst.CSTTransformer):
             leading_lines[0].comment is None and
             not leading_lines[0].whitespace.value
         ):
-            
+
             return node
 
         return node.with_changes(
-            leading_lines = (cst.EmptyLine(), *leading_lines),
+            leading_lines = (
+                cst.EmptyLine(),
+                *leading_lines
+            ),
         )
 
     def leave_If(
@@ -318,7 +323,7 @@ class CustomStyle(cst.CSTTransformer):
             updated_node.orelse,
             (cst.Else, cst.If),
         ):
-            
+
             updated_node = updated_node.with_changes(
                 orelse = self.add_blank_line(
                     updated_node.orelse,
@@ -343,7 +348,7 @@ class CustomStyle(cst.CSTTransformer):
         )
 
         if updated_node.orelse is not None:
-            
+
             updated_node = updated_node.with_changes(
                 orelse = self.add_blank_line(
                     updated_node.orelse,
@@ -351,7 +356,7 @@ class CustomStyle(cst.CSTTransformer):
             )
 
         if updated_node.finalbody is not None:
-            
+
             updated_node = updated_node.with_changes(
                 finalbody = self.add_blank_line(
                     updated_node.finalbody,
@@ -369,11 +374,11 @@ class CustomStyle(cst.CSTTransformer):
         if not self._bool_ok(
             original_node,
         ):
-            
+
             return updated_node
 
         self.depth -= 1
-        
+
         level = self.depth
 
         node = self._break_operators(
@@ -384,7 +389,7 @@ class CustomStyle(cst.CSTTransformer):
         lpar = list(
             node.lpar,
         )
-        
+
         rpar = list(
             node.rpar,
         )
@@ -394,7 +399,7 @@ class CustomStyle(cst.CSTTransformer):
                 level + 1,
             ),
         )
-        
+
         rpar[-1] = rpar[-1].with_changes(
             whitespace_before = self._ws(
                 level,
@@ -423,9 +428,9 @@ class CustomStyle(cst.CSTTransformer):
         """Newline + indentation of `level`. indent=True already adds the block indent."""
 
         indent = INDENT * level
-        
+
         first_line = cst.TrailingWhitespace()
-        
+
         empty_lines = ()
 
         if isinstance(
@@ -434,7 +439,7 @@ class CustomStyle(cst.CSTTransformer):
         ):
 
             first_line = old.first_line
-            
+
             empty_lines = tuple(
                 cst.EmptyLine(
                 indent = True,
@@ -568,7 +573,7 @@ class CustomStyle(cst.CSTTransformer):
             params.posonly_ind,
             cst.ParamSlash,
         ):
-            
+
             items.append(
                 params.posonly_ind,
             )
@@ -581,7 +586,7 @@ class CustomStyle(cst.CSTTransformer):
             params.star_arg,
             (cst.Param, cst.ParamStar),
         ):
-            
+
             items.append(
                 params.star_arg,
             )
@@ -591,7 +596,7 @@ class CustomStyle(cst.CSTTransformer):
         )
 
         if params.star_kwarg is not None:
-            
+
             items.append(
                 params.star_kwarg,
             )
@@ -636,14 +641,45 @@ class CustomStyle(cst.CSTTransformer):
             node.elements,
         )
 
+    @staticmethod
+    def _wide_subscript(
+        node : cst.Subscript,
+    ) -> bool:
+
+        if len(
+            node.slice,
+        ) >= 2:
+            
+            return True
+
+        if len(
+            node.slice,
+        ) == 1:
+
+            inner = node.slice[0].slice
+
+            if isinstance(
+                inner,
+                cst.Index,
+            ) and isinstance(
+                inner.value,
+                cst.Subscript,
+            ):
+                
+                return CustomStyle._wide_subscript(
+                    inner.value,
+                )
+
+        return False
+
     def _subscript_ok(
         self,
         node : cst.Subscript,
     ) -> bool:
 
-        return self.fstring == 0 and self.annotation > 0 and len(
-            node.slice,
-        ) >= 2
+        return self.fstring == 0 and self.annotation > 0 and self._wide_subscript(
+            node,
+        )
 
     def _def_ok(
         self,
@@ -664,132 +700,132 @@ class CustomStyle(cst.CSTTransformer):
         self,
         node : cst.Call,
     ) -> None:
-        
+
         if self._call_ok(
             node,
         ):
-            
+
             self.depth += 1
 
     def leave_Call_args(
         self,
         node : cst.Call,
     ) -> None:
-        
+
         if self._call_ok(
             node,
         ):
-            
+
             self.depth -= 1
 
     def visit_Dict_elements(
         self,
         node : cst.Dict,
     ) -> None:
-        
+
         if self._collection_ok(
             node,
         ):
-            
+
             self.depth += 1
 
     def leave_Dict_elements(
         self,
         node : cst.Dict,
     ) -> None:
-        
+
         if self._collection_ok(
             node,
         ):
-            
+
             self.depth -= 1
 
     def visit_Set_elements(
         self,
         node : cst.Set,
     ) -> None:
-        
+
         if self._collection_ok(
             node,
         ):
-            
+
             self.depth += 1
 
     def leave_Set_elements(
         self,
         node : cst.Set,
     ) -> None:
-        
+
         if self._collection_ok(
             node,
         ):
-            
+
             self.depth -= 1
 
     def visit_List_elements(
         self,
         node : cst.List,
     ) -> None:
-        
+
         if self._list_ok(
             node,
         ):
-            
+
             self.depth += 1
 
     def leave_List_elements(
         self,
         node : cst.List,
     ) -> None:
-        
+
         if self._list_ok(
             node,
         ):
-            
+
             self.depth -= 1
 
     def visit_Subscript_slice(
         self,
         node : cst.Subscript,
     ) -> None:
-        
+
         if self._subscript_ok(
             node,
         ):
-            
+
             self.depth += 1
 
     def leave_Subscript_slice(
         self,
         node : cst.Subscript,
     ) -> None:
-        
+
         if self._subscript_ok(
             node,
         ):
-            
+
             self.depth -= 1
 
     def visit_FunctionDef_params(
         self,
         node : cst.FunctionDef,
     ) -> None:
-        
+
         if self._def_ok(
             node,
         ):
-            
+
             self.depth += 1
 
     def leave_FunctionDef_params(
         self,
         node : cst.FunctionDef,
     ) -> None:
-        
+
         if self._def_ok(
             node,
         ):
-            
+
             self.depth -= 1
 
     # ------------------------------------------------------------------
@@ -805,7 +841,7 @@ class CustomStyle(cst.CSTTransformer):
         if not self._call_ok(
             original_node,
         ):
-            
+
             return updated_node
 
         level = self.depth
@@ -833,7 +869,7 @@ class CustomStyle(cst.CSTTransformer):
         if not self._collection_ok(
             original_node,
         ):
-            
+
             return updated_node
 
         level = self.depth
@@ -865,7 +901,7 @@ class CustomStyle(cst.CSTTransformer):
         if not self._collection_ok(
             original_node,
         ):
-            
+
             return updated_node
 
         level = self.depth
@@ -897,7 +933,7 @@ class CustomStyle(cst.CSTTransformer):
         if not self._list_ok(
             original_node,
         ):
-            
+
             return updated_node
 
         level = self.depth
@@ -929,7 +965,7 @@ class CustomStyle(cst.CSTTransformer):
         if not self._subscript_ok(
             original_node,
         ):
-            
+
             return updated_node
 
         level = self.depth
@@ -967,22 +1003,23 @@ class CustomStyle(cst.CSTTransformer):
         if not self._def_ok(
             original_node,
         ):
-            
+
             return updated_node
 
         level = self.depth
-        
+
         params = updated_node.params
-        
+
         items = self._param_items(
             params,
         )
-        
+
         total = len(
             items,
         )
 
-        fixed = iter(self._fix_item(
+        fixed = iter(
+            self._fix_item(
             item,
             index,
             total,
@@ -994,29 +1031,29 @@ class CustomStyle(cst.CSTTransformer):
         posonly_params = tuple(next(
             fixed,
         ) for _ in params.posonly_params)
-        
+
         posonly_ind = next(
             fixed,
         ) if isinstance(
             params.posonly_ind,
             cst.ParamSlash,
         ) else params.posonly_ind
-        
+
         normal_params = tuple(next(
             fixed,
         ) for _ in params.params)
-        
+
         star_arg = next(
             fixed,
         ) if isinstance(
             params.star_arg,
             (cst.Param, cst.ParamStar),
         ) else params.star_arg
-        
+
         kwonly_params = tuple(next(
             fixed,
         ) for _ in params.kwonly_params)
-        
+
         star_kwarg = next(
             fixed,
         ) if params.star_kwarg is not None else None
@@ -1033,6 +1070,176 @@ class CustomStyle(cst.CSTTransformer):
                 star_arg = star_arg,
                 kwonly_params = kwonly_params,
                 star_kwarg = star_kwarg,
+            ),
+        )
+
+    # ------------------------------------------------------------------
+    # Parenthesized tuples that sit directly inside a list / set / dict / tuple
+    # ------------------------------------------------------------------
+
+    def _register_tuples(
+        self,
+        values,
+        trailing : bool = True,
+    ) -> None:
+
+        for value in values:
+
+            if isinstance(
+                value,
+                cst.Tuple,
+            ):
+                
+                self.direct_tuples[id(
+                    value,
+                )] = trailing
+
+    def visit_Call(
+        self,
+        node : cst.Call,
+    ) -> None:
+        
+        """Tuples passed as keyword arguments: explode, but no trailing comma."""
+
+        self._register_tuples(
+            (arg.value for arg in node.args if arg.keyword is not None),
+            trailing = False,
+        )
+
+    def visit_List(
+        self,
+        node : cst.List,
+    ) -> None:
+
+        self._register_tuples(element.value for element in node.elements)
+
+    def visit_Set(
+        self,
+        node : cst.Set,
+    ) -> None:
+
+        self._register_tuples(element.value for element in node.elements)
+
+    def visit_Tuple(
+        self,
+        node : cst.Tuple,
+    ) -> None:
+
+        self._register_tuples(element.value for element in node.elements)
+
+    def visit_Dict(
+        self,
+        node : cst.Dict,
+    ) -> None:
+
+        self._register_tuples(element.value for element in node.elements
+                              if isinstance(
+            element,
+            cst.DictElement,
+        ))
+
+    def _tuple_ok(
+        self,
+        node : cst.Tuple,
+    ) -> bool:
+
+        return (
+            self.fstring == 0 and
+            self.annotation == 0 and
+            bool(
+                node.lpar,
+            ) and
+            len(
+                node.elements,
+            ) >= 2 and
+            id(
+                node,
+            ) in self.direct_tuples
+        )
+
+    def visit_Tuple_elements(
+        self,
+        node : cst.Tuple,
+    ) -> None:
+        
+        if self._tuple_ok(
+            node,
+        ):
+            
+            self.depth += 1
+
+    def leave_Tuple_elements(
+        self,
+        node : cst.Tuple,
+    ) -> None:
+        
+        if self._tuple_ok(
+            node,
+        ):
+            
+            self.depth -= 1
+
+    def leave_Tuple(
+        self,
+        original_node : cst.Tuple,
+        updated_node : cst.Tuple,
+    ) -> cst.Tuple:
+
+        if not self._tuple_ok(
+            original_node,
+        ):
+            
+            return updated_node
+
+        level = self.depth
+        
+        trailing = self.direct_tuples[id(
+            original_node,
+        )]
+
+        lpar = list(
+            updated_node.lpar,
+        )
+        
+        rpar = list(
+            updated_node.rpar,
+        )
+
+        lpar[-1] = lpar[-1].with_changes(
+            whitespace_after = self._ws(
+                level + 1,
+                lpar[-1].whitespace_after,
+            ),
+        )
+
+        if trailing:
+            
+            # the last comma already carries the newline before ")"
+            rpar[0] = rpar[0].with_changes(
+                whitespace_before = cst.SimpleWhitespace(
+                    "",
+                ),
+            )
+        
+        else:
+            
+            rpar[0] = rpar[0].with_changes(
+                whitespace_before = self._ws(
+                    level,
+                ),
+            )
+
+        return updated_node.with_changes(
+            lpar = tuple(
+                lpar,
+            ),
+            rpar = tuple(
+                rpar,
+            ),
+            elements = self._fix_items(
+                updated_node.elements,
+                level,
+                trailing = trailing,
             ),
         )
 
@@ -1165,7 +1372,7 @@ def collect_files(
             console.print(
                 f"[red]Path not found:[/red] {path}",
             )
-            
+
             continue
 
         if path.is_file():
@@ -1278,11 +1485,11 @@ def display_results(
         "File",
         style = "cyan",
     )
-    
+
     table.add_column(
         "Status",
     )
-    
+
     table.add_column(
         "Time",
         justify = "right",
@@ -1310,11 +1517,11 @@ def display_results(
     )
 
     successful = sum(r["success"] for r in results)
-    
+
     failed = len(
         results,
     ) - successful
-    
+
     changed = sum(r["changed"] for r in results)
 
     summary = (f"[green]Successful:[/green] {successful}\n"
@@ -1365,7 +1572,7 @@ def main():
         console.print(
             "[yellow]No Python files found.[/yellow]",
         )
-        
+
         return 1
 
     console.print(

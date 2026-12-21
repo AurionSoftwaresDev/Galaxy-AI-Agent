@@ -7,43 +7,9 @@ import sys
 from pathlib import Path
 
 
-def migrate_runtime_data(
-    source_runtime : Path,
-    destination : Path,
-) -> None:
-    
-    destination.mkdir(
-        parents = True,
-        exist_ok = True,
-    )
-    
-    for name in (".env", "databases", "logs", "cache"):
-        
-        source = source_runtime / name
-        
-        target = destination / name
-        
-        if source.exists() and not target.exists():
-            
-            if source.is_dir():
-                
-                shutil.copytree(
-                    src = source,
-                    dst = target,
-                )
-            
-            else:
-                
-                shutil.copy2(
-                    src = source,
-                    dst = target,
-                )
-
-
 def publish(
     staging : Path,
     destination : Path,
-    source_runtime : Path,
 ) -> None:
     
     if not staging.is_dir():
@@ -53,9 +19,9 @@ def publish(
             f"Staged server package not found : { staging }",
         )
 
-    migrate_runtime_data(
-        source_runtime,
-        destination,
+    destination.mkdir(
+        parents = True,
+        exist_ok = True,
     )
     
     for source in staging.iterdir():
@@ -93,10 +59,6 @@ if __name__ == "__main__":
             
             destination = Path(
                 sys.argv[2],
-            ).resolve(),
-
-            source_runtime = Path(
-                sys.argv[3],
             ).resolve(),
         )
     

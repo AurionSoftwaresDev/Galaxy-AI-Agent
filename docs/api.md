@@ -443,18 +443,21 @@ Adjusts the sampling temperature for models that support it. Models listed in `G
 
 ## 8. Server Lifecycle Termination (`/server/*`)
 
-### `GET /server/disconnect`
-Signals the server to cleanly terminate its process tree via PID lookup.
+### `POST /server/desktop/disconnect`
+Schedules termination of the FastAPI process serving this request after its response is sent. It only targets the current Galaxy server process and does not kill unrelated Python processes.
 
-- **Path**: `/server/disconnect`
-- **Method**: `GET`
-- **Response**: `200 OK`
+- **Path**: `/server/desktop/disconnect`
+- **Method**: `POST`
+- **Response**: `202 Accepted`
 ```json
 {
-  "Status": 200,
-  "Message": "Server disconnect initiated."
+  "success": true,
+  "pid": 12345,
+  "message": "Server shutdown requested."
 }
 ```
+
+`GET /server/desktop/disconnect` and the legacy `GET /server/disconnect` remain available for existing CLI integrations. The desktop starts the local server process itself in detached/background mode, then reconnects after the health endpoint becomes available.
 
 ---
 

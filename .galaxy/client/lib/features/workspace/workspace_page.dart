@@ -126,7 +126,6 @@ class _WorkspacePageState extends State<WorkspacePage> {
   bool get _sectionOwnsScrollableViewport => switch (widget.section) {
     WorkspaceSection.tools ||
     WorkspaceSection.images ||
-    WorkspaceSection.weather ||
     WorkspaceSection.llmProviders => true,
     _ => false,
   };

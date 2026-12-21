@@ -58,7 +58,7 @@ When launched with `agent=true` (or directly via `python main.py`):
 
 ---
 
-## 3. Built-in Slash Commands (14 Commands)
+## 3. Built-in Slash Commands (15 Commands)
 
 The agent parses slash commands entered at the `User : ` prompt via `source/terminal/cli/commandRegistry.py`:
 
@@ -70,10 +70,11 @@ The agent parses slash commands entered at the `User : ` prompt via `source/term
 | `/version` | `commands.version` | Displays the release version (**v1.3**), maintainer (**Aurion-Dev**), active provider, active model, and tool count. |
 | `/exit` | `commands.exit` | Gracefully closes the interactive agent session. |
 | `/clear` | `commands.clear` | Clears the terminal screen buffer. |
-| `/providers` | `commands.provider` | Displays an animated live matrix of available providers, models, active provider, and active model. |
+| `/providers` | `commands.provider` | Displays configured and account-discovered providers/models, plus the active provider and model. |
 | `/change-model` | `commands.changeModel` | Opens an interactive dialog to select and hot-swap active LLM provider and model. |
 | `/model` | `commands.changeModel` | Alias for `/change-model`. |
 | `/start-server` | `commands.startServer` | Spawns or restarts the background FastAPI Uvicorn server. |
+| `/run-server` | `commands.startServer` | Starts the FastAPI server in the background without opening another terminal; alias for `/start-server`. |
 | `/terminate-server` | `commands.terminateServer` | Terminates the running background FastAPI server process. |
 | `/cleanup-logs` | `commands.cleanUpLogs` | Rotates and purges old historical agent log files beneath the active runtime's `logs/` directory. |
 | `/download-maplibre` | `commands.downloadMapLibre` | Refreshes the local MapLibre JavaScript and stylesheet, showing live download progress. |
@@ -88,8 +89,9 @@ When `generate_image` runs, the CLI shows a cyan framed image card with its dime
 ## 4. Interactive Model Switcher & Quota Fallback
 
 Typing `/change-model` or `/model` launches `modelChangeDialog.py`:
-- Presents an interactive dropdown menu of configured providers: **Gemini**, **Ollama**, **Mistral**, **OpenAI**, **Groq**, and **DeepSeek** when their credentials are configured.
-- Lists models available under the chosen provider (e.g., `gemini-3.5-flash`, `gemini-3.6-flash`, `gemini-3.8-flash`).
+- Merges configured fallback models with account-visible model IDs from the same backend discovery used by the desktop LLM Providers page. Providers without credentials still show their configured fallback models; discovered IDs are added when their account lookup succeeds.
+- Lists models under each provider, including installed Ollama models and IDs returned by hosted-provider model endpoints. `/providers` labels each provider's discovery readiness and shows the active provider/model.
+- If live discovery fails, the CLI keeps the configured model choices so model switching remains available.
 - Automatically intercepts rate-limit and quota errors (`ResourceExhausted`, HTTP 429) during chat turns and prompts the operator to switch models without losing conversation context.
 
 ---

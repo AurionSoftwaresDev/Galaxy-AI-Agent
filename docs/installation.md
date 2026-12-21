@@ -130,7 +130,7 @@ On Windows, for example:
 build.exe --server --output "D:\Galaxy Runtime"
 ```
 
-Paths with spaces are supported. A relative destination is resolved from the builder's current working directory. The selected folder receives the complete multi-file runtime bundle; move or copy the whole folder together. Its `.env`, `databases/`, `logs/`, and `cache/` stay beside the executables. Direct Python source runs continue to use `.galaxy/server/`.
+Paths with spaces are supported. A relative destination is resolved from the builder's current working directory. The selected folder receives the complete multi-file runtime bundle; move or copy the whole folder together. The build does not copy `.env`, databases, logs, or cache from `.galaxy/server/`; the program creates runtime data folders when needed. Add `.env` to the selected folder yourself or set credentials from the desktop Environment page. Direct Python source runs continue to use `.galaxy/server/`.
 
 ---
 

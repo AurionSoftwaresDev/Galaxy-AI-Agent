@@ -18,6 +18,18 @@ This guide addresses common setup errors, runtime exceptions, quota limits, and 
 - Galaxy starts without an LLM API key. Open the desktop **Environment** page, choose **Set** beside the provider key, and save it. Saved values are written locally and not returned to the UI.
 - Restart the backend after changing a key, then use **LLM Providers** to refresh provider/model availability. Local Ollama does not need a cloud API key.
 
+### Build stops with a LangChain dependency `ResolutionImpossible`
+- Use the current `.galaxy/server/requirements.txt` through the unified builder. Its `langchain-core==1.9.5` pin satisfies the `langchain-openai==1.8.10` requirement (`langchain-core>=1.9.4,<2.0.0`); the OpenAI adapter should appear only once in the requirements file.
+- If the error still reports `langchain-core==1.6.1`, the build is reading an older requirements file or a different checkout. Confirm the builder is running from this repository and that its server script points to `.galaxy/server/requirements.txt`.
+
+### Build warns that cx_Freeze conflicts with setuptools
+- The cx_Freeze 8.6.4 build requirement accepts `setuptools>=78.1.1,<83.0`; this project pins `setuptools==82.0.0` so its runtime `distutils` compatibility shim and the freezer share a compatible version.
+- The server build script runs `pip check` after installing both requirement files and stops if they conflict. If a build reports setuptools 84, it is using stale requirements or a different checkout; stop before treating that package as a clean build environment.
+
+### Packaged CLI fails with `ModuleNotFoundError: No module named 'main'`
+- The CLI executable imports the backend's top-level `main.py`, which is outside the packaging entry-point folder. The cx_Freeze setup now adds the backend directory to its module search path and explicitly includes `main`.
+- Rebuild the server/CLI package with `build.exe --server` and launch the newly published `galaxy_cli_runtime.exe` through `server_cli_launcher.exe`. An executable built before this packaging fix still contains the missing-module error.
+
 ---
 
 ## 2. Model Quota & Rate-Limit Exhaustion (HTTP 429 / ResourceExhausted)

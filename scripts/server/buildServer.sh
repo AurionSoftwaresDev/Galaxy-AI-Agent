@@ -33,14 +33,17 @@ fi
 "$PYTHON" -m pip install --disable-pip-version-check -r "$BUILD_REQUIREMENTS" \
     || error_exit "cx_Freeze build dependencies could not be installed."
 
+"$PYTHON" -m pip check \
+    || error_exit "Installed backend and packaging requirements conflict. Resolve the reported versions before building."
+
 cd "$BACKEND"
 GALAXY_SERVER_PACKAGE_OUTPUT="$STAGING_OUTPUT" \
     "$PYTHON" "$PACKAGING/setup.py" build_exe || error_exit "Standalone server/CLI packaging failed."
 
 "$PYTHON" "$PROJECT_ROOT/scripts/server/publishServerBuild.py" \
-    "$STAGING_OUTPUT" "$FINAL_OUTPUT" "$BACKEND" \
+    "$STAGING_OUTPUT" "$FINAL_OUTPUT" \
     || error_exit "Package built but could not be published. Close Galaxy if it is running and retry."
 
-printf '\n[OK] Standalone runtime published in %s; existing .env and runtime data were preserved.\n' "$FINAL_OUTPUT"
+printf '\n[OK] Standalone runtime published in %s; source .env and runtime data were not copied.\n' "$FINAL_OUTPUT"
 printf 'Executables: server_cli_launcher, galaxy_server_runtime, galaxy_cli_runtime\n'
 printf 'Run: build/server/server_cli_launcher server=true agent=false\n'

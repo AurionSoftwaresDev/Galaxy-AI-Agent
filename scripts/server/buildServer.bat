@@ -62,6 +62,12 @@ if errorlevel 1 (
     exit /b 1
 )
 
+"%PYTHON%" -m pip check
+if errorlevel 1 (
+    echo [ERROR] Installed backend and packaging requirements conflict. Resolve the reported versions before building.
+    exit /b 1
+)
+
 pushd "%BACKEND%"
 set "GALAXY_SERVER_PACKAGE_OUTPUT=%STAGING_OUTPUT%"
 "%PYTHON%" "%PACKAGING%\setup.py" build_exe
@@ -72,14 +78,14 @@ if not "%BUILD_RESULT%"=="0" (
     exit /b %BUILD_RESULT%
 )
 
-"%PYTHON%" "%PROJECT_ROOT%\scripts\server\publishServerBuild.py" "%STAGING_OUTPUT%" "%FINAL_OUTPUT%" "%BACKEND%"
+"%PYTHON%" "%PROJECT_ROOT%\scripts\server\publishServerBuild.py" "%STAGING_OUTPUT%" "%FINAL_OUTPUT%"
 if errorlevel 1 (
     echo [ERROR] Package was built, but could not be published to the requested output folder. Close Galaxy if it is running and retry.
     exit /b 1
 )
 
 echo.
-echo [OK] Standalone runtime published in "%FINAL_OUTPUT%". Existing .env and runtime data were preserved.
+echo [OK] Standalone runtime published in "%FINAL_OUTPUT%". Source .env and runtime data were not copied.
 echo Executables: server_cli_launcher.exe, galaxy_server_runtime.exe, galaxy_cli_runtime.exe
 echo Run: "%FINAL_OUTPUT%\server_cli_launcher.exe" server=true agent=false
 exit /b 0

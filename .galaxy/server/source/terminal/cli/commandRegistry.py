@@ -25,6 +25,7 @@ COMMAND_REGISTRY : dict[str, Callable] = {
     "/model": changeModel,
     "/terminate-server": terminateServer,
     "/start-server": startAgentServer,
+    "/run-server": startAgentServer,
     "/cleanup-logs": cleanUpLogs,
     "/download-maplibre": downloadMapLibre,
     "/maplibre": downloadMapLibre,

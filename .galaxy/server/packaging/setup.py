@@ -21,7 +21,10 @@ OUTPUT_DIRECTORY = Path(
         ),
     ),
 ).resolve()
-OUTPUT_DIRECTORY.parent.mkdir(parents=True, exist_ok=True)
+OUTPUT_DIRECTORY.parent.mkdir(
+    parents = True,
+    exist_ok = True,
+)
 RICH_UNICODE_DIRECTORY = Path(
     rich.__file__,
 ).resolve().parent / "_unicode_data"
@@ -33,16 +36,36 @@ build_exe_options = {
     "build_exe" : str(
         OUTPUT_DIRECTORY,
     ),
+    # The frozen entry-point scripts live in packaging/, while application modules
+    # such as main.py and server.py are rooted in the backend directory.
+    "path" : [
+        str(
+            BACKEND_ROOT,
+        ),
+        *sys.path,
+    ],
+    "includes" : [
+        "main",
+    ],
     "include_files" : [
-        (str(
-            BACKEND_ROOT / "static",
-        ), "static"),
-        (str(
-            BACKEND_ROOT / "source" / "assets",
-        ), "assets"),
-        (str(
-            BACKPORTS_ZSTD_DIRECTORY,
-        ), "lib/backports/zstd"),
+        (
+            str(
+                BACKEND_ROOT / "static",
+            ),
+            "static",
+        ),
+        (
+            str(
+                BACKEND_ROOT / "source" / "assets",
+            ),
+            "assets",
+        ),
+        (
+            str(
+                BACKPORTS_ZSTD_DIRECTORY,
+            ),
+            "lib/backports/zstd",
+        ),
         *[(str(
             data_file,
         ), f"lib/rich/_unicode_data/{data_file.name}")

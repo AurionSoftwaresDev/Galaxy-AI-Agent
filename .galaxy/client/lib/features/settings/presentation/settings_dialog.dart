@@ -32,7 +32,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
   late final TextEditingController _voicePromptController;
   final FocusNode _shortcutFocusNode = FocusNode();
   late double _temperature;
-  bool _isDisconnecting = false;
+  bool _isStartingServer = false;
+  bool _isTerminatingServer = false;
   String? _serverActionFeedback;
 
   @override
@@ -100,10 +101,29 @@ class _SettingsDialogState extends State<SettingsDialog> {
     await widget.controller.sendVoicePrompt(text);
   }
 
-  Future<void> _handleDisconnectServer() async {
-    if (_isDisconnecting) return;
+  Future<void> _handleStartServer() async {
+    if (_isStartingServer || _isTerminatingServer) return;
     setState(() {
-      _isDisconnecting = true;
+      _isStartingServer = true;
+      _serverActionFeedback = null;
+    });
+
+    final success = await widget.controller.startDesktopServer();
+
+    if (mounted) {
+      setState(() {
+        _isStartingServer = false;
+        _serverActionFeedback = success
+            ? 'Server is running in the background and connected.'
+            : 'Could not start the local server. Check that the runtime is beside the desktop app or set GALAXY_SERVER_RUNTIME_DIR.';
+      });
+    }
+  }
+
+  Future<void> _handleTerminateServer() async {
+    if (_isTerminatingServer) return;
+    setState(() {
+      _isTerminatingServer = true;
       _serverActionFeedback = null;
     });
 
@@ -111,10 +131,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
     if (mounted) {
       setState(() {
-        _isDisconnecting = false;
+        _isTerminatingServer = false;
         _serverActionFeedback = success
-            ? 'Server shutdown signal sent successfully.'
-            : 'Server disconnect endpoint timed out (server may already be down).';
+            ? 'Server termination requested.'
+            : 'Could not reach the server. It may already be stopped.';
       });
     }
   }
@@ -178,18 +198,20 @@ class _SettingsDialogState extends State<SettingsDialog> {
                       ),
                       const SizedBox(height: 18),
 
-                      // 1. Server Host URL & Kill Endpoint Card
+                      // 1. Server endpoint and local lifecycle controls
                       ServerEndpointCard(
                         baseUrlController: _baseUrlController,
                         connectionStatus: widget.controller.connectionStatus,
-                        isDisconnecting: _isDisconnecting,
+                        isStarting: _isStartingServer,
+                        isTerminating: _isTerminatingServer,
                         serverActionFeedback: _serverActionFeedback,
                         onConnect: () {
                           widget.controller.updateBackendBaseUrl(
                             _baseUrlController.text,
                           );
                         },
-                        onDisconnect: _handleDisconnectServer,
+                        onStart: _handleStartServer,
+                        onTerminate: _handleTerminateServer,
                       ),
                       const SizedBox(height: 18),
 

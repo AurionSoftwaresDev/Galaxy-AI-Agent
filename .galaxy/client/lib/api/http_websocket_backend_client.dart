@@ -6,6 +6,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../features/chat/models/generated_image.dart';
 import '../models/assistant_state.dart';
+import 'local_server_launcher.dart';
 import 'backend_client.dart';
 
 part 'http_websocket_backend_client/chat_api.dart';
@@ -21,10 +22,8 @@ String _canonicalProviderName(String name) => switch (name.trim()) {
   _ => name.trim(),
 };
 
-String _normalizedResponseKey(Object? key) => key
-    .toString()
-    .toLowerCase()
-    .replaceAll(RegExp(r'[^a-z0-9]'), '');
+String _normalizedResponseKey(Object? key) =>
+    key.toString().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
 
 /// Production HTTP + WebSocket implementation wired to the exact routes in `backend/`:
 /// - `GET /health`
@@ -402,6 +401,35 @@ class HttpWebSocketBackendClient
     } catch (_) {
       return null;
     }
+  }
+
+  @override
+  Future<bool> startDesktopServer() async {
+    if (_isDisposed) return false;
+    final uri = Uri.tryParse(_config.baseUrl);
+    if (uri == null || !{'localhost', '127.0.0.1', '::1'}.contains(uri.host)) {
+      return false;
+    }
+
+    Future<bool> isHealthy() async {
+      try {
+        final response = await _httpClient
+            .get(_config.healthUri)
+            .timeout(const Duration(milliseconds: 900));
+        return response.statusCode == 200;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    if (await isHealthy()) return true;
+    if (!await LocalServerLauncher.start(_config.baseUrl)) return false;
+
+    for (var attempt = 0; attempt < 40; attempt++) {
+      if (await isHealthy()) return true;
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    return false;
   }
 
   @override

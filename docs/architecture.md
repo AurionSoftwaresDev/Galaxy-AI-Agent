@@ -178,7 +178,7 @@ Speech entry orchestration remains in `source/speech/speechSession.py`. Recognit
 - `providerStatus.py`, `providerState.py`, and `providerErrors.py` own readiness probes, preference/usage persistence, and provider-specific error metadata.
 - `source/models/serverModels/Speech/` contains the provider result model. Provider URLs, defaults, model/voice catalogs and limits stay in `source/config/ttsConfigurations.py`; persistent paths stay in `source/config/databasePaths.py`.
 
-Runtime paths resolve from `BACKEND_PATH`: the executable directory in packaged mode and `.galaxy/server/` in source mode. Persistent data (including weather location, databases, logs, cache, and `.env`) therefore lives beside packaged executables in the selected output folder (default: `build/server/`); the build publisher migrates source-mode state only when its packaged destination is absent. Weather location is persisted by the backend at `databases/weather-location.json`; `WEATHER_LOCATION_PATH` is the single path constant, while weather service endpoints and request limits live in `source/config/toolConfigurations/weatherTravelConfig.py`.
+Runtime paths resolve from `BACKEND_PATH`: the executable directory in packaged mode and `.galaxy/server/` in source mode. Persistent data (including weather location, databases, logs, cache, and `.env`) therefore lives beside packaged executables in the selected output folder (default: `build/server/`). The build publisher never copies source-mode `.env` or runtime data; the app creates its folders when needed. Weather location is persisted by the backend at `databases/weather-location.json`; `WEATHER_LOCATION_PATH` is the single path constant, while weather service endpoints and request limits live in `source/config/toolConfigurations/weatherTravelConfig.py`.
 
 ## 4. SQLite Database Schemas
 
@@ -225,8 +225,9 @@ CREATE INDEX IF NOT EXISTS idx_messages_chat_id ON messages(chat_id);
 
 1. **CLI Termination**: Typing `/exit` or `quit-agent` safely closes open SQLite cursors, shuts down GUI windows, and stops background listener threads.
 2. **Server Termination**:
-   - Calling `GET /server/disconnect` reads the `server.pid` file from the active runtime's `logs/` directory and terminates the Uvicorn process.
-   - Slash command `/terminate-server` terminates the background server directly from the terminal.
+   - The desktop launches `server_cli_launcher` (packaged) or the source supervisor in detached mode and waits for the health endpoint before reconnecting.
+   - `POST /server/desktop/disconnect` schedules termination of only the current Galaxy server process after its response is sent. Legacy `GET /server/disconnect` remains supported for the CLI.
+   - Slash commands `/run-server` and `/start-server` launch the background server; `/terminate-server` requests shutdown through the same safe endpoint.
 
 ---
 

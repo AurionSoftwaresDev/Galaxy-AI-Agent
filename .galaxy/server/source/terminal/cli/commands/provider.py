@@ -1,14 +1,10 @@
 
-import time
-
 from rich.align import Align
 from rich.console import Console
-from rich.live import Live
 from rich.table import Table
 
 from source.agent.agent import getAgent, getLLMProviderModel
-from source.provider.models import models
-from source.provider.providers import providers
+from source.provider.modelCatalog import getProviderModelCatalog
 from source.utils.extractProvider import extractProvider
 
 
@@ -19,11 +15,27 @@ def provider() -> Align:
         llmProviderModel = getLLMProviderModel()
     )
 
-    providerEntries : list[str] = list(providers)
+    modelCatalog, providerStatuses = getProviderModelCatalog()
+
+    providerEntries : list[str] = []
+
+    for providerName in modelCatalog:
+
+        status = providerStatuses.get(providerName, {})
+        statusLabel = (
+            "Ready"
+            if status.get("success")
+            else "Not configured"
+            if status.get("status") == "not_configured"
+            else "API unavailable"
+            if status.get("status") in ("provider_http_error", "connection_error")
+            else "Configured models"
+        )
+        providerEntries.append(f"{providerName} · {statusLabel}")
 
     modelEntries : list[tuple[str, str]] = [
         (providerName, modelName)
-        for providerName, providerModels in models.items()
+        for providerName, providerModels in modelCatalog.items()
         for modelName in providerModels
     ]
 
@@ -69,53 +81,43 @@ def provider() -> Align:
 
     terminalConsole.print("")
 
-    with Live(
-        Align.center(providersConfigurationGridTable),
-        console = terminalConsole,
-        refresh_per_second = 10
-    ) as liveRenderer:
+    for index in range(maximumListLength):
 
-        for index in range(maximumListLength):
+        providerValue: str = (
+            providerEntries[index]
+            if index < len(providerEntries)
+            else ""
+        )
 
-            time.sleep(0.3)
+        modelValue: str = (
+            f"{modelEntries[index][0]}: {modelEntries[index][1]}"
+            if index < len(modelEntries)
+            else ""
+        )
 
-            providerValue: str = (
-                providerEntries[index]
-                if index < len(providerEntries)
-                else ""
-            )
+        activeProviderValue: str = (
+            currentProvider
+            if index == 0
+            else ""
+        )
 
-            modelValue: str = (
-                f"{modelEntries[index][0]}: {modelEntries[index][1]}"
-                if index < len(modelEntries)
-                else ""
-            )
+        activeModelValue: str = (
+            currentModelName
+            if index == 0
+            else ""
+        )
 
-            activeProviderValue: str = (
-                currentProvider
-                if index == 0
-                else ""
-            )
-
-            activeModelValue: str = (
-                currentModelName
-                if index == 0
-                else ""
-            )
-
-            providersConfigurationGridTable.add_row(
-                providerValue,
-                modelValue,
-                activeProviderValue,
-                activeModelValue
-            )
-
-            liveRenderer.update(
-                Align.center(providersConfigurationGridTable)
-            )
+        providersConfigurationGridTable.add_row(
+            providerValue,
+            modelValue,
+            activeProviderValue,
+            activeModelValue
+        )
 
     centeredAlignedProvidersGridTable: Align = Align.center(
         providersConfigurationGridTable
     )
+
+    terminalConsole.print(centeredAlignedProvidersGridTable)
 
     return centeredAlignedProvidersGridTable

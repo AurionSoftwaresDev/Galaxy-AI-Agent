@@ -422,6 +422,21 @@ def _status(
     }
 
 
+def getStatus(
+    config : SpeechConfig,
+) -> dict[
+    str,
+    Any
+]:
+
+    """Return current provider readiness, selection, and monthly usage."""
+
+    return _status(
+        getPreferences(),
+        config,
+    )
+
+
 def _providerCall(
     provider : str,
     text : str,

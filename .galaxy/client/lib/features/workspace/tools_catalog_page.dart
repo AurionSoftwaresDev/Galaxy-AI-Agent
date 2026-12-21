@@ -238,14 +238,24 @@ class _ToolsCatalogPageState extends State<ToolsCatalogPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  'CATEGORY',
-                  style: TextStyle(
-                    color: palette.textSecondary,
-                    fontSize: 8,
-                    letterSpacing: 1.05,
-                    fontWeight: FontWeight.w700,
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'CATEGORY',
+                      style: TextStyle(
+                        color: palette.textSecondary,
+                        fontSize: 8,
+                        letterSpacing: 1.05,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(width: 9),
+                    _categoryCountBadge(
+                      palette,
+                      categoryCounts[selectedCategory] ?? 0,
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 1),
                 DropdownButtonHideUnderline(
@@ -288,27 +298,10 @@ class _ToolsCatalogPageState extends State<ToolsCatalogPage> {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: selected
-                                      ? palette.accent.withValues(alpha: .15)
-                                      : palette.background,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  '${categoryCounts[item] ?? 0}',
-                                  style: TextStyle(
-                                    color: selected
-                                        ? palette.accent
-                                        : palette.textSecondary,
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
+                              _categoryCountBadge(
+                                palette,
+                                categoryCounts[item] ?? 0,
+                                selected: selected,
                               ),
                             ],
                           ),
@@ -342,6 +335,46 @@ class _ToolsCatalogPageState extends State<ToolsCatalogPage> {
       );
     },
   );
+
+  Widget _categoryCountBadge(
+    GalaxyPalette palette,
+    int count, {
+    bool selected = true,
+  }) {
+    final tint = selected ? palette.accent : palette.textSecondary;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            tint.withValues(alpha: selected ? .18 : .10),
+            palette.background.withValues(alpha: .8),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: tint.withValues(alpha: selected ? .4 : .2)),
+        boxShadow: selected
+            ? [
+                BoxShadow(
+                  color: tint.withValues(alpha: .12),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ]
+            : const [],
+      ),
+      child: Text(
+        '$count',
+        style: TextStyle(
+          color: tint,
+          fontSize: 9,
+          height: 1.1,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
 
   Widget _toolCard(
     BuildContext context,

@@ -25,7 +25,7 @@ buildFileSystemTreeTool : StructuredTool = StructuredTool.from_function(
         structured representation.
 
         Example:
-        build_tree(path="C:\\Users\\dell\\Desktop\\Agent-AI", type="JSON")
+        build_tree(path="C:\\path\\to\\project", type="JSON")
 
         Example:
         build_tree(path="/home/user/project", type="COMMAND")

@@ -28,6 +28,7 @@ class _WeatherPageState extends State<WeatherPage>
     with SingleTickerProviderStateMixin {
   late final TextEditingController _locationController;
   late final AnimationController _ambientController;
+  final ScrollController _hourlyScrollController = ScrollController();
   final DeviceWeatherLocation _deviceWeatherLocation = DeviceWeatherLocation();
   bool _loading = false;
   bool _locationLoading = false;
@@ -68,6 +69,7 @@ class _WeatherPageState extends State<WeatherPage>
   void dispose() {
     _locationController.dispose();
     _ambientController.dispose();
+    _hourlyScrollController.dispose();
     super.dispose();
   }
 
@@ -671,13 +673,21 @@ class _WeatherPageState extends State<WeatherPage>
       palette,
       title: 'Next hours',
       icon: Icons.schedule_rounded,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: SizedBox(
-          width: count * 78.0,
-          height: 192,
-          child: Column(
-            children: [
+      child: Scrollbar(
+        controller: _hourlyScrollController,
+        thumbVisibility: true,
+        trackVisibility: true,
+        interactive: true,
+        thickness: 7,
+        radius: const Radius.circular(8),
+        child: SingleChildScrollView(
+          controller: _hourlyScrollController,
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: count * 78.0,
+            height: 198,
+            child: Column(
+              children: [
               SizedBox(
                 height: 64,
                 width: double.infinity,
@@ -763,7 +773,8 @@ class _WeatherPageState extends State<WeatherPage>
                   }),
                 ),
               ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -30,6 +30,8 @@ Weather has its own sidebar page and location search. The first time it opens, t
 
 Environment has a dedicated sidebar page for supported API keys and local integration configuration. Values remain masked: the UI receives configured status, not secret values. Use **Set** or **Replace** to enter a supported value. Some changes require restarting the backend before integrations use them.
 
+Settings shows the backend endpoint and **Run server** / **Terminate server** controls. The desktop launches the server in detached mode with no console window, waits for `/health`, and reconnects. For a standard build, keep the server package in the sibling `server/` directory beside the desktop executable; for a custom package location, set `GALAXY_SERVER_RUNTIME_DIR` to the server package directory before starting the desktop app. Terminate requests stop only the Galaxy server process.
+
 ### Activity
 
 Activity shows the backend connection state, active or recent tool activity, the latest error, and recent agent/server logs. Log source can be selected, and **Follow** can be paused while inspecting older lines. Re-enable Follow to return to new log entries.

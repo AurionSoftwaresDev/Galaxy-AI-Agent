@@ -75,6 +75,9 @@ case "$OS" in
 
 esac
 
+# Use the platform's release bundle as the source copied into the shared build folder.
+BUILD_SOURCE="$RELEASE_BUILD"
+
 echo "[INFO] Operating System:"
 echo "       $PLATFORM"
 echo
@@ -246,9 +249,9 @@ echo
 echo [INFO] Moving Build Files In /build...
 echo
 
-mkdir -p $MOVE_BUILD
+mkdir -p "$MOVE_BUILD"
 
-cp -r "$BUILD_SOURCE/"* "$MOVE_BUILD/"
+cp -r "$BUILD_SOURCE/." "$MOVE_BUILD/"
 
 echo [INFO] Cleaning Up Build Temporary Data...
 

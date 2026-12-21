@@ -92,9 +92,11 @@ Galaxy AI allows switching models and providers on the fly without stopping the 
 ### A. Terminal Interactive Model Switcher (`/change-model` or `/model`)
 Users can switch active providers and models at any point in the CLI chat by typing `/change-model` or `/model`. The command handler lives under `source/terminal/cli/commands/changeModel.py` and opens the model selection flow:
 1. Displays current active provider and model in a Rich panel.
-2. Prompts user to select from available providers (Gemini, Ollama, Mistral, OpenAI, Groq, DeepSeek) via `questionary`.
-3. Prompts user to choose from the selected provider's available models.
+2. Loads the shared backend model catalog: configured fallback IDs plus account-visible models discovered for Gemini, Ollama, Mistral, OpenAI, Groq, and DeepSeek.
+3. Prompts the user to choose from those provider/model pairs via `questionary`; if discovery fails, configured models remain selectable.
 4. Hot-swaps the underlying model and updates the prompt status header.
+
+The `/providers` command uses that same catalog and displays provider discovery readiness alongside the available and active models.
 
 ### B. Automatic Quota & Rate-Limit Recovery (`isModelLimitError`)
 If an active model exhausts its API quota (HTTP 429, `ResourceExhausted`, `TooManyRequests`, `quota exceeded`, `model capacity`), `isModelLimitError()` intercepts the exception:
