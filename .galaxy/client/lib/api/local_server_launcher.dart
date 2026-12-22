@@ -4,6 +4,9 @@ import 'dart:io';
 class LocalServerLauncher {
   static const _runtimeOverride = 'GALAXY_SERVER_RUNTIME_DIR';
 
+  /// True only when a bundled runtime or the source-mode Python entry point exists.
+  static bool get isAvailable => _resolveLaunch() != null;
+
   static Future<bool> start(String baseUrl) async {
     final uri = Uri.tryParse(baseUrl);
     if (uri == null || !_isLoopbackHost(uri.host)) return false;

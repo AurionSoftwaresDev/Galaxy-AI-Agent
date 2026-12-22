@@ -162,7 +162,7 @@ async def runAgentTurn(userPrompt : str) -> str:
 
                 terminalUI.finish()
 
-                console.print("\n[bold yellow]Generation interrupted by user.[/bold yellow]")
+                console.print("\n[bold yellow]Response stopped by you. Type a new message to continue.[/bold yellow]")
 
                 break
 

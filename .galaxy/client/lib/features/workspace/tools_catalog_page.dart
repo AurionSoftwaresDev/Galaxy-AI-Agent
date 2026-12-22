@@ -406,6 +406,10 @@ class _ToolsCatalogPageState extends State<ToolsCatalogPage> {
         .map((value) => '$value')
         .toSet();
     final properties = _asMap(inputSchema['properties']);
+    final outputProperties = _asMap(outputSchema['properties']);
+    final outputRequired = (outputSchema['required'] as List? ?? const [])
+        .map((value) => '$value')
+        .toSet();
     final responseMode = '${tool['response_mode'] ?? 'content'}';
     final accent = source.toLowerCase() == 'mcp'
         ? const Color(0xFFA78BFA)
@@ -503,15 +507,27 @@ class _ToolsCatalogPageState extends State<ToolsCatalogPage> {
               context,
               palette,
               title: 'Response format',
-              subtitle: outputSchema.isEmpty
-                  ? 'Tool result returned to the agent'
-                  : '${_schemaType(outputSchema)} output schema',
+              subtitle: _responseSubtitle(outputSchema),
               icon: Icons.output_rounded,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _responseSummary(palette, responseMode, outputSchema),
-                  if (outputSchema.isNotEmpty) ...[
+                  if (outputProperties.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    for (final entry in outputProperties.entries)
+                      _fieldCard(
+                        palette,
+                        entry.key,
+                        _asMap(entry.value),
+                        outputRequired.contains(entry.key),
+                      ),
+                    _rawJsonDropdown(
+                      palette: palette,
+                      title: 'Full response schema JSON',
+                      value: outputSchema,
+                    ),
+                  ] else if (outputSchema.isNotEmpty) ...[
                     const SizedBox(height: 7),
                     _formattedJsonPanel(palette: palette, value: outputSchema),
                   ],
@@ -710,11 +726,23 @@ class _ToolsCatalogPageState extends State<ToolsCatalogPage> {
     String mode,
     Map<String, dynamic> outputSchema,
   ) {
-    final detail = outputSchema.isNotEmpty
-        ? 'Declared output schema. The formatted JSON below shows the fields and types returned to the agent.'
-        : mode == 'content_and_artifact'
-        ? 'The tool returns text content and a separate artifact. The agent receives the content; the artifact stays attached to the tool result.'
-        : 'No fixed output schema is declared for this tool. Its result is returned as runtime content, which may be readable text or structured JSON.';
+    final outputType = _schemaType(outputSchema);
+    final outputProperties = _asMap(outputSchema['properties']);
+    late final String detail;
+    if (outputSchema.isEmpty) {
+      detail = mode == 'content_and_artifact'
+          ? 'The tool returns text content and a separate artifact. The agent receives the content; the artifact stays attached to the tool result.'
+          : 'No fixed output schema is declared for this tool. Its result is returned as runtime content, which may be readable text or structured JSON.';
+    } else if (outputType == 'string') {
+      detail =
+          'Declared return type: string content. Some tools encode status and details as JSON text; those fields vary by outcome and are not a fixed object schema.';
+    } else if (outputProperties.isNotEmpty) {
+      detail =
+          'Declared object response with ${outputProperties.length} fields. Each field and its type are listed below.';
+    } else {
+      detail =
+          'Declared return type: $outputType. The schema below shows the output shape sent back to the agent.';
+    }
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(11),
@@ -741,6 +769,17 @@ class _ToolsCatalogPageState extends State<ToolsCatalogPage> {
         ],
       ),
     );
+  }
+
+  String _responseSubtitle(Map<String, dynamic> schema) {
+    if (schema.isEmpty) return 'Dynamic tool content';
+    final type = _schemaType(schema);
+    final properties = _asMap(schema['properties']);
+    if (properties.isNotEmpty) {
+      return '$type · ${properties.length} returned fields';
+    }
+    if (type == 'string') return 'string content returned to the agent';
+    return '$type return value';
   }
 
   Color _categoryColor(String category, GalaxyPalette palette) {

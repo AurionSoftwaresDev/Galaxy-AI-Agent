@@ -44,7 +44,7 @@ class ChatPanel extends StatefulWidget {
     this.onInputFocusChanged,
     this.chatSessions = const [],
     this.currentChatId,
-    this.currentChatTitle = 'Untitled Chat',
+    this.currentChatTitle = 'New chat',
     this.imageBaseUrl = 'http://127.0.0.1:8000',
     this.onCreateChat,
     this.onSelectChat,
@@ -132,96 +132,10 @@ class _ChatPanelState extends State<ChatPanel> {
     _inputFocusNode.requestFocus();
   }
 
-  void _showCreateChatDialog() {
-    final controller = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF0B0E17),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: Color(0xFF1E293B)),
-        ),
-        title: const Text(
-          'New Conversation',
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-            color: Color(0xFFF1F5F9),
-          ),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Conversation Title',
-              style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
-            ),
-            const SizedBox(height: 6),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              style: const TextStyle(fontSize: 13, color: Color(0xFFF1F5F9)),
-              decoration: InputDecoration(
-                hintText: 'e.g. Code Review, System Audit...',
-                hintStyle: const TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF64748B),
-                ),
-                filled: true,
-                fillColor: const Color(0xFF111827),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: Color(0xFF1E293B)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: Color(0xFF06B6D4)),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-              ),
-              onSubmitted: (val) {
-                Navigator.of(ctx).pop();
-                widget.onCreateChat?.call(
-                  val.trim().isEmpty ? 'Untitled Chat' : val.trim(),
-                );
-              },
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text(
-              'Cancel',
-              style: TextStyle(color: Color(0xFF94A3B8)),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF06B6D4),
-              foregroundColor: const Color(0xFF07090E),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              final val = controller.text.trim();
-              widget.onCreateChat?.call(val.isEmpty ? 'Untitled Chat' : val);
-            },
-            child: const Text(
-              'Create Chat',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
-    );
+  void _startNewChatDraft() {
+    widget.onCreateChat?.call();
+    setState(() => _isDrawerOpen = false);
+    _inputFocusNode.requestFocus();
   }
 
   void _showRenameChatDialog(int chatId, String currentTitle) {
@@ -578,7 +492,7 @@ class _ChatPanelState extends State<ChatPanel> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     InkWell(
-                      onTap: _showCreateChatDialog,
+                      onTap: _startNewChatDraft,
                       borderRadius: BorderRadius.circular(6),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -670,7 +584,7 @@ class _ChatPanelState extends State<ChatPanel> {
               currentChatId: widget.currentChatId,
               searchController: _searchController,
               onSelectChat: widget.onSelectChat,
-              onCreateChat: _showCreateChatDialog,
+              onCreateChat: _startNewChatDraft,
               onRenameChat: _showRenameChatDialog,
               onDeleteChat: _showDeleteChatDialog,
               onCloseDrawer: () => setState(() => _isDrawerOpen = false),
@@ -693,6 +607,7 @@ class _ChatPanelState extends State<ChatPanel> {
             onCancel: widget.onInterrupt,
             isGenerating:
                 widget.assistantState == AssistantState.thinking ||
+                widget.assistantState == AssistantState.writing ||
                 widget.messages.any((message) => message.isStreaming),
           ),
         ],

@@ -1,4 +1,4 @@
-"""Interactive local OAuth setup for the read-only Google Calendar connector."""
+"""Interactive local OAuth setup for the Calendar and Google Tasks connectors."""
 
 import argparse
 import json
@@ -16,7 +16,10 @@ from source.config.serviceUrls import (
     GOOGLE_OAUTH_TOKEN_URL,
 )
 
-CALENDAR_READONLY_SCOPE = "https://www.googleapis.com/auth/calendar.events.readonly"
+GOOGLE_WORKSPACE_SCOPES = (
+    "https://www.googleapis.com/auth/calendar.events.readonly",
+    "https://www.googleapis.com/auth/tasks",
+)
 BACKEND_ENV_PATH = BACKEND_PATH / ".env"
 
 
@@ -58,7 +61,7 @@ class _OAuthCallbackHandler(BaseHTTPRequestHandler):
             
             self.result_state["code"] = code
             
-            status, body = 200, b"Calendar authorization completed. You may close this window."
+            status, body = 200, b"Google Workspace authorization completed. You may close this window."
 
         self.send_response(status)
         
@@ -168,14 +171,14 @@ def setup_google_calendar_oauth(credentials_path : Path) -> None:
             "client_id" : client_id,
             "redirect_uri" : redirect_uri,
             "response_type" : "code",
-            "scope" : CALENDAR_READONLY_SCOPE,
+            "scope" : " ".join(GOOGLE_WORKSPACE_SCOPES),
             "access_type" : "offline",
             "prompt" : "consent",
             "state" : state,
         }
     )
 
-    print("Opening Google consent for read-only Calendar access…")
+    print("Opening Google consent for read-only Calendar and Google Tasks access…")
     
     print("If the browser does not open, visit:", authorization_url)
     
@@ -232,7 +235,7 @@ def setup_google_calendar_oauth(credentials_path : Path) -> None:
 def main() -> None:
     
     parser = argparse.ArgumentParser(
-        description = "Authorize read-only Google Calendar access and store credentials in the backend .env."
+        description = "Authorize read-only Google Calendar and Google Tasks access, then store credentials in the backend .env."
     )
     
     parser.add_argument(

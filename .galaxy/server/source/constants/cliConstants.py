@@ -113,6 +113,10 @@ SHORTCUTS_LIST : list[
     ]
 ] = [
     (
+        "CTRL + C",
+        "Stop the current streamed response; return to the CLI prompt",
+    ),
+    (
         "CTRL/CMD + ALT + SHIFT + C",
         "Switch to Chat Message Interactive Mode",
     ),

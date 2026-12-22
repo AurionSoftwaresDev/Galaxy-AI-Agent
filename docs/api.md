@@ -36,10 +36,10 @@ Verifies that the FastAPI server daemon and agent runtime are active and healthy
 These loopback-only routes provide the Flutter dashboard with system usage, backend-discovered tool metadata, bounded recent logs, weather and speech preferences, and an allowlisted environment-variable editor. Status reads return variable names and configured booleans. A separate explicit reveal action can return one requested allowlisted value to the local desktop UI; update and remove actions also require explicit user actions. Editable environment settings cover AI providers, email, calendar, weather/travel, voice/TTS, and MCP. Log results are limited to the latest 200 lines and redact common credential patterns. Restart the backend after edits when integrations that read settings at startup need to reload them.
 
 - `GET /system/usage`: per-core and total CPU load, processor name/core counts/frequency, RAM totals and use, the system volume's capacity/use, OS/version/architecture/hostname/uptime/process count, GPU telemetry when supported, Galaxy process RAM/thread count, and network totals/rates/interfaces/IP addresses. It does not enumerate other mounted drives.
-- `GET /system/tools`: current native and discovered MCP tool names, descriptions, categories, and input schemas, sourced from the running backend registry.
+- `GET /system/tools`: current native and discovered MCP tool names, descriptions, categories, input schemas, response schemas, and response mode, sourced from the running backend registry. Primitive return annotations are included (for example `type: string`) even when LangChain only supplies a generated schema title. A string-returning tool may serialize different JSON/text content for success and error outcomes; that dynamic content is not presented as a fixed object schema.
 - `GET /system/connections`: configured MCP server transport and loaded tool counts plus phone-pairing capability status. It never returns MCP command arguments or credential values.
 - `POST /system/mcp/discover`: body `{"server_name":"local_server"}`; explicitly connects to an already allowlisted MCP server, discovers schemas, and loads tools into the agent for the next turn. Calls still require approval when the agent invokes them.
-- `POST /system/speech/transcribe?language=<mode>`: accepts a short mono 16-bit PCM WAV body at the configured sample rate and returns local Faster-Whisper transcription metadata. The optional selected mode is validated against backend-provided supported languages. `auto` and `hinglish` enable automatic language detection; explicit language codes guide Whisper to that language. This route is loopback-only, bounded by the speech recording size/duration limits, and does not send audio to a hosted transcription service. Model setup is described in the [Desktop UI guide](desktop-ui.md#voice-and-chat).
+- `POST /system/speech/transcribe?language=<mode>`: accepts a short mono 16-bit PCM WAV body at the configured sample rate and returns local Faster-Whisper transcription metadata. The optional selected mode is validated against backend-provided supported languages. `auto` and `hinglish` enable automatic language detection; explicit language codes guide Whisper to that language. This route is loopback-only, bounded by the speech recording size/duration limits, and does not send audio to a hosted transcription service. Model setup is described in the [Desktop UI guide](desktop-ui.md#voice).
 - `GET /system/speech/preferences`: returns the selected recognition mode and language options supported by the installed Faster-Whisper package. Options are backend-generated; `Auto` is listed first and `Hinglish` is the default.
 - `PUT /system/speech/preferences`: body `{"language":"hinglish"}` (or `auto`, `en`, `hi`, or a supported Whisper language code). Saves the desktop's selection locally under the backend databases directory; loopback-only.
 - `POST /system/speech/speak`: body `{"text":"…"}`; plays the response through the selected independent TTS provider, then follows the configured fallback chain. The route is loopback-only and returns the provider used and whether it was a fallback.
@@ -92,7 +92,7 @@ Synchronous single-turn agent execution. Takes a user prompt, processes historic
 ---
 
 ### `GET /generated-images/{image_id}`
-Returns a PNG created by the agent. The server accepts only generated-image IDs and keeps files in the server's configured `databases/generated_images` folder.
+Returns a PNG from the server's configured `databases/generated_images` folder. Generated opaque IDs continue to work; manually added PNGs are also listed by `GET /generated-images` and can be served when the basename contains only letters, digits, dots, underscores, or hyphens and starts with a letter or digit (for example, `image.png`). Other path-like names are rejected.
 
 The image-generation tool call is lazy: Gemini's image client is initialized only when that tool is first used. Set `GALAXY_GEMINI_IMAGE_MODEL` to select the configured Gemini image model. An optional local Qwen Image API can be configured with `GALAXY_QWEN_IMAGE_API_URL` and `GALAXY_QWEN_IMAGE_MODEL`.
 
@@ -191,16 +191,7 @@ Generated image events use this frame; Flutter resolves the ID through `GET /gen
 ```
 
 5. **Error & Rate-Limit Event**:
-If the active model exhausts its quota or encounters an error:
-```json
-{
-  "type": "state_change",
-  "payload": {
-    "state": "error"
-  }
-}
-```
-Followed by:
+The server sends an `error` event with a user-facing message and optional code. For a model-limit error:
 ```json
 {
   "type": "error",
@@ -210,6 +201,7 @@ Followed by:
   }
 }
 ```
+If the active Ollama endpoint refuses the connection, the code is `PROVIDER_CONNECTION_ERROR` and the message tells the user to start Ollama/check its configured address or switch providers. The prompt may already have been saved in the selected chat before a model-connection error occurs.
 
 ---
 
@@ -284,7 +276,7 @@ Loads all historical messages for a specific chat ID.
       "id": 2,
       "chat_id": 2,
       "role": "assistant",
-      "content": "All 46 agent tools and the custom Galaxy Browser are active.",
+      "content": "All 61 agent tools and the custom Galaxy Browser are active.",
       "created_at": "2026-12-03 04:35:15"
     }
   ]
@@ -371,7 +363,7 @@ Returns configuration/package readiness for Gemini, Mistral, OpenAI, Groq, DeepS
 - Set `OLLAMA_BASE_URL` if Ollama is not listening at the default `http://localhost:11434`.
 
 ### `GET /settings/discover-models`
-Queries each configured provider's read-only model-list endpoint and returns account-visible IDs; it does not update the active model or selectable-model configuration. Requires the corresponding provider API key, except for local Ollama. Requests have an 8-second timeout and 1 MB response limit. Model visibility does not guarantee that a model supports LangChain tool calling. The response includes provider-specific model IDs and the currently active provider/model.
+Queries each configured provider's read-only model-list endpoint and returns account-visible IDs; it does not update the active model or selectable-model configuration. Requires the corresponding provider API key, except for local Ollama. Provider requests have an 8-second timeout and 1 MB response limit. The response also includes a separately sourced public metadata catalog from [Models.dev](https://models.dev/providers/inference/) for Gemini, OpenAI, Mistral, Groq, DeepSeek, and Ollama when listed. That catalog includes public model IDs, free/paid pricing classification, context/output token caps, and provider status when listed. Public catalog entries are informational and are not made selectable; only configured or account-visible IDs pass provider-switch validation. It does not provide consistent account-specific remaining quota/rate-limit state. Catalog loading is bounded and can return empty if the source is unavailable. Model visibility does not guarantee tool-call compatibility.
 
 ### `POST /settings/ollama/models/pull`
 Starts a user-requested model pull from the configured local Ollama host. The request model ID is validated; the response uses HTTP `202 Accepted` and includes a job ID. Progress is streamed by Ollama and summarized by the backend.

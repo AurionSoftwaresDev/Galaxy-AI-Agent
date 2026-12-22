@@ -4,9 +4,9 @@ from source.controllers.serverControllers.systemDashboard import (
     connection_status,
     discover_mcp_server,
     environment_status,
-    reveal_environment_value,
-    remove_environment_value,
     read_recent_logs,
+    remove_environment_value,
+    reveal_environment_value,
     speak_speech_response,
     speech_language_preferences,
     speech_playback_activity,
@@ -90,8 +90,12 @@ systemDashboardRouter.put("/environment") (
     update_environment_value
 )
 
-systemDashboardRouter.post("/environment/reveal") (reveal_environment_value)
-systemDashboardRouter.post("/environment/remove") (remove_environment_value)
+systemDashboardRouter.post("/environment/reveal") (
+    reveal_environment_value
+)
+systemDashboardRouter.post("/environment/remove") (
+    remove_environment_value
+)
 
 systemDashboardRouter.get("/weather") (
     weather_snapshot

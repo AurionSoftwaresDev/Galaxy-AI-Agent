@@ -1,6 +1,6 @@
 import difflib
-import shlex
 import re
+import shlex
 
 from rich import box
 from rich.console import Console
@@ -14,35 +14,72 @@ console : Console = Console()
 
 class CLI:
 
-    def __init__(self):
+    def __init__(
+        self,
+    ):
 
-        logger.info("Initialized CLI")
+        logger.info(
+            "Initialized CLI",
+        )
 
-    def extractCommandFromUserPrompt(self, userPrompt : str) -> list[str]:
+    def extractCommandFromUserPrompt(
+        self,
+        userPrompt : str,
+    ) -> list[str]:
 
         strippedPrompt = userPrompt.lstrip()
 
-        if not strippedPrompt.startswith("/"):
+        if not strippedPrompt.startswith(
+            "/",
+        ):
 
             return []
 
         try:
-            parts = shlex.split(strippedPrompt, posix=False)
+            
+            parts = shlex.split(
+                strippedPrompt,
+                posix = False,
+            )
+        
         except ValueError:
+            
             parts = strippedPrompt.split()
-        commands: list[str] = [parts[0]]
-        if parts[0].lower() in {"/keys", "/env-key", "/env-keys"}:
+        
+        commands : list[str] = [
+            parts[0],
+        ]
+        
+        if parts[0].lower() in {
+            "/keys",
+            "/env-key",
+            "/env-keys",
+        }:
+            
             self._pending_command_args = parts[1:]
+        
         else:
+            
             self._pending_command_args = []
 
-        logger.info(f"Extracted CLI COMMANDs From User Prompt : { commands }")
+        logger.info(
+            f"Extracted CLI COMMANDs From User Prompt : { commands }",
+        )
 
         return commands
 
-    def executeCLICommands(self, commands : list[str]) -> str | dict[str, object]:
+    def executeCLICommands(
+        self,
+        commands : list[str],
+    ) -> str | dict[
+        str,
+        object
+    ]:
 
-        commandsOutput : dict[str, object] = {}
+        commandsOutput : dict[
+            str,
+            object
+        ] = {}
 
         for command in commands:
 
@@ -53,12 +90,23 @@ class CLI:
                 registryCommandExecuteFunction = COMMAND_REGISTRY[normalizedCommand]
 
                 commandResponse = (
-                    registryCommandExecuteFunction(*getattr(self, "_pending_command_args", []))
-                    if normalizedCommand in {"/keys", "/env-key", "/env-keys"}
-                    else registryCommandExecuteFunction()
+                    registryCommandExecuteFunction(
+                        *getattr(
+                            self,
+                            "_pending_command_args",
+                            [],
+                        ),
+                    )
+                    if normalizedCommand in {
+                        "/keys",
+                        "/env-key",
+                        "/env-keys",
+                    } else registryCommandExecuteFunction()
                 )
 
-                if len(commands) == 1:
+                if len(
+                    commands,
+                ) == 1:
 
                     return commandResponse
 
@@ -70,27 +118,29 @@ class CLI:
                     word = normalizedCommand,
                     possibilities = COMMAND_REGISTRY.keys(),
                     n = 3,
-                    cutoff = 0.4
+                    cutoff = 0.4,
                 )
 
                 suggestionLine = (
-                    f"\n[cyan]Did you mean:[/cyan] [bold green]{', '.join(suggestions)}[/bold green]"
-                    if suggestions
-                    else ""
+                    f"\n[cyan]Did you mean:[/cyan] [bold green]{ ', '.join(suggestions) }[/bold green]"
+                    if suggestions else ""
                 )
 
                 console.print(
                     Panel(
                         renderable = (
-                            f"[bold yellow]Unknown command:[/bold yellow] [bold red]{command}[/bold red]"
-                            f"{suggestionLine}\n"
-                            "[dim]Type [bold green]/help[/bold green] to view all available commands.[/dim]"
-                        ),
+                        f"[bold yellow]Unknown command:[/bold yellow] [bold red]{ command }[/bold red]"
+                        f"{ suggestionLine }\n"
+                        "[dim]Type [bold green]/help[/bold green] to view all available commands.[/dim]"
+                    ),
                         title = "[bold yellow]CLI Command Not Found[/bold yellow]",
                         border_style = "yellow",
                         box = box.ROUNDED,
-                        padding = (0, 2)
-                    )
+                        padding = (
+                            0,
+                            2
+                        ),
+                    ),
                 )
 
                 commandsOutput[command] = None

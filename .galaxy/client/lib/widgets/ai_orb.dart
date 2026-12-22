@@ -64,6 +64,7 @@ class _AIOrbState extends State<AIOrb> with TickerProviderStateMixin {
   void _syncMotion() {
     final duration = switch (widget.state) {
       AssistantState.thinking => const Duration(milliseconds: 6200),
+      AssistantState.writing => const Duration(milliseconds: 5600),
       AssistantState.speaking => const Duration(milliseconds: 10000),
       AssistantState.recognizing => const Duration(milliseconds: 13000),
       AssistantState.connecting => const Duration(milliseconds: 8000),
@@ -87,7 +88,7 @@ class _AIOrbState extends State<AIOrb> with TickerProviderStateMixin {
       AssistantState.paused => const Color(0xFF52647C),
       AssistantState.connecting => const Color(0xFF62CFFF),
       AssistantState.recognizing => const Color(0xFFFFD36B),
-      AssistantState.thinking => const Color(0xFFA99DFF),
+      AssistantState.thinking || AssistantState.writing => const Color(0xFFA99DFF),
       AssistantState.error => const Color(0xFFFF7187),
       AssistantState.listening || AssistantState.speaking => palette.accent,
     };
@@ -98,7 +99,7 @@ class _AIOrbState extends State<AIOrb> with TickerProviderStateMixin {
     AssistantState.paused => const Color(0xFF27374C),
     AssistantState.connecting => const Color(0xFF238FCB),
     AssistantState.recognizing => const Color(0xFFF4A43A),
-    AssistantState.thinking => const Color(0xFF5D5EEB),
+    AssistantState.thinking || AssistantState.writing => const Color(0xFF5D5EEB),
     AssistantState.error => const Color(0xFFDA3F68),
     AssistantState.listening || AssistantState.speaking => Theme.of(
       context,
@@ -140,7 +141,8 @@ class _AIOrbState extends State<AIOrb> with TickerProviderStateMixin {
                   ? pulse * 0.018 + energy * 0.055
                   : widget.state == AssistantState.listening && !widget.isMuted
                   ? energy * 0.095
-                  : widget.state == AssistantState.thinking
+                  : (widget.state == AssistantState.thinking ||
+                        widget.state == AssistantState.writing)
                   ? pulse * 0.018
                   : 0.0;
               final scale =

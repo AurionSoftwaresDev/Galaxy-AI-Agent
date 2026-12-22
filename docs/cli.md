@@ -54,7 +54,7 @@ When launched with `agent=true` (or directly via `python main.py`):
    - Thinking status spinner
    - Active tool execution badge (e.g. `Executing: open_own_galaxy_custom_browser`, `Executing: open_map`)
    - Streaming response tokens in real-time
-6. **Graceful Exit**: Typing `/exit`, `quit-agent`, or pressing `Ctrl+C` triggers clean memory commits and shutdown.
+6. **Graceful Exit**: Typing `/exit` or `quit-agent` shuts down the CLI. Pressing `Ctrl+C` during an active response stops that turn and returns to the prompt; at the idle prompt it clears the current input.
 
 ---
 
@@ -66,7 +66,7 @@ The agent parses slash commands entered at the `User : ` prompt via `source/term
 |---|---|---|
 | `/help` | `commands.help` | Lists the current slash command reference, syntax, categories, and keyboard shortcuts. |
 | `/status` | `commands.status` | Displays the current runtime health and operational status. |
-| `/tools` | `commands.tools` | Renders an animated live table of all 46 active agent tools. |
+| `/tools` | `commands.tools` | Renders an animated live table of all 61 active agent tools. |
 | `/version` | `commands.version` | Displays the current release version, maintainer (**Aurion-Dev**), active provider, active model, tool count, Python version, platform, and server endpoint. |
 | `/exit` | `commands.exit` | Gracefully closes the interactive agent session. |
 | `/clear` | `commands.clear` | Clears the terminal screen buffer. |
@@ -90,8 +90,11 @@ When `generate_image` runs, the CLI shows a cyan framed image card with its dime
 ## 4. Interactive Model Switcher & Quota Fallback
 
 Typing `/change-model` or `/model` launches `modelChangeDialog.py`:
+- Shows a terminal loading indicator while configured and account-visible models are gathered. The CLI skips the desktop page's public metadata catalog during this step so selection only waits for usable model choices.
 - Merges configured fallback models with account-visible model IDs from the same backend discovery used by the desktop LLM Providers page. Providers without credentials still show their configured fallback models; discovered IDs are added when their account lookup succeeds.
 - Lists models under each provider, including installed Ollama models and IDs returned by hosted-provider model endpoints. `/providers` labels each provider's discovery readiness and shows the active provider/model.
+- In an interactive terminal, type any part of a provider or model name to filter the list; use **↑/↓** to move and **Enter** to select. Provider and model names are color-coded, with **Active** and session **Limit Reached** states shown inline. Press **Ctrl+C** to cancel.
+- In a non-interactive terminal, uses the numbered selection fallback because interactive search and arrow-key controls are unavailable.
 - If live discovery fails, the CLI keeps the configured model choices so model switching remains available.
 - Automatically intercepts rate-limit and quota errors (`ResourceExhausted`, HTTP 429) during chat turns and prompts the operator to switch models without losing conversation context.
 
@@ -100,6 +103,8 @@ Typing `/change-model` or `/model` launches `modelChangeDialog.py`:
 Provider/model switching details are also covered in [LLM Provider Management](llm-provider-management.md).
 
 ## 5. Global Keyboard Shortcuts
+
+While the CLI is streaming a response, press **Ctrl+C** to stop the current generation and return to the input prompt. The CLI reports that the response was stopped and keeps any partial text already generated in the chat history. This is a terminal-local interrupt; it does not exit the CLI.
 
 Galaxy AI Agent registers system-wide global hotkeys via `source/constants/keyboardShortcuts.py` and `keyboardController.py`. Modifiers automatically adapt based on your platform:
 - **macOS (`Darwin`)**: `Cmd`

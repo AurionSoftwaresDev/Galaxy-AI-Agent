@@ -105,16 +105,19 @@ def _model_status(
         }
 
     except (ValueError, json.JSONDecodeError):
+        
         return {
             "success" : False,
             "status" : "invalid_provider_response",
         }
 
 
-def _gemini_models() -> list[dict[
-    str,
-    str
-]]:
+def _gemini_models() -> list[
+    dict[
+        str,
+        str
+    ]
+]:
 
     payload = _get_json(
         GEMINI_MODELS_API_URL,
@@ -168,10 +171,12 @@ def _gemini_models() -> list[dict[
     return result
 
 
-def _openai_models() -> list[dict[
-    str,
-    str
-]]:
+def _openai_models() -> list[
+    dict[
+        str,
+        str
+    ]
+]:
 
     payload = _get_json(
         OPENAI_MODELS_API_URL,
@@ -185,8 +190,7 @@ def _openai_models() -> list[dict[
     } for item in payload.get(
         "data",
         [],
-    )
-            if isinstance(
+    ) if isinstance(
         item,
         dict,
     ) and isinstance(
@@ -200,10 +204,12 @@ def _openai_models() -> list[dict[
 def _compatible_models(
     url : str,
     key : str | None,
-) -> list[dict[
-    str,
-    str
-]]:
+) -> list[
+    dict[
+        str,
+        str
+    ]
+]:
 
     payload = _get_json(
         url,
@@ -217,8 +223,7 @@ def _compatible_models(
     } for item in payload.get(
         "data",
         [],
-    )
-            if isinstance(
+    ) if isinstance(
         item,
         dict,
     ) and isinstance(
@@ -229,10 +234,12 @@ def _compatible_models(
     )]
 
 
-def _mistral_models() -> list[dict[
-    str,
-    str
-]]:
+def _mistral_models() -> list[
+    dict[
+        str,
+        str
+    ]
+]:
 
     payload = _get_json(
         MISTRAL_MODELS_API_URL,
@@ -281,10 +288,12 @@ def _mistral_models() -> list[dict[
     return result
 
 
-def _ollama_models() -> list[dict[
-    str,
-    str
-]]:
+def _ollama_models() -> list[
+    dict[
+        str,
+        str
+    ]
+]:
 
     payload = _get_json(
         f"{PROVIDER_OLLAMA_BASE_URL}/api/tags",
@@ -296,8 +305,7 @@ def _ollama_models() -> list[dict[
     } for item in payload.get(
         "models",
         [],
-    )
-            if isinstance(
+    ) if isinstance(
         item,
         dict,
     ) and isinstance(
@@ -337,8 +345,7 @@ def _provider_discovery_tasks() -> dict[
                 url = GROQ_MODELS_API_URL,
                 key = getGroqAPIKey(),
             ),
-        )
-        if getGroqAPIKey() else {
+        ) if getGroqAPIKey() else {
             "success" : False,
             "status" : "not_configured",
         },
@@ -347,8 +354,7 @@ def _provider_discovery_tasks() -> dict[
                 url = DEEPSEEK_MODELS_API_URL,
                 key = getDeepSeekAPIKey(),
             ),
-        )
-        if getDeepSeekAPIKey() else {
+        ) if getDeepSeekAPIKey() else {
             "success" : False,
             "status" : "not_configured",
         },
@@ -361,6 +367,7 @@ def _provider_discovery_tasks() -> dict[
 def discoverProviderModelIds(
     provider_name : str,
 ) -> list[str]:
+    
     """Return account-visible chat model IDs for one supported provider."""
 
     task = _provider_discovery_tasks().get(
@@ -383,8 +390,7 @@ def discoverProviderModelIds(
         item["id"] for item in result.get(
         "models",
         [],
-    )
-        if isinstance(
+    ) if isinstance(
         item,
         dict,
     ) and isinstance(
@@ -401,6 +407,7 @@ def isProviderModelAvailable(
     model_name : str,
     configured_models : list[str],
 ) -> bool:
+    
     """Allow configured IDs or IDs currently visible to that provider account."""
 
     if model_name in configured_models:
@@ -414,6 +421,7 @@ def isProviderModelAvailable(
 
 def discoverProviderModels(
     response : Response,
+    include_public_catalog : bool = True,
 ) -> dict[
     str,
     object
@@ -438,7 +446,10 @@ def discoverProviderModels(
             for provider_name, future in futures.items()
         }
 
+    public_catalog = _public_model_catalog() if include_public_catalog else {}
+
     from source.agent.agent import getCurrentProviderAndModel
+    
     from source.provider.models import models
 
     active_provider, _, active_model = getCurrentProviderAndModel()
@@ -446,8 +457,204 @@ def discoverProviderModels(
     return {
         "success" : True,
         "providers" : provider_models,
+        "public_catalog" : public_catalog,
         "configured_models" : models,
         "active_provider" : active_provider,
         "active_model" : active_model,
         "note" : "This read-only query does not change the active provider or persist new selectable models. Model visibility does not guarantee tool-call compatibility.",
     }
+
+
+def _public_model_catalog() -> dict[
+    str,
+    list[
+        dict[
+            str,
+            object
+        ]
+    ]
+]:
+    
+    """Return a small public metadata catalog; it never grants model access."""
+
+    request = Request(
+        "https://models.dev/api.json?type=all",
+        headers = {
+            "User-Agent" : "Galaxy-AI-Agent/1.0",
+        },
+        method = "GET",
+    )
+    
+    try:
+        
+        with urlopen(
+            request,
+            timeout = 5,
+        ) as response:
+            
+            raw = response.read(
+                12 * 1024 * 1024 + 1,
+            )
+        
+        if len(
+            raw,
+        ) > 12 * 1024 * 1024:
+            
+            return {}
+        
+        payload = json.loads(
+            raw.decode(
+                "utf-8",
+            ),
+        )
+    
+    except (OSError, ValueError, json.JSONDecodeError):
+        
+        return {}
+
+    aliases = {
+        "google" : "Gemini",
+        "openai" : "OpenAI",
+        "mistral" : "Mistral",
+        "groq" : "Groq",
+        "deepseek" : "DeepSeek",
+        "ollama" : "Ollama",
+    }
+    
+    result : dict[
+        str,
+        list[
+            dict[
+                str,
+                object
+            ]
+        ]
+    ] = {}
+    
+    if not isinstance(
+        payload,
+        dict,
+    ):
+        
+        return result
+    
+    for source, provider_name in aliases.items():
+        
+        provider = payload.get(
+            source,
+        )
+        
+        provider_models = provider.get(
+            "models",
+            {},
+        ) if isinstance(
+            provider,
+            dict,
+        ) else {}
+        
+        if not isinstance(
+            provider_models,
+            dict,
+        ):
+            
+            continue
+        
+        items = []
+        
+        for model_id, model in provider_models.items():
+            
+            if not isinstance(
+                model_id,
+                str,
+            ) or not isinstance(
+                model,
+                dict,
+            ):
+                
+                continue
+            
+            cost = model.get(
+                "cost",
+            ) if isinstance(
+                model.get(
+                    "cost",
+                ),
+                dict,
+            ) else {}
+            
+            input_cost = cost.get(
+                "input",
+            )
+            
+            output_cost = cost.get(
+                "output",
+            )
+            
+            limit = model.get(
+                "limit",
+            ) if isinstance(
+                model.get(
+                    "limit",
+                ),
+                dict,
+            ) else {}
+            
+            items.append(
+                {
+                    "id" : model_id[:160],
+                    "name" : str(
+                        model.get(
+                            "name",
+                        ) or model_id,
+                    )[:180],
+                    "input_cost" : input_cost if isinstance(
+                        input_cost,
+                        (int, float),
+                    ) else None,
+                    "output_cost" : output_cost if isinstance(
+                        output_cost,
+                        (int, float),
+                    ) else None,
+                    "context" : limit.get(
+                        "context",
+                    ) if isinstance(
+                        limit.get(
+                            "context",
+                        ),
+                        int,
+                    ) else None,
+                    "output_limit" : limit.get(
+                        "output",
+                    ) if isinstance(
+                        limit.get(
+                            "output",
+                        ),
+                        int,
+                    ) else None,
+                    "status" : str(
+                        model.get(
+                            "status",
+                        ) or "",
+                    )[:40],
+                    "access" : (
+                        "free"
+                        if input_cost == 0 and output_cost == 0 else "paid" if isinstance(
+                            input_cost,
+                            (int, float),
+                        ) or isinstance(
+                            output_cost,
+                            (int, float),
+                        ) else "unknown"
+                    ),
+                },
+            )
+            
+            if len(
+                items,
+            ) >= 500:
+                
+                break
+        
+        result[provider_name] = items
+    
+    return result

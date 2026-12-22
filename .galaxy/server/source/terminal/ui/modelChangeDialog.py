@@ -4,6 +4,7 @@ import time
 from typing import Any
 
 import questionary
+from prompt_toolkit.styles import Style
 from rich import box
 from rich.console import Console
 from rich.panel import Panel
@@ -57,7 +58,7 @@ def isModelLimitError(
 ) -> bool:
 
     visited : set[int] = set()
-    
+
     stack : list[BaseException] = [
         error,
     ]
@@ -175,14 +176,14 @@ def getOrderedModelOptions(
             str
         ]
     ] = []
-    
+
     currentOrOther : list[
         tuple[
             str,
             str
         ]
     ] = []
-    
+
     exhaustedList : list[
         tuple[
             str,
@@ -213,6 +214,41 @@ def getOrderedModelOptions(
     return availableAlternatives + currentOrOther + exhaustedList
 
 
+def _loadModelOptions(
+    active_provider : str,
+    active_model : str,
+    exhausted_models : set[
+        tuple[
+            str,
+            str
+        ]
+    ],
+) -> list[
+    tuple[
+        str,
+        str
+    ]
+]:
+
+    terminalUI.start()
+    
+    terminalUI.loading(
+        loading_message = "Loading configured and account-visible models...",
+    )
+
+    try:
+
+        return getOrderedModelOptions(
+            active_provider = active_provider,
+            active_model = active_model,
+            exhausted_models = exhausted_models,
+        )
+
+    finally:
+
+        terminalUI.finish()
+
+
 def _renderModelChangeDialogPanel(
     reason : str,
     active_provider : str,
@@ -240,7 +276,7 @@ def _renderModelChangeDialogPanel(
             "Model Limit Reached!\n",
             style = "bold yellow",
         )
-        
+
         infoText.append(
             f"Current model ({active_provider}: {active_model}) cannot continue.\n",
             style = "white",
@@ -267,7 +303,7 @@ def _renderModelChangeDialogPanel(
         )
 
         panelTitle = "[bold yellow]Model Limit Reached - Change Model Dialog[/bold yellow]"
-        
+
         borderStyle = "yellow"
 
     else:
@@ -276,14 +312,14 @@ def _renderModelChangeDialogPanel(
             "Change Active AI Agent Model\n",
             style = "bold cyan",
         )
-        
+
         infoText.append(
             f"Currently active: {active_provider}: {active_model}",
             style = "white",
         )
 
         panelTitle = "[bold cyan]Change AI Agent Model Dialog[/bold cyan]"
-        
+
         borderStyle = "cyan"
 
     modelTable : Table = Table(
@@ -298,17 +334,17 @@ def _renderModelChangeDialogPanel(
         style = "bold yellow",
         justify = "center",
     )
-    
+
     modelTable.add_column(
         header = "Provider",
         style = "magenta",
     )
-    
+
     modelTable.add_column(
         header = "Model",
         style = "green",
     )
-    
+
     modelTable.add_column(
         header = "Status",
         justify = "center",
@@ -346,7 +382,7 @@ def _renderModelChangeDialogPanel(
     console.print(
         "",
     )
-    
+
     console.print(
         Panel(
             renderable = infoText,
@@ -360,7 +396,7 @@ def _renderModelChangeDialogPanel(
             expand = True,
         ),
     )
-    
+
     console.print(
         modelTable,
     )
@@ -401,15 +437,51 @@ def _buildQuestionaryChoices(
                 "Active",
             )
 
-        suffix = f" [{', '.join(tags)}]" if tags else ""
+        suffix = f"  ·  {' / '.join(tags)}" if tags else ""
+
+        title = [
+            (
+                "class:provider",
+                providerName,
+            ),
+            (
+                "class:separator",
+                "  ›  ",
+            ),
+            (
+                "class:model",
+                modelName,
+            ),
+        ]
+
+        if suffix:
+
+            title.append(
+                (
+                "class:limit" if
+                (providerName, modelName) in exhausted_models else "class:active" if
+                (providerName, modelName) == (active_provider, active_model) else "class:available",
+                suffix,
+            ),
+            )
+
+        description = (
+            "Limit reached during this session"
+            if (providerName,
+                        modelName) in exhausted_models else "Currently active model" if
+                       (providerName,
+                        modelName) == (active_provider,
+                                       active_model) else "Configured or account-visible model"
+        )
 
         choices.append(
             questionary.Choice(
-                title = f"{providerName} : {modelName}{suffix}",
+                title = title,
                 value = (
                     providerName,
                     modelName
                 ),
+                description = description,
             ),
         )
 
@@ -421,6 +493,27 @@ def _buildQuestionaryChoices(
     )
 
     return choices
+
+
+def _modelPromptStyle() -> Style:
+
+    return Style.from_dict(
+        {
+            "qmark" : "fg:#22d3ee bold",
+            "question" : "bold fg:#e2e8f0",
+            "answer" : "fg:#34d399 bold",
+            "instruction" : "fg:#94a3b8 italic",
+            "pointer" : "fg:#22d3ee bold",
+            "highlighted" : "bg:#142336 fg:#f8fafc bold",
+            "selected" : "fg:#34d399",
+            "separator" : "fg:#64748b",
+            "provider" : "fg:#c4b5fd bold",
+            "model" : "fg:#e2e8f0",
+            "active" : "fg:#34d399 bold",
+            "limit" : "fg:#fb7185 bold",
+            "available" : "fg:#38bdf8",
+        },
+    )
 
 
 def _promptFallbackSelection(
@@ -469,7 +562,7 @@ def _applySelectedModel(
 ]:
 
     terminalUI.start()
-    
+
     terminalUI.loading(
         loading_message = f"Switching to {selected_provider}: {selected_model}...",
     )
@@ -484,7 +577,7 @@ def _applySelectedModel(
     )
 
     terminalUI.completed()
-    
+
     terminalUI.finish()
 
     console.print(
@@ -531,10 +624,11 @@ async def showModelChangeDialogAsync(
             (activeProvider, activeModel),
         )
 
-    modelOptions = getOrderedModelOptions(
-        active_provider = activeProvider,
-        active_model = activeModel,
-        exhausted_models = exhaustedSet,
+    modelOptions = await asyncio.to_thread(
+        _loadModelOptions,
+        activeProvider,
+        activeModel,
+        exhaustedSet,
     )
 
     if not modelOptions:
@@ -573,6 +667,10 @@ async def showModelChangeDialogAsync(
                     "Choose a model to switch to:",
                     choices = choices,
                     pointer = ">",
+                    style = _modelPromptStyle(),
+                    use_search_filter = True,
+                    use_jk_keys = False,
+                    instruction = "Type to filter · ↑/↓ to move · Enter to select · Ctrl+C to cancel",
                 ).ask_async()
 
             else:
@@ -612,7 +710,7 @@ async def showModelChangeDialogAsync(
                 str,
             ) for item in selectedChoice)
         ):
-            
+
             logger.warning(
                 f"Invalid model selection received: {selectedChoice!r}",
             )
@@ -636,7 +734,7 @@ async def showModelChangeDialogAsync(
 
             logger.error(
                 f"Failed to switch to {selectedProvider}: {selectedModel}. "
-                         f"Error: {switchError}",
+                f"Error: {switchError}",
             )
 
             console.print(
@@ -673,7 +771,7 @@ def showModelChangeDialogSync(
 
     activeProvider, _, activeModel = getCurrentProviderAndModel()
 
-    modelOptions = getOrderedModelOptions(
+    modelOptions = _loadModelOptions(
         active_provider = activeProvider,
         active_model = activeModel,
         exhausted_models = exhaustedSet,
@@ -727,6 +825,10 @@ def showModelChangeDialogSync(
                     "Choose a model to switch to:",
                     choices = choices,
                     pointer = ">",
+                    style = _modelPromptStyle(),
+                    use_search_filter = True,
+                    use_jk_keys = False,
+                    instruction = "Type to filter · ↑/↓ to move · Enter to select · Ctrl+C to cancel",
                 ).ask()
 
             else:
@@ -768,7 +870,7 @@ def showModelChangeDialogSync(
 
             logger.error(
                 f"Failed to switch to {selectedProvider}: {selectedModel}. "
-                         f"Error: {switchError}",
+                f"Error: {switchError}",
             )
 
             console.print(

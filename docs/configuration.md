@@ -113,21 +113,21 @@ The connector requires an IMAP-enabled mailbox. It uses TLS and fetches message 
 
 For Gmail, IMAP is enabled automatically for personal accounts; Google recommends “Sign in with Google” where available, but this connector currently accepts a password/app password. See [Gmail's current IMAP guidance](https://support.google.com/mail/answer/7126229?hl=en).
 
-### Read-only Google Calendar connector (Optional)
+### Google Calendar and Tasks connectors (Optional)
 
-Configure an OAuth refresh token that was granted the `https://www.googleapis.com/auth/calendar.events.readonly` scope. Galaxy refreshes the access token over HTTPS and calls the Google Calendar events list API. Follow Google's [Calendar API quickstart](https://developers.google.com/workspace/calendar/api/quickstart/python) to create a Cloud project, enable the API, configure the consent screen, and create an OAuth client with application type **Desktop app**. Then run this local helper from `.galaxy/server`:
+Google Tasks does **not** need a separate API key. It uses the same Google OAuth Desktop credentials as Calendar: client ID, client secret, and an offline refresh token. The local helper requests `https://www.googleapis.com/auth/calendar.events.readonly` and `https://www.googleapis.com/auth/tasks`; the Tasks scope permits task-list and task mutations, which Galaxy separately approval-gates per tool call. If you previously authorized Calendar only, run the helper again to grant Tasks access. In the same Google Cloud project, enable both the Calendar API and [Google Tasks API](https://console.cloud.google.com/apis/library/tasks.googleapis.com). Follow Google's [Calendar API quickstart](https://developers.google.com/workspace/calendar/api/quickstart/python) to create a Cloud project, configure the consent screen, and create an OAuth client with application type **Desktop app**. Then run this local helper from `.galaxy/server`:
 
 ```powershell
 python -m source.services.googleCalendarOAuthSetup C:\path\to\client_secret.json
 ```
 
-It opens Google's consent page for read-only Calendar access, receives the callback on a temporary loopback port, and stores the client ID, client secret, and refresh token in the active runtime `.env` without printing the token. Restart Galaxy afterward. The helper uses Google's [OAuth offline-access flow](https://developers.google.com/identity/protocols/oauth2/web-server); its browser consent and refresh-token setup are now local to Galaxy. Do not share the downloaded client JSON or `.env` file.
+It opens Google's consent page for read-only Calendar and Tasks access, receives the callback on a temporary loopback port, and stores the client ID, client secret, and refresh token in the active runtime `.env` without printing the token. Restart Galaxy afterward. The helper uses Google's [OAuth offline-access flow](https://developers.google.com/identity/protocols/oauth2/web-server); its browser consent and refresh-token setup are local to Galaxy.
 
 | Variable Name | Type | Description / Where to get it |
 |---|---|---|
 | `GOOGLE_CALENDAR_CLIENT_ID` | String | OAuth client ID created in [Google Cloud Console → APIs & Services → Credentials](https://console.cloud.google.com/apis/credentials). |
 | `GOOGLE_CALENDAR_CLIENT_SECRET` | Secret | Secret belonging to that OAuth client; available with the client in [Google Cloud Credentials](https://console.cloud.google.com/apis/credentials). |
-| `GOOGLE_CALENDAR_REFRESH_TOKEN` | Secret | Offline-access refresh token with the read-only Calendar events scope. Generate it during OAuth authorization as described in Google's [OAuth guide](https://developers.google.com/identity/protocols/oauth2/web-server) or with the [OAuth Playground](https://developers.google.com/oauthplayground/). |
+| `GOOGLE_CALENDAR_REFRESH_TOKEN` | Secret | Offline-access refresh token granted both read-only Calendar events and Google Tasks scopes by the local helper above. |
 
 If you prefer manual setup, keep all three values in the active runtime `.env`; do not commit or paste them into chat. OAuth verification/testing requirements depend on how the Google consent screen is configured.
 
@@ -166,7 +166,7 @@ SMTP_SERVER_HOST="smtp.gmail.com"
 # IMAP_USERNAME="your-address@example.com"
 # IMAP_PASSWORD="your-app-password"
 
-### Read-only Google Calendar connector (optional) ###
+### Google Calendar and Tasks connector (optional; Calendar read-only, task edits approval-gated) ###
 # GOOGLE_CALENDAR_CLIENT_ID="your-oauth-client-id"
 # GOOGLE_CALENDAR_CLIENT_SECRET="your-oauth-client-secret"
 # GOOGLE_CALENDAR_REFRESH_TOKEN="your-readonly-refresh-token"
@@ -236,10 +236,12 @@ All SQLite storage paths are configured in `source/config/databasePaths.py`:
 ```python
 MEMORY_STORE_PATH = Path(...) / "databases" / "memory.db"
 CHAT_STORE_PATH   = Path(...) / "databases" / "chats.db"
+PERSONAL_TASKS_PATH = Path(...) / "databases" / "personal_tasks.db"
 ```
 
 - **`memory.db`**: Stores continuous conversational turns (`messages` table). Automatically initialized on startup by `initializeAgentMemory()`.
 - **`chats.db`**: Stores distinct named chat sessions and associated messages (`chats` and `messages` tables). Automatically initialized by `initializeChatAgentMemory()`.
+- **`personal_tasks.db`**: Stores the user's local personal task list. Created lazily by personal-task tools; task edits require explicit approval and due dates do not trigger scheduled runs.
 
 The database root is created as needed by storage code. The files are `databases/memory.db` and `databases/chats.db` under the active runtime root (the selected package folder when packaged, default `build/server/`; `.galaxy/server/` in source mode).
 

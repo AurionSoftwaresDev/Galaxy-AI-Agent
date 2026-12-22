@@ -12,6 +12,7 @@ enum AssistantState {
   paused,
   recognizing,
   thinking,
+  writing,
   speaking,
   error;
 
@@ -32,6 +33,8 @@ enum AssistantState {
         return 'Recognizing';
       case AssistantState.thinking:
         return 'Thinking';
+      case AssistantState.writing:
+        return 'Writing';
       case AssistantState.speaking:
         return 'Speaking';
       case AssistantState.error:
@@ -53,6 +56,8 @@ enum AssistantState {
         return 'Transcribing your recording locally...';
       case AssistantState.thinking:
         return 'Galaxy AI is reasoning...';
+      case AssistantState.writing:
+        return 'Putting the response together...';
       case AssistantState.speaking:
         return 'Press Esc or click orb to interrupt';
       case AssistantState.error:
@@ -85,13 +90,19 @@ class ToolActivity {
   final String toolId;
   final String statusText;
   final bool isActive;
+  final List<String> sourceDomains;
+  final ToolActivityKind kind;
 
   const ToolActivity({
     required this.toolId,
     required this.statusText,
     this.isActive = true,
+    this.sourceDomains = const [],
+    this.kind = ToolActivityKind.generic,
   });
 }
+
+enum ToolActivityKind { web, local, system, generic }
 
 /// Categorized frontend/transport error model for clean UI presentation.
 enum AssistantErrorType {

@@ -27,11 +27,9 @@ fi
 "$PYTHON" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' \
     || error_exit "Python 3.10 or newer is required."
 
-"$PYTHON" -m pip install --disable-pip-version-check -r "$REQUIREMENTS" \
-    || error_exit "Backend dependencies could not be installed."
-
-"$PYTHON" -m pip install --disable-pip-version-check -r "$BUILD_REQUIREMENTS" \
-    || error_exit "cx_Freeze build dependencies could not be installed."
+echo "[INFO] Resolving and installing backend plus packaging requirements together..."
+"$PYTHON" -m pip install --disable-pip-version-check -r "$REQUIREMENTS" -r "$BUILD_REQUIREMENTS" \
+    || error_exit "Backend and packaging dependencies could not be resolved together."
 
 "$PYTHON" -m pip check \
     || error_exit "Installed backend and packaging requirements conflict. Resolve the reported versions before building."

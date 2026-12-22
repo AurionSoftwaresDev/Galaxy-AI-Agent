@@ -5,6 +5,7 @@
 [project]
 name = "galaxy-dev-tools"
 version = "1.0.0"
+description = "Galaxy AI Agent"
 requires-python = ">=3.10"
 
 # ============================================================

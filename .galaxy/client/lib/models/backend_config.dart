@@ -181,6 +181,12 @@ class BackendEvent {
           assistantState: AssistantState.thinking,
         );
       }
+      if (rawState == 'writing') {
+        return const BackendEvent(
+          type: BackendEventType.stateChange,
+          assistantState: AssistantState.writing,
+        );
+      }
       if (rawState == 'completed') {
         return const BackendEvent(
           type: BackendEventType.stateChange,
@@ -211,7 +217,7 @@ class BackendEvent {
       final content = payload['content'] as String? ?? '';
       return BackendEvent(
         type: BackendEventType.textDelta,
-        assistantState: AssistantState.speaking,
+        assistantState: AssistantState.writing,
         textDelta: content,
       );
     }
@@ -262,13 +268,36 @@ class BackendEvent {
     if (rawType == 'tool_activity' || payload.containsKey('tool_name')) {
       final toolName = (payload['tool_name'] as String?) ?? 'tool';
       final completed = payload['status'] == 'completed';
+      final sourceDomains = (payload['source_domains'] as List<dynamic>? ?? [])
+          .whereType<String>()
+          .where((domain) =>
+              RegExp(r'^[a-z0-9.-]{1,253}$').hasMatch(domain) &&
+              domain.contains('.') &&
+              !domain.startsWith('.'))
+          .take(6)
+          .toList(growable: false);
+      final activity = switch (toolName) {
+        'deep_search' => ('Searching the web', ToolActivityKind.web),
+        'fetching_news' => ('Checking current news', ToolActivityKind.web),
+        'search_local_documents' =>
+          ('Searching local documents', ToolActivityKind.local),
+        'search_personal_memory' || 'search_conversation_history' =>
+          ('Searching saved context', ToolActivityKind.local),
+        'generate_image' => ('Creating an image', ToolActivityKind.generic),
+        _ => ('Working with ${toolName.replaceAll('_', ' ')}',
+            ToolActivityKind.system),
+      };
       return BackendEvent(
         type: BackendEventType.stateChange,
         assistantState: AssistantState.thinking,
         toolActivity: ToolActivity(
           toolId: toolName,
-          statusText: completed ? '$toolName completed' : 'Using $toolName...',
+          statusText: completed
+              ? (sourceDomains.isNotEmpty ? 'Sources found' : 'Reviewing results')
+              : activity.$1,
           isActive: !completed,
+          sourceDomains: sourceDomains,
+          kind: activity.$2,
         ),
       );
     }

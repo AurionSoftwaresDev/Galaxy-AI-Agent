@@ -16,7 +16,8 @@ class ChatController extends ChangeNotifier {
     final StringBuffer _pendingStreamingDelta = StringBuffer();
 
     int? _currentChatId;
-    String _currentChatTitle = 'Untitled Chat';
+    String _currentChatTitle = 'New chat';
+    bool _hasExplicitDraft = false;
     String? _activeStreamingMessageId;
     String? _pendingStreamingMessageId;
     String _streamingSubtitle = '';
@@ -47,14 +48,14 @@ class ChatController extends ChangeNotifier {
             ..addAll(sessions);
 
         if (_chatSessions.isNotEmpty) {
-            if (_currentChatId == null) {
+            if (_currentChatId == null && !_hasExplicitDraft) {
                 final first = _chatSessions.first;
                 final id = (first['id'] as num?)?.toInt() ?? 1;
                 final title = first['title'] as String? ?? 'Untitled Chat';
                 await selectChat(id, title);
             }
-        } else {
-            await createNewChat('Untitled Chat');
+        } else if (_currentChatId == null) {
+            _currentChatTitle = 'New chat';
         }
 
         notifyListeners();
@@ -70,31 +71,41 @@ class ChatController extends ChangeNotifier {
 
     Future<void> createNewChat([String? title]) async {
         _discardPendingStreamingText();
-        final chatTitle = (title != null && title.trim().isNotEmpty)
-            ? title.trim()
-            : 'Untitled Chat';
-        final response = await _backendClient.createChat(chatTitle);
 
-        var newId = 1;
-        var newTitle = chatTitle;
-        if (response != null) {
-            newId = (response['Chat Id'] as num?)?.toInt() ?? 1;
-            newTitle = response['Chat Title'] as String? ?? chatTitle;
+        final chatTitle = title?.trim();
+        if (chatTitle == null || chatTitle.isEmpty) {
+            _messages.clear();
+            _activeStreamingMessageId = null;
+            _streamingSubtitle = '';
+            _currentChatId = null;
+            _currentChatTitle = 'New chat';
+            _hasExplicitDraft = true;
+            notifyListeners();
+            return;
         }
 
+        final response = await _backendClient.createChat(chatTitle);
+        final newId = (response?['Chat Id'] as num?)?.toInt();
+        if (newId == null) {
+            _currentChatId = null;
+            _currentChatTitle = chatTitle;
+            _hasExplicitDraft = true;
+            notifyListeners();
+            return;
+        }
+
+        final newTitle = response?['Chat Title'] as String? ?? chatTitle;
         _currentChatId = newId;
         _currentChatTitle = newTitle;
-        _messages.clear();
-        _activeStreamingMessageId = null;
-        _streamingSubtitle = '';
+        _hasExplicitDraft = false;
 
         final sessions = await _backendClient.fetchAllChats();
         _chatSessions
             ..clear()
             ..addAll(sessions);
-        if (_chatSessions.isEmpty) {
+        if (!_chatSessions.any((chat) => chat['id'] == newId)) {
             final now = DateTime.now().toIso8601String();
-            _chatSessions.add({
+            _chatSessions.insert(0, {
                 'id': newId,
                 'title': newTitle,
                 'created_at': now,
@@ -105,10 +116,15 @@ class ChatController extends ChangeNotifier {
         notifyListeners();
     }
 
+    void preserveDraftDuringReconnect() {
+        if (_currentChatId == null) _hasExplicitDraft = true;
+    }
+
     Future<void> selectChat(int chatId, String title) async {
         _discardPendingStreamingText();
         _currentChatId = chatId;
         _currentChatTitle = title;
+        _hasExplicitDraft = false;
         _messages.clear();
         _activeStreamingMessageId = null;
         _streamingSubtitle = '';
@@ -172,7 +188,7 @@ class ChatController extends ChangeNotifier {
                 final nextTitle = nextChat['title'] as String? ?? 'Untitled Chat';
                 await selectChat(nextId, nextTitle);
             } else {
-                await createNewChat('Untitled Chat');
+                await createNewChat();
             }
         }
         notifyListeners();

@@ -70,7 +70,7 @@ class ExecuteScript {
                 return false;
             }
 
-            std::cout << "Building " << subFolder << " script : " << scriptName << "...\n";
+            std::cout << "Building " << subFolder << " script : " << scriptName << "...\n" << std::flush;
 
             if (!serverOutputDirectory.empty()) {
 

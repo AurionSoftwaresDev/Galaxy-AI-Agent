@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../models/assistant_state.dart';
+import '../theme/galaxy_theme.dart';
 
 /// Shows the recent measured audio-level envelope and optional PCM spectrum.
 class WaveformVisualizer extends StatelessWidget {
@@ -25,19 +26,20 @@ class WaveformVisualizer extends StatelessWidget {
     this.height = 56,
   });
 
-  Color _color() => switch (state) {
-    AssistantState.recognizing => const Color(0xFFFFD36B),
-    AssistantState.thinking => const Color(0xFFA39BFF),
+  Color _color(GalaxyPalette palette) => switch (state) {
+    AssistantState.recognizing => palette.voiceWaveEnd,
+    AssistantState.thinking || AssistantState.writing => palette.voiceWaveEnd,
     AssistantState.error => const Color(0xFFFF7187),
-    AssistantState.connecting => const Color(0xFF8EDBFF),
+    AssistantState.connecting => palette.voiceWaveStart,
     AssistantState.disconnected ||
     AssistantState.paused => const Color(0xFF526985),
     AssistantState.listening ||
-    AssistantState.speaking => const Color(0xFF59DEFF),
+    AssistantState.speaking => palette.voiceWaveStart,
   };
 
   @override
   Widget build(BuildContext context) {
+    final palette = Theme.of(context).extension<GalaxyPalette>()!;
     final active =
         !isMuted &&
         state != AssistantState.paused &&
@@ -51,7 +53,8 @@ class WaveformVisualizer extends StatelessWidget {
           amplitude: active ? amplitude : 0,
           spectrum: spectrum,
           amplitudeHistory: amplitudeHistory,
-          color: _color(),
+          color: _color(palette),
+          secondaryColor: palette.voiceWaveEnd,
           active: active,
         ),
       ),
@@ -64,6 +67,7 @@ class _AudioEnvelopePainter extends CustomPainter {
   final List<double> spectrum;
   final List<double> amplitudeHistory;
   final Color color;
+  final Color secondaryColor;
   final bool active;
 
   const _AudioEnvelopePainter({
@@ -71,6 +75,7 @@ class _AudioEnvelopePainter extends CustomPainter {
     required this.spectrum,
     required this.amplitudeHistory,
     required this.color,
+    required this.secondaryColor,
     required this.active,
   });
 
@@ -179,9 +184,9 @@ class _AudioEnvelopePainter extends CustomPainter {
       ..shader = LinearGradient(
         colors: [
           color.withValues(alpha: 0),
-          color.withValues(alpha: active ? 0.48 : 0.12),
+          secondaryColor.withValues(alpha: active ? 0.48 : 0.12),
           Colors.white.withValues(alpha: active ? 0.62 : 0.14),
-          color.withValues(alpha: active ? 0.48 : 0.12),
+          secondaryColor.withValues(alpha: active ? 0.48 : 0.12),
           color.withValues(alpha: 0),
         ],
       ).createShader(bounds);
@@ -195,5 +200,6 @@ class _AudioEnvelopePainter extends CustomPainter {
       !identical(oldDelegate.spectrum, spectrum) ||
       !identical(oldDelegate.amplitudeHistory, amplitudeHistory) ||
       oldDelegate.color != color ||
+      oldDelegate.secondaryColor != secondaryColor ||
       oldDelegate.active != active;
 }

@@ -48,6 +48,7 @@ def getProviderModelCatalog() -> tuple[
 
         discovery = discoverProviderModels(
             response = Response(),
+            include_public_catalog = False,
         )
         
         discovered_statuses = discovery.get(

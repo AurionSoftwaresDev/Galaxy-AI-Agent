@@ -6,10 +6,23 @@ from fastapi.responses import FileResponse
 
 from source.tools.features.imageGeneration import (
     GENERATED_IMAGES_ROOT,
-    generated_image_path,
 )
 
 generatedImagesRouter = APIRouter()
+_GALLERY_IMAGE_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+
+
+def _gallery_image_path(image_id: str):
+    """Resolve a gallery PNG by safe file stem, including manually added files."""
+
+    if not _GALLERY_IMAGE_ID_PATTERN.fullmatch(image_id):
+        raise ValueError("Invalid gallery image ID")
+
+    root = GENERATED_IMAGES_ROOT.resolve()
+    path = (root / f"{image_id}.png").resolve()
+    if path.parent != root:
+        raise ValueError("Invalid gallery image path")
+    return path
 
 
 @generatedImagesRouter.get("/generated-images")
@@ -21,7 +34,11 @@ async def list_generated_images() -> dict:
     files = [
         path
         for path in GENERATED_IMAGES_ROOT.glob(pattern = "*.png")
-        if re.fullmatch(pattern = r"[0-9a-f]{32}", string = path.stem) and path.is_file()
+        if (
+            _GALLERY_IMAGE_ID_PATTERN.fullmatch(path.stem)
+            and path.is_file()
+            and path.resolve().parent == GENERATED_IMAGES_ROOT.resolve()
+        )
     ]
     files.sort(key = lambda path: path.stat().st_mtime, reverse = True)
 
@@ -41,11 +58,11 @@ async def list_generated_images() -> dict:
 
 @generatedImagesRouter.get("/generated-images/{image_id}")
 async def get_generated_image(image_id : str) -> FileResponse:
-    """Serve a saved PNG only when its opaque generated-image ID is valid."""
+    """Serve a saved PNG when its gallery ID resolves inside the image folder."""
     
     try:
         
-        path = generated_image_path(image_id)
+        path = _gallery_image_path(image_id)
 
     except ValueError as error: raise HTTPException(
         status_code = 404, 

@@ -35,7 +35,7 @@ class TerminalUI:
 
         if provider_name and model_name and model_name != "Unknown Model":
 
-            self.modelLabel = f"{provider_name} • {model_name}"
+            self.modelLabel = f"{ provider_name } • { model_name }"
 
         elif provider_name:
 
@@ -64,8 +64,15 @@ class TerminalUI:
         if self.currentState == "tool":
 
             return Text(
-                text  = f"Running tool: { self.currentTool }...",
+                text  = f"{ self.currentTool }...",
                 style = "yellow"
+            )
+
+        if self.currentState == "analyzing":
+
+            return Text(
+                text = "Reviewing results and planning the next step...",
+                style = "bright_cyan",
             )
 
         if self.currentState == "completed":
@@ -150,15 +157,27 @@ class TerminalUI:
 
             self.start()
 
+        tool_labels = {
+            "deep_search": "Searching the web",
+            "fetching_news": "Checking current news",
+            "search_local_documents": "Searching local documents",
+            "search_personal_memory": "Searching saved context",
+            "search_conversation_history": "Searching conversation history",
+            "generate_image": "Creating an image",
+        }
+
         self.currentState = "tool"
 
-        self.currentTool = toolName
+        self.currentTool = tool_labels.get(
+            toolName,
+            toolName.replace("_", " ").strip().capitalize(),
+        )
 
         self._refresh()
 
     def toolCompleted(self) -> None:
 
-        self.currentState = "thinking"
+        self.currentState = "analyzing"
 
         self.currentTool = None
 

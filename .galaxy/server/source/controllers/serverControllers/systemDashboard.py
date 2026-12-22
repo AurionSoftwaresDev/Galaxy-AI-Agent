@@ -1,51 +1,58 @@
 """Local desktop dashboard endpoints for system usage, logs, weather, and env setup."""
 
-import asyncio
-import io
+import inspect
 import json
 import os
 import platform
 import socket
 import threading
 import time
-import wave
 from datetime import datetime
 
 import psutil
-from dotenv import dotenv_values, set_key
 from fastapi import HTTPException, Request
+from pydantic import TypeAdapter
 
-from source.config.databasePaths import DATABASES_ROOT_PATH, WEATHER_LOCATION_PATH
 from source.config.LogPaths import AGENT_LOGS_PATH, SERVER_LOGS_PATH
 from source.config.RootPaths import ROOT_PATH
 from source.config.toolConfigurations.systemDashboardConfig import (
     SYSTEM_DASHBOARD_ALLOWED_CLIENTS,
-    SYSTEM_DASHBOARD_EDITABLE_ENV_KEYS,
-    SYSTEM_DASHBOARD_ENV_FILE,
-    SYSTEM_DASHBOARD_ENV_SECTIONS,
     SYSTEM_DASHBOARD_LOG_LINE_MAX_CHARS,
     SYSTEM_DASHBOARD_LOG_MAX_BYTES,
     SYSTEM_DASHBOARD_LOG_MAX_LINES,
     SYSTEM_DASHBOARD_PHONE_STATUS,
-    SYSTEM_DASHBOARD_SECRET_ENV_KEYS,
     SYSTEM_DASHBOARD_SECRET_LOG_REGEX,
-    SYSTEM_DASHBOARD_SPEECH_MAX_BYTES,
-    SYSTEM_DASHBOARD_SPEECH_MAX_SECONDS,
     SYSTEM_DASHBOARD_TOOL_CATEGORIES,
     SYSTEM_DASHBOARD_TOOL_DESCRIPTION_MAX_CHARS,
 )
 from source.models.serverModels.systemDashboardModels import (
-    EnvironmentValueUpdate,
-    EnvironmentValueRequest,
     MCPDiscoveryRequest,
-    SpeechLanguageUpdate,
-    SpeechSynthesisRequest,
-    TTSCredentialUpdate,
-    TTSSettingsUpdate,
-    WeatherLocationPreferenceUpdate,
 )
-from source.tools.features.weatherTravel import get_weather_and_air_quality
 from source.utils.logger import logger
+
+from source.controllers.serverControllers.systemDashboardEnvironment import (
+    environment_status,
+    remove_environment_value,
+    reveal_environment_value,
+    update_environment_value,
+)
+from source.controllers.serverControllers.systemDashboardWeather import (
+    update_weather_location_preference,
+    weather_location_preference,
+    weather_snapshot,
+)
+
+from source.controllers.serverControllers.systemDashboardSpeech import (
+    speech_language_preferences,
+    speech_playback_activity,
+    speak_speech_response,
+    stop_speech_response,
+    transcribe_speech_audio,
+    tts_status,
+    update_speech_language,
+    update_tts_credential,
+    update_tts_settings,
+)
 
 _NETWORK_SAMPLE_LOCK = threading.Lock()
 _PREVIOUS_NETWORK_SAMPLE : tuple[
@@ -156,6 +163,89 @@ def tools_catalog(
         except Exception:
 
             output_schema = {}
+
+        # LangChain's generated output model can expose only a title when a
+        # tool returns a primitive (most often str). Preserve the declared
+        # return type so the catalog reports the actual output contract.
+        output_function = getattr(
+            tool,
+            "func",
+            None,
+        ) or getattr(
+            tool,
+            "coroutine",
+            None,
+        )
+
+        try:
+
+            return_annotation = inspect.signature(
+                output_function,
+            ).return_annotation if output_function is not None else inspect.Signature.empty
+
+            has_declared_shape = any(
+                key in output_schema
+                for key in (
+                    "type",
+                    "properties",
+                    "items",
+                    "anyOf",
+                    "oneOf",
+                    "allOf",
+                    "$ref",
+                )
+            )
+
+            if (
+                not has_declared_shape
+                and return_annotation is not inspect.Signature.empty
+            ):
+
+                declared_schema = TypeAdapter(
+                    return_annotation,
+                ).json_schema()
+
+                if isinstance(
+                    declared_schema,
+                    dict,
+                ):
+
+                    output_schema = {
+                        **declared_schema,
+                        **output_schema,
+                    }
+
+            if output_schema and not any(
+                key in output_schema
+                for key in (
+                    "type",
+                    "properties",
+                    "items",
+                    "anyOf",
+                    "oneOf",
+                    "allOf",
+                    "$ref",
+                )
+            ):
+
+                output_schema["type"] = "string"
+
+        except Exception:
+
+            if output_schema and not any(
+                key in output_schema
+                for key in (
+                    "type",
+                    "properties",
+                    "items",
+                    "anyOf",
+                    "oneOf",
+                    "allOf",
+                    "$ref",
+                )
+            ):
+
+                output_schema["type"] = "string"
 
         response_mode = str(
             getattr(
@@ -452,138 +542,6 @@ def system_usage(
     }
 
 
-def environment_status(
-    request : Request,
-) -> dict:
-
-    _require_local_client(
-        request,
-    )
-    
-    # Refresh presence from the active runtime .env without returning secrets.
-    file_values = dotenv_values(
-        str(
-            SYSTEM_DASHBOARD_ENV_FILE,
-        ),
-    )
-
-    return {
-        "restart_required_after_update" : True,
-        "groups" : [{
-            "name" : label,
-            "items" : [{
-                "name" : key,
-                "configured" : bool(
-                    str(
-                        os.getenv(
-                            key,
-                        ) or file_values.get(
-                            key,
-                        ) or "",
-                    ).strip(),
-                ),
-                "secret" : key in SYSTEM_DASHBOARD_SECRET_ENV_KEYS,
-            } for key in keys],
-        } for label, keys in SYSTEM_DASHBOARD_ENV_SECTIONS.values()],
-    }
-
-
-def update_environment_value(
-    payload : EnvironmentValueUpdate,
-    request : Request,
-) -> dict:
-
-    _require_local_client(
-        request,
-    )
-
-    if payload.name not in SYSTEM_DASHBOARD_EDITABLE_ENV_KEYS:
-
-        raise HTTPException(
-            status_code = 400,
-            detail = "This environment setting is not editable here.",
-        )
-
-    value = payload.value
-
-    if any(ord(
-        character,
-    ) < 32 and character not in "\t" for character in value):
-
-        raise HTTPException(
-            status_code = 400,
-            detail = "Environment values cannot contain control characters.",
-        )
-
-    if payload.name in SYSTEM_DASHBOARD_SECRET_ENV_KEYS and not value.strip():
-
-        raise HTTPException(
-            status_code = 400,
-            detail = "Secret values cannot be blank.",
-        )
-
-    try:
-
-        SYSTEM_DASHBOARD_ENV_FILE.parent.mkdir(
-            parents = True,
-            exist_ok = True,
-        )
-
-        set_key(
-            str(
-                SYSTEM_DASHBOARD_ENV_FILE,
-            ),
-            payload.name,
-            value,
-            quote_mode = "always",
-        )
-
-        os.environ[payload.name] = value
-
-    except (OSError, UnicodeError) as error:
-
-        raise HTTPException(
-            status_code = 500,
-            detail = "Could not save the environment setting.",
-        ) from error
-
-    return {
-        "success" : True,
-        "name" : payload.name,
-        "configured" : bool(
-            value.strip(),
-        ),
-        "restart_required" : True,
-        "value_returned" : False,
-    }
-
-
-def reveal_environment_value(payload: EnvironmentValueRequest, request: Request) -> dict:
-    _require_local_client(request)
-    if payload.name not in SYSTEM_DASHBOARD_EDITABLE_ENV_KEYS:
-        raise HTTPException(status_code=400, detail="Unknown environment setting.")
-    values = dotenv_values(str(SYSTEM_DASHBOARD_ENV_FILE))
-    value = str(os.getenv(payload.name) or values.get(payload.name) or "")
-    return {"name": payload.name, "value": value, "configured": bool(value.strip())}
-
-
-def remove_environment_value(payload: EnvironmentValueRequest, request: Request) -> dict:
-    _require_local_client(request)
-    if payload.name not in SYSTEM_DASHBOARD_EDITABLE_ENV_KEYS:
-        raise HTTPException(status_code=400, detail="Unknown environment setting.")
-    try:
-        values = dotenv_values(str(SYSTEM_DASHBOARD_ENV_FILE))
-        values.pop(payload.name, None)
-        SYSTEM_DASHBOARD_ENV_FILE.write_text(
-            "".join(f'{key}="{value}"\n' for key, value in values.items() if value is not None),
-            encoding="utf-8",
-        )
-        os.environ.pop(payload.name, None)
-    except OSError as error:
-        raise HTTPException(status_code=500, detail="Could not remove the environment setting.") from error
-    return {"success": True, "name": payload.name, "configured": False, "restart_required": True}
-
-
 def _redact_log_line(
     line : str,
 ) -> str:
@@ -678,597 +636,3 @@ def read_recent_logs(
     }
 
 
-async def weather_snapshot(
-    request : Request,
-    location : str,
-) -> dict:
-
-    _require_local_client(
-        request,
-    )
-
-    place = " ".join(
-        location.split(),
-    )
-
-    if not place or len(
-        place,
-    ) > 120:
-
-        raise HTTPException(
-            status_code = 400,
-            detail = "Enter a location of 1–120 characters.",
-        )
-
-    import anyio
-
-    try:
-
-        return json.loads(
-            await anyio.to_thread.run_sync(
-                get_weather_and_air_quality,
-                place,
-                3,
-            ),
-        )
-
-    except (ValueError, TypeError) as error:
-
-        raise HTTPException(
-            status_code = 502,
-            detail = "Weather provider returned an invalid response.",
-        ) from error
-
-
-def weather_location_preference(
-    request : Request,
-) -> dict:
-
-    _require_local_client(
-        request,
-    )
-
-    if not WEATHER_LOCATION_PATH.exists():
-        
-        return {
-            "success" : True,
-            "location" : None,
-        }
-
-    try:
-        
-        payload = json.loads(
-            WEATHER_LOCATION_PATH.read_text(
-                encoding = "utf-8",
-            ),
-        )
-        
-        preference = WeatherLocationPreferenceUpdate.model_validate(
-            payload,
-        )
-
-    except (OSError, json.JSONDecodeError, ValueError, TypeError) as error:
-        
-        logger.warning(
-            "Saved weather location could not be read: %s",
-            type(
-                error,
-            ).__name__,
-        )
-        
-        return {
-            "success" : False,
-            "location" : None,
-            "status" : "invalid_saved_location",
-        }
-
-    return {
-        "success" : True,
-        "location" : preference.model_dump(
-            exclude_none = True,
-        ),
-    }
-
-
-def update_weather_location_preference(
-    request : Request,
-    preference : WeatherLocationPreferenceUpdate,
-) -> dict:
-
-    _require_local_client(
-        request,
-    )
-
-    if preference.mode == "place" and not (
-        preference.query or
-        ""
-    ).strip():
-        
-        raise HTTPException(
-            status_code = 422,
-            detail = "A city or place is required.",
-        )
-
-    if preference.mode == "device" and (
-        preference.latitude is None or
-        preference.longitude is None
-    ):
-        
-        raise HTTPException(
-            status_code = 422,
-            detail = "Device coordinates are required.",
-        )
-
-    payload = preference.model_dump(
-        exclude_none = True,
-    )
-    
-    temporary_path = WEATHER_LOCATION_PATH.with_name(
-        f"{WEATHER_LOCATION_PATH.name}.{os.getpid()}.tmp",
-    )
-
-    try:
-        
-        DATABASES_ROOT_PATH.mkdir(
-            parents = True,
-            exist_ok = True,
-        )
-        
-        temporary_path.write_text(
-            json.dumps(
-                payload,
-                ensure_ascii = False,
-                indent = 2,
-            ),
-            encoding = "utf-8",
-        )
-        
-        temporary_path.replace(
-            WEATHER_LOCATION_PATH,
-        )
-
-    except OSError as error:
-        
-        try:
-            
-            temporary_path.unlink(
-                missing_ok = True,
-            )
-        
-        except OSError:
-            
-            pass
-        
-        logger.exception(
-            "Could not save the weather location preference",
-        )
-        
-        raise HTTPException(
-            status_code = 500,
-            detail = "Could not save the weather location on the backend.",
-        ) from error
-
-    return {
-        "success" : True,
-        "location" : payload,
-    }
-
-
-async def transcribe_speech_audio(
-    request : Request,
-    language : str | None = None,
-) -> dict:
-    
-    """Transcribe a short WAV recording locally for the desktop voice UI."""
-
-    _require_local_client(
-        request,
-    )
-
-    chunks : list[bytes] = []
-
-    size = 0
-
-    async for chunk in request.stream():
-
-        size += len(
-            chunk,
-        )
-
-        if size > SYSTEM_DASHBOARD_SPEECH_MAX_BYTES:
-
-            raise HTTPException(
-                status_code = 413,
-                detail = "Voice recording is too large.",
-            )
-
-        chunks.append(
-            chunk,
-        )
-
-    if not chunks:
-
-        raise HTTPException(
-            status_code = 400,
-            detail = "Voice recording is empty.",
-        )
-
-    config = None
-
-    try:
-
-        from source.speech.asr.speechLanguages import (
-            getSpeechLanguagePreference,
-            isSupportedSpeechLanguage,
-        )
-        from source.speech.asr.transcriber import transcribe
-        from source.speech.core.speechConfig import loadSpeechConfig
-
-        config = loadSpeechConfig()
-
-        selectedLanguage = language or getSpeechLanguagePreference()
-
-        if not isSupportedSpeechLanguage(
-            selectedLanguage,
-        ):
-
-            raise HTTPException(
-                status_code = 422,
-                detail = "Selected speech language is not supported.",
-            )
-
-        with wave.open(
-            io.BytesIO(
-                b"".join(
-                    chunks,
-                ),
-            ),
-            "rb",
-        ) as recording:
-
-            if (
-                recording.getnchannels() != 1 or
-                recording.getsampwidth() != 2 or
-                recording.getcomptype() != "NONE"
-            ):
-
-                raise HTTPException(
-                    status_code = 415,
-                    detail = "Voice recording must be mono, 16-bit PCM WAV.",
-                )
-
-            if recording.getframerate() != config.sampleRate:
-
-                raise HTTPException(
-                    status_code = 415,
-                    detail = f"Voice recording must use a {config.sampleRate} Hz sample rate.",
-                )
-
-            frame_count = recording.getnframes()
-
-            duration = frame_count / max(
-                recording.getframerate(),
-                1,
-            )
-
-            if duration <= 0 or duration > SYSTEM_DASHBOARD_SPEECH_MAX_SECONDS:
-
-                raise HTTPException(
-                    status_code = 413,
-                    detail = f"Voice recording must be shorter than {SYSTEM_DASHBOARD_SPEECH_MAX_SECONDS} seconds.",
-                )
-
-            pcm = recording.readframes(
-                frame_count,
-            )
-
-        import numpy
-
-        audio = numpy.frombuffer(
-            pcm,
-            dtype = "<i2",
-        ).astype(
-            "float32",
-        ) / 32768.0
-
-        from source.speech.asr.transcriber import SpeechModelUnavailableError
-
-        try:
-
-            transcript = await asyncio.to_thread(
-                transcribe,
-                audio,
-                config,
-                selectedLanguage,
-            )
-
-        except SpeechModelUnavailableError as error:
-
-            raise HTTPException(
-                status_code = 503,
-                detail = str(
-                    error,
-                ),
-            ) from error
-
-        return {
-            "text" : transcript.text,
-            "language" : transcript.language,
-            "language_preference" : selectedLanguage,
-            "language_probability" : transcript.languageProbability,
-            "duration_seconds" : transcript.durationSeconds,
-        }
-
-    except HTTPException:
-
-        raise
-
-    except (wave.Error, EOFError, ValueError) as error:
-
-        raise HTTPException(
-            status_code = 400,
-            detail = "Could not read the WAV voice recording.",
-        ) from error
-
-    except Exception as error:
-
-        logger.exception(
-            "Local speech transcription failed: %s",
-            error,
-        )
-
-        raise HTTPException(
-            status_code = 503,
-            detail = "Local speech recognition is unavailable. Check the speech dependencies and model setup.",
-        ) from error
-
-
-def speech_language_preferences(
-    request : Request,
-) -> dict:
-    
-    """Return the saved language mode and languages supported by local Whisper."""
-
-    _require_local_client(
-        request,
-    )
-
-    from source.speech.asr.speechLanguages import (
-        getSpeechLanguagePreference,
-        speechLanguageOptions,
-    )
-
-    return {
-        "language" : getSpeechLanguagePreference(),
-        "languages" : speechLanguageOptions(),
-        "default" : "hinglish",
-    }
-
-
-def update_speech_language(
-    request : Request,
-    payload : SpeechLanguageUpdate,
-) -> dict:
-    
-    """Persist the desktop's local speech language selection."""
-
-    _require_local_client(
-        request,
-    )
-
-    from source.speech.asr.speechLanguages import (
-        isSupportedSpeechLanguage,
-        saveSpeechLanguagePreference,
-        speechLanguageOptions,
-    )
-
-    if not isSupportedSpeechLanguage(
-        payload.language,
-    ):
-
-        raise HTTPException(
-            status_code = 422,
-            detail = "Selected speech language is not supported.",
-        )
-
-    language = saveSpeechLanguagePreference(
-        payload.language,
-    )
-
-    return {
-        "success" : True,
-        "language" : language,
-        "languages" : speechLanguageOptions(),
-    }
-
-
-async def speak_speech_response(
-    request : Request,
-    payload : SpeechSynthesisRequest,
-) -> dict:
-    
-    """Play an agent response through the selected provider and local fallbacks."""
-
-    _require_local_client(
-        request,
-    )
-
-    from source.speech.core.speechConfig import loadSpeechConfig
-    from source.speech.tts.ttsProviders import speak
-
-    config = loadSpeechConfig()
-
-    if not config.ttsEnabled:
-
-        raise HTTPException(
-            status_code = 503,
-            detail = "Text-to-speech is disabled by SPEECH_TTS_ENABLED.",
-        )
-
-    try:
-
-        result = await asyncio.to_thread(
-            speak,
-            payload.text,
-            config,
-        )
-
-        if not result.success:
-
-            raise HTTPException(
-                status_code = 503,
-                detail = result.message,
-            )
-
-        return {
-            "success" : True,
-            "provider" : result.provider,
-            "fallback" : result.fallback,
-            "message" : result.message,
-        }
-
-    except HTTPException:
-
-        raise
-
-    except Exception as error:
-
-        logger.exception(
-            "Local desktop speech output failed: %s",
-            error,
-        )
-
-        raise HTTPException(
-            status_code = 500,
-            detail = "Could not play the agent response through the selected speech provider.",
-        ) from error
-
-
-def tts_status(
-    request : Request,
-) -> dict:
-    
-    """Read provider readiness, selection, monthly usage and configured limits."""
-
-    _require_local_client(
-        request,
-    )
-
-    from source.speech.core.speechConfig import loadSpeechConfig
-    from source.speech.tts.ttsProviders import getStatus
-
-    return getStatus(
-        loadSpeechConfig(),
-    )
-
-
-def update_tts_settings(
-    request : Request,
-    payload : TTSSettingsUpdate,
-) -> dict:
-    
-    """Save the user's independent TTS provider and usage-limit settings."""
-
-    _require_local_client(
-        request,
-    )
-
-    from source.speech.tts.ttsProviders import updateSettings
-
-    try:
-
-        return updateSettings(
-            payload.model_dump(
-                exclude_unset = True,
-                exclude_none = True,
-            ),
-        )
-
-    except (ValueError, TypeError) as error:
-
-        raise HTTPException(
-            status_code = 422,
-            detail = str(
-                error,
-            ),
-        ) from error
-
-
-def update_tts_credential(
-    request : Request,
-    payload : TTSCredentialUpdate,
-) -> dict:
-    
-    """Store an ElevenLabs key without returning or logging its value."""
-
-    _require_local_client(
-        request,
-    )
-
-    value = payload.elevenlabs_api_key.strip()
-
-    if not value or "\n" in value or "\r" in value:
-
-        raise HTTPException(
-            status_code = 422,
-            detail = "Enter a valid ElevenLabs API key.",
-        )
-
-    SYSTEM_DASHBOARD_ENV_FILE.parent.mkdir(
-        parents = True,
-        exist_ok = True,
-    )
-
-    set_key(
-        str(
-            SYSTEM_DASHBOARD_ENV_FILE,
-        ),
-        "ELEVENLABS_API_KEY",
-        value,
-        quote_mode = "always",
-    )
-
-    os.environ["ELEVENLABS_API_KEY"] = value
-
-    from source.speech.tts.ttsProviders import invalidateProviderStatusCache
-
-    invalidateProviderStatusCache()
-
-    return {
-        "success" : True,
-        "configured" : True,
-        "name" : "ELEVENLABS_API_KEY",
-    }
-
-
-def stop_speech_response(
-    request : Request,
-) -> dict:
-    
-    """Request cancellation of the active local TTS playback process."""
-
-    _require_local_client(
-        request,
-    )
-
-    from source.speech.tts.ttsProviders import stopPlayback
-
-    return {
-        "success" : True,
-        "was_speaking" : stopPlayback(),
-    }
-
-
-def speech_playback_activity(
-    request : Request,
-) -> dict:
-    
-    """Expose local playback level and spectrum for the desktop voice visualizer."""
-
-    _require_local_client(
-        request,
-    )
-
-    from source.speech.core.speechState import getPlaybackMetrics
-
-    return getPlaybackMetrics()

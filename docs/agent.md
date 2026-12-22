@@ -25,11 +25,11 @@ def createNewAgent(llmProviderModel):
 1. **Prompt Ingestion**: A user message arrives via the terminal input (`main.py` / `agentChat.py`) or the WebSocket endpoint (`/ws/assistant`).
 2. **Context Assembly**: Historic messages are loaded from `memory.db` and converted into LangChain message primitives (`HumanMessage`, `AIMessageChunk`).
 3. **Inference & Reasoning**: The agent invokes `agent.astream({"messages": messages}, stream_mode="messages")`.
-4. **Tool Dispatching**: When the model decides to call any of the **46 registered tools**:
+4. **Tool Dispatching**: When the model decides to call any of the **61 registered tools**:
    - LangChain generates a `ToolMessage` with the tool name and arguments.
    - If the tool requires permission (`commands_executor`), the `PermissionManager` pauses the stream and requests user approval.
    - The tool executes and its return payload is fed back into the reasoning loop.
-5. **Response Streaming & Persistence**: Tokens are emitted chunk by chunk via `text_delta` frames or terminal streaming, and the full final response is committed back to the SQLite memory store.
+5. **Visible activity and response streaming**: The desktop shows Thinking during inference, labels active tools by task (such as Searching the web or Searching local documents), shows returned web-source host badges, and changes to Writing while response text streams. The CLI shows Thinking, task-specific tool activity, and Reviewing results. Ctrl+C in the CLI or the desktop Stop control interrupts the current response; completed turns are saved to chat history.
 
 ---
 
@@ -144,6 +144,6 @@ If an active model exhausts its API quota (HTTP 429, `ResourceExhausted`, `TooMa
 
 ## 🔗 Cross-Document Reference
 - [Architecture Guide](architecture.md) — System-wide component structure
-- [Tools Reference](tools.md) — Detailed catalog of all 46 agent tools
+- [Tools Reference](tools.md) — Detailed catalog of all 61 agent tools
 - [API Reference](api.md) — Endpoints for model and provider switching
 - [Configuration Guide](configuration.md) — API keys and database parameters

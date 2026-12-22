@@ -325,6 +325,9 @@ class _MainScreenState extends State<MainScreen> {
               subtitleText = tool != null
                   ? tool.statusText
                   : 'Galaxy AI is reasoning...';
+            } else if (state == AssistantState.writing) {
+              titleText = 'Writing response';
+              subtitleText = 'Press $interruptKeyLabel or click the orb to stop';
             } else if (state == AssistantState.recognizing) {
               titleText = 'Recognizing';
               subtitleText = 'Transcribing your recording with the backend...';
@@ -365,12 +368,13 @@ class _MainScreenState extends State<MainScreen> {
                           child: LayoutBuilder(
                             builder: (context, constraints) {
                               final stageHeight = constraints.maxHeight;
+                              final compact = constraints.maxWidth < 620;
                               final orbSize = (stageHeight * 0.32).clamp(
-                                140.0,
+                                compact ? 104.0 : 140.0,
                                 240.0,
                               );
                               final waveWidth = (constraints.maxWidth * 0.42)
-                                  .clamp(200.0, 360.0);
+                                  .clamp(compact ? 120.0 : 200.0, 360.0);
 
                               return Container(
                                 decoration: BoxDecoration(
@@ -380,9 +384,9 @@ class _MainScreenState extends State<MainScreen> {
                                     colors: [palette.panel, palette.background],
                                   ),
                                 ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 32,
-                                  vertical: 24,
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: compact ? 14 : 32,
+                                  vertical: compact ? 12 : 24,
                                 ),
                                 child: Column(
                                   children: [
@@ -454,7 +458,8 @@ class _MainScreenState extends State<MainScreen> {
                                                 ),
                                               ),
                                               if (tool != null &&
-                                                  tool.isActive) ...[
+                                                  (tool.isActive ||
+                                                      tool.sourceDomains.isNotEmpty)) ...[
                                                 const SizedBox(height: 14),
                                                 ToolActivityIndicator(
                                                   toolActivity: tool,

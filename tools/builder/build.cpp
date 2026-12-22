@@ -17,6 +17,8 @@ using namespace std;
 
 int main(int argc, char** argv) {
 
+    configure_terminal_encoding();
+
     bool user_server_flag           =   false   ;
     bool user_agent_frontend_flag   =   false   ;
     bool output_flag_seen           =   false   ;
@@ -44,7 +46,7 @@ int main(int argc, char** argv) {
 
             if (output_flag_seen || index + 1 >= argc) {
 
-                cerr << RED << "[Error] --output requires one destination path and can be used once." << RESET << endl;
+                print_error("--output requires one destination path and can be used once.");
 
                 print_help_menu();
 
@@ -55,7 +57,7 @@ int main(int argc, char** argv) {
 
             if (server_output_directory.empty() || server_output_directory.rfind("--", 0) == 0) {
 
-                cerr << RED << "[Error] --output requires a non-empty directory path." << RESET << endl;
+                print_error("--output requires a non-empty directory path.");
 
                 print_help_menu();
 
@@ -69,7 +71,7 @@ int main(int argc, char** argv) {
 
             if (output_flag_seen || extracted_flag.size() == 9) {
 
-                cerr << RED << "[Error] --output requires one non-empty destination path and can be used once." << RESET << endl;
+                print_error("--output requires one non-empty destination path and can be used once.");
 
                 print_help_menu();
 
@@ -83,7 +85,7 @@ int main(int argc, char** argv) {
 
         else {
 
-            cerr << RED << "[Error] Invalid Flag : " << extracted_flag << RESET << endl;        
+            print_error("Invalid flag : " + extracted_flag);
 
             print_help_menu();
 
@@ -95,7 +97,7 @@ int main(int argc, char** argv) {
 
     if (output_flag_seen && !user_server_flag) {
 
-        cerr << RED << "[Error] --output applies to the server/CLI package; include --server." << RESET << endl;
+        print_error("--output applies to the server/CLI package; include --server.");
 
         print_help_menu();
 
@@ -104,17 +106,19 @@ int main(int argc, char** argv) {
 
     ExecuteScript executeScript;
 
-    cout << "FLAGS USING : ";
+    print_banner();
 
-    for (string flag : given_flags) cout << flag << ",";
+    cout << "\n  " << style("BUILD SELECTION", "\033[1;37m") << "\n";
 
-    cout << endl;
+    if (given_flags.empty()) cout << style("  default : server + desktop", "\033[96m");
+
+    for (string flag : given_flags) cout << "  " << style(flag, "\033[96m");
+
+    cout << endl << flush;
 
     if (!user_agent_frontend_flag && !user_server_flag) {
 
-        cout << "Automatically selecting " << SERVER_FLAG << " and " << AGENT_FLAG << endl;
-
-        cout << "Build Starting..." << endl;
+        print_step("Preparing both components", "No component flags supplied; server and desktop selected.");
 
         user_server_flag = true;
 
@@ -129,16 +133,18 @@ int main(int argc, char** argv) {
 
         if (fs::exists(output_path) && !fs::is_directory(output_path)) {
 
-            cerr << RED << "[Error] Output destination exists but is not a directory: " << output_path << RESET << endl;
+            print_error("Output destination exists but is not a directory: " + output_path.string());
 
             return 2;
         }
         server_output_directory = output_path.string();
 
-        cout << "Server package destination: " << server_output_directory << endl;
+        print_step("Custom server destination", server_output_directory);
     }
 
     if (user_server_flag) {
+
+        print_step("Server and CLI runtime", "Running the backend packaging script.");
 
         if (!executeScript.runScript(buildPaths::SERVER_FILE_PATH, buildFileName::SERVER_FILE, server_output_directory)) {
             
@@ -148,11 +154,15 @@ int main(int argc, char** argv) {
 
     if (user_agent_frontend_flag) {
 
+        print_step("Galaxy desktop", "Running the Flutter desktop build script.");
+
         if (!executeScript.runScript(buildPaths::AGENT_FILE_PATH, buildFileName::AGENT_FILE)) {
 
             return 1;
         }
     }
 
+    print_success("All selected build steps completed.");
+    
     return 0;
 }

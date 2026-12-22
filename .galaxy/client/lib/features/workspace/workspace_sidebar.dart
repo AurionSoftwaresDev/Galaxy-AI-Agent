@@ -30,7 +30,7 @@ class WorkspaceSidebar extends StatelessWidget {
     return Container(
       width: compact ? 66 : 208,
       decoration: BoxDecoration(
-        color: palette.surface,
+      color: palette.sidebarBackground,
         border: Border(right: BorderSide(color: palette.border)),
       ),
       child: SafeArea(

@@ -84,31 +84,42 @@ cd tools/builder
 
 - **Linux / macOS**:
   ```bash
-  g++ -std=c++17 build.cpp -o build
+  g++ -std=c++17 -O2 -pipe -s build.cpp -o build
   ./build
   ```
 - **Windows (MinGW)**:
   ```cmd
-  g++ -std=c++17 build.cpp -o build.exe
+  g++ -std=c++17 -O2 -pipe -finput-charset=UTF-8 -fexec-charset=UTF-8 -s build.cpp -o build.exe
   build.exe
   ```
 - **Windows (MSVC)**:
   ```cmd
-  cl /EHsc /std:c++17 build.cpp /Fe:build.exe
+  cl /nologo /O2 /utf-8 /EHsc /std:c++17 build.cpp /Fe:build.exe
   build.exe
   ```
+
+`-O2` (or MSVC `/O2`) optimizes the small C++ launcher, `-pipe` can speed up GCC compilation, and `-s` strips the standalone launcher. The Windows compiler commands explicitly use UTF-8 source and execution encodings. Avoid `-march=native` when the executable may be moved to another computer. These flags optimize only `build.cpp`; Flutter and Python package build times are controlled by their own build steps and caches.
+
+The Windows builder switches console output to UTF-8 so its divider and status symbols render correctly in modern Windows terminals.
+The server build script prints progress before creating its Python environment, installing requirements, checking dependencies, and packaging executables, so a quiet environment setup is distinguishable from a stalled build.
+
+To compile with optimization and extra warnings, then verify the builder UI without starting a build, use MinGW from `tools/builder`:
+```bash
+g++ -std=c++17 -O2 -pipe -finput-charset=UTF-8 -fexec-charset=UTF-8 -Wall -Wextra -pedantic build.cpp -o builder-check
+./builder-check --help
+```
+On Windows with MinGW, use `-o builder-check.exe` and run `builder-check.exe --help`. For MSVC, compile with `/O2 /utf-8 /EHsc /std:c++17`.
 
 ### What `build.cpp` Executes Automatically:
 1. Calls `scripts/server/buildServer.[sh|bat]`:
    - Creates `.galaxy/server/.venv` when needed and requires Python 3.10 or newer.
-   - Installs `.galaxy/server/requirements.txt`.
-   - Installs build-only dependencies from `.galaxy/server/packaging/requirements-build.txt`.
+   - Resolves and installs `.galaxy/server/requirements.txt` together with build-only dependencies from `.galaxy/server/packaging/requirements-build.txt`, so pip can choose one compatible environment for both.
    - Uses cx_Freeze configuration in `.galaxy/server/packaging/setup.py` to create the supervisor, server, and CLI executables plus their DLL/PYD and library files.
    - Builds in a staging folder and safely publishes the bundle to `build/server/` by default, preserving an existing `.env`, databases, logs, and cache.
 2. Calls `scripts/client/buildAgent.[sh|bat]`:
    - Checks Flutter SDK installation and desktop engine support.
    - Runs `flutter pub get`.
-   - Compiles release desktop bundle into `build/`.
+   - Compiles the release desktop bundle into `build/` and preserves Flutter's incremental build cache for faster subsequent builds. Each run still invokes Flutter so source changes are rebuilt; use `flutter clean` manually only when a clean rebuild is needed.
 
 **Done!** No manual setup or dependency commands are required.
 

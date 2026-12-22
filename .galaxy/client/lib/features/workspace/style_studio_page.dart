@@ -26,6 +26,24 @@ class StyleStudioPage extends StatelessWidget {
       'Warm golden glow with amber depth',
       Icons.wb_sunny_rounded,
     ),
+    (
+      GalaxyThemePreset.midnightViolet,
+      'Midnight Violet',
+      'Soft violet accents on a deep plum canvas',
+      Icons.nights_stay_rounded,
+    ),
+    (
+      GalaxyThemePreset.emeraldPulse,
+      'Emerald Pulse',
+      'Fresh green and teal tones for the workspace',
+      Icons.eco_rounded,
+    ),
+    (
+      GalaxyThemePreset.roseNebula,
+      'Rose Nebula',
+      'Rose and lavender accents with a warm dark base',
+      Icons.flare_rounded,
+    ),
   ];
 
   static const _backgrounds = [
@@ -91,10 +109,86 @@ class StyleStudioPage extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           _customizer(context, palette),
+          const SizedBox(height: 16),
+          _componentControls(context, palette),
           const SizedBox(height: 20),
           _preview(palette),
         ],
       ),
+    );
+  }
+
+  Widget _componentControls(BuildContext context, GalaxyPalette palette) {
+    const fonts = [
+      'Segoe UI', 'Segoe UI Variable', 'Arial', 'Arial Narrow',
+      'Calibri', 'Calibri Light', 'Bahnschrift', 'Consolas', 'Cambria',
+      'Georgia', 'Tahoma', 'Trebuchet MS', 'Verdana', 'Courier New',
+      'Times New Roman', 'Franklin Gothic Medium', 'Microsoft Sans Serif',
+      'Candara', 'Constantia', 'Corbel', 'Garamond', 'Impact', 'Lucida Console',
+    ];
+    const swatches = [
+      Color(0xFF22D3EE), Color(0xFF818CF8), Color(0xFF38BDF8),
+      Color(0xFF34D399), Color(0xFFFBBF24), Color(0xFFFB7185),
+      Color(0xFFC084FC), Color(0xFFF472B6), Color(0xFF2DD4BF),
+      Color(0xFF60A5FA), Color(0xFFFB923C), Color(0xFFE2E8F0),
+    ];
+    Widget colorRow(String label, Color selected, ValueChanged<Color> apply) => Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: TextStyle(color: palette.textSecondary, fontSize: 12)),
+        const SizedBox(height: 7),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final color in swatches)
+            InkWell(
+              onTap: () => apply(color),
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                width: 25, height: 25,
+                decoration: BoxDecoration(
+                  color: color, shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected == color ? palette.textPrimary : palette.border,
+                    width: selected == color ? 2 : 1,
+                  ),
+                ),
+              ),
+            ),
+          TextButton.icon(
+            onPressed: () => _editHexColor(context, label, selected, apply),
+            icon: const Icon(Icons.colorize_rounded, size: 15),
+            label: const Text('Custom HEX'),
+          ),
+        ]),
+      ]),
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: palette.border),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Component colors & typography', style: TextStyle(
+          color: palette.textPrimary, fontSize: 14, fontWeight: FontWeight.w700,
+        )),
+        Text('Tune the chat and voice gradient independently. Workspace and sidebar follow the selected palette.',
+          style: TextStyle(color: palette.textSecondary, fontSize: 11.5)),
+        colorRow('Chat message color', controller.customChatBubble, controller.setCustomChatBubble),
+        colorRow('Sidebar background', controller.customSidebar, controller.setCustomSidebar),
+        colorRow('Voice wave gradient · start', controller.customVoiceStart, controller.setCustomVoiceStart),
+        colorRow('Voice wave gradient · end', controller.customVoiceEnd, controller.setCustomVoiceEnd),
+        const SizedBox(height: 12),
+        Text('Application font', style: TextStyle(color: palette.textSecondary, fontSize: 12)),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<String>(
+          value: controller.fontFamily,
+          decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.font_download_rounded)),
+          items: [for (final font in fonts) DropdownMenuItem(value: font, child: Text(font, style: TextStyle(fontFamily: font)))],
+          onChanged: (font) { if (font != null) controller.setFontFamily(font); },
+        ),
+      ]),
     );
   }
 
@@ -108,6 +202,9 @@ class StyleStudioPage extends StatelessWidget {
       GalaxyThemePreset.galaxy => const Color(0xFF22D3EE),
       GalaxyThemePreset.iceNeon => const Color(0xFF72E4FF),
       GalaxyThemePreset.solarNeon => const Color(0xFFFFD76A),
+      GalaxyThemePreset.midnightViolet => const Color(0xFFC4A1FF),
+      GalaxyThemePreset.emeraldPulse => const Color(0xFF58E0A1),
+      GalaxyThemePreset.roseNebula => const Color(0xFFFF8FB1),
       GalaxyThemePreset.custom => controller.customAccent,
     };
     return InkWell(
@@ -188,6 +285,8 @@ class StyleStudioPage extends StatelessWidget {
 
   Widget _customizer(BuildContext context, GalaxyPalette palette) {
     final hsv = HSVColor.fromColor(controller.customAccent);
+    final secondaryHsv = HSVColor.fromColor(controller.customSecondary);
+    final backgroundHsv = HSVColor.fromColor(controller.customBackground);
     return Container(
       padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
@@ -255,6 +354,99 @@ class StyleStudioPage extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          Text(
+            'Secondary color',
+            style: TextStyle(color: palette.textSecondary, fontSize: 12),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Slider(
+                  value: secondaryHsv.hue,
+                  min: 0,
+                  max: 360,
+                  activeColor: controller.customSecondary,
+                  onChanged: (hue) => controller.setCustomSecondary(
+                    HSVColor.fromAHSV(1, hue, .62, 1).toColor(),
+                  ),
+                ),
+              ),
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: controller.customSecondary,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '#${controller.customSecondary.value.toRadixString(16).substring(2).toUpperCase()}',
+                style: TextStyle(
+                  color: palette.textSecondary,
+                  fontSize: 10,
+                  fontFamily: 'monospace',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Text(
+            'Background tint',
+            style: TextStyle(color: palette.textSecondary, fontSize: 12),
+          ),
+          Slider(
+            value: backgroundHsv.hue,
+            min: 0,
+            max: 360,
+            activeColor: controller.customBackground,
+            onChanged: (hue) => controller.setCustomBackground(
+              HSVColor.fromAHSV(
+                1,
+                hue,
+                backgroundHsv.saturation.clamp(.2, .6).toDouble(),
+                backgroundHsv.value.clamp(.06, .18).toDouble(),
+              ).toColor(),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              TextButton.icon(
+                onPressed: () => _editHexColor(
+                  context,
+                  'Accent color',
+                  controller.customAccent,
+                  controller.setCustomAccent,
+                ),
+                icon: const Icon(Icons.colorize_rounded, size: 15),
+                label: const Text('Accent HEX'),
+              ),
+              TextButton.icon(
+                onPressed: () => _editHexColor(
+                  context,
+                  'Secondary color',
+                  controller.customSecondary,
+                  controller.setCustomSecondary,
+                ),
+                icon: const Icon(Icons.colorize_rounded, size: 15),
+                label: const Text('Secondary HEX'),
+              ),
+              TextButton.icon(
+                onPressed: () => _editHexColor(
+                  context,
+                  'Background color',
+                  controller.customBackground,
+                  controller.setCustomBackground,
+                ),
+                icon: const Icon(Icons.colorize_rounded, size: 15),
+                label: const Text('Background HEX'),
+              ),
+            ],
+          ),
           const SizedBox(height: 5),
           Text(
             'Background',
@@ -289,6 +481,62 @@ class StyleStudioPage extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _editHexColor(
+    BuildContext context,
+    String label,
+    Color current,
+    ValueChanged<Color> onSelected,
+  ) async {
+    final textController = TextEditingController(
+      text: current.value.toRadixString(16).substring(2).toUpperCase(),
+    );
+    final color = await showDialog<Color>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Set $label'),
+        content: TextField(
+          controller: textController,
+          autofocus: true,
+          maxLength: 8,
+          decoration: const InputDecoration(
+            labelText: 'HEX color',
+            hintText: '22D3EE or FF22D3EE',
+            prefixText: '#',
+          ),
+          onSubmitted: (value) {
+            final parsed = _parseHexColor(value);
+            if (parsed != null) Navigator.of(dialogContext).pop(parsed);
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final parsed = _parseHexColor(textController.text);
+              if (parsed != null) Navigator.of(dialogContext).pop(parsed);
+            },
+            child: const Text('Apply'),
+          ),
+        ],
+      ),
+    );
+    textController.dispose();
+    if (color != null) onSelected(color);
+  }
+
+  Color? _parseHexColor(String value) {
+    final hex = value.trim().replaceFirst('#', '');
+    if (hex.length != 6 && hex.length != 8) return null;
+    try {
+      return Color(int.parse(hex.length == 6 ? 'FF$hex' : hex, radix: 16));
+    } on FormatException {
+      return null;
+    }
   }
 
   Widget _preview(GalaxyPalette palette) => Container(

@@ -22,6 +22,7 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
   ToolActivity? _activeTool;
   AssistantError? _activeError;
   AgentSettingsSnapshot _settings = const AgentSettingsSnapshot();
+  Map<String, List<Map<String, dynamic>>> _publicModelCatalog = const {};
   double _currentAmplitude = 0.0;
   bool _isChatPanelOpen = false;
   Map<String, dynamic>? _systemUsage;
@@ -71,6 +72,8 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
   ToolActivity? get activeTool => _activeTool;
   AssistantError? get activeError => _activeError;
   AgentSettingsSnapshot get settings => _settings;
+  Map<String, List<Map<String, dynamic>>> get publicModelCatalog =>
+      _publicModelCatalog;
   double get currentAmplitude => _currentAmplitude;
   List<double> get playbackSpectrum => _voiceService.playbackSpectrum;
   List<double> get amplitudeHistory => _voiceService.amplitudeHistory;
@@ -241,7 +244,7 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
     return success;
   }
 
-  /// Creates a new chat session via `POST /chats/create`.
+  /// Opens a local draft, or persists a named chat when a title is supplied.
   Future<void> createNewChat([String? title]) =>
       _chatController.createNewChat(title);
 
@@ -316,13 +319,25 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
           (providers.isNotEmpty ? providers.first : null),
     );
     notifyListeners();
-    if (discoverModels) await refreshDiscoveredAgentModels();
+    if (discoverModels) unawaited(refreshDiscoveredAgentModels());
   }
 
   /// Reads account-visible models for each configured LLM provider.
   Future<void> refreshDiscoveredAgentModels() async {
     final result = await _backendClient.discoverProviderModels();
     if (result == null) return;
+
+    final rawCatalog = result['public_catalog'];
+    if (rawCatalog is Map) {
+      _publicModelCatalog = {
+        for (final entry in rawCatalog.entries)
+          if (entry.key is String && entry.value is List)
+            entry.key as String: (entry.value as List)
+                .whereType<Map>()
+                .map((item) => Map<String, dynamic>.from(item))
+                .toList(),
+      };
+    }
 
     final modelsByProvider = <String, List<String>>{
       for (final entry in _settings.availableModelsByProvider.entries)
@@ -438,11 +453,6 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
     final trimmed = prompt.trim();
     if (trimmed.isEmpty) return;
 
-    if (_chatController.currentChatId == null) {
-      await createNewChat('Untitled Chat');
-    }
-
-    _chatController.beginAssistantTurn(trimmed);
     _voiceReplyBuffer.clear();
     _speakNextReply = speakReply;
     _assistantCompletionHandled = false;
@@ -450,9 +460,11 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
     _activeTool = null;
     _setAssistantState(AssistantState.thinking);
 
+    _chatController.preserveDraftDuringReconnect();
     if (_connectionStatus == ConnectionStatus.offline) {
       await reconnect();
       if (_connectionStatus == ConnectionStatus.offline) {
+        _chatController.beginAssistantTurn(trimmed);
         _chatController.finalizeAssistantTurnWithError(
           'Backend server at $backendBaseUrl is offline.',
         );
@@ -460,10 +472,34 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
       }
     }
 
+    if (_chatController.currentChatId == null) {
+      var titleSource = trimmed;
+      for (final message in _chatController.messages) {
+        if (message.role == ChatRole.user) {
+          titleSource = message.content;
+          break;
+        }
+      }
+      await createNewChat(_chatTitleFromFirstMessage(titleSource));
+    }
+
+    _chatController.beginAssistantTurn(trimmed);
+
     await _backendClient.sendPrompt(
       trimmed,
       chatId: _chatController.currentChatId,
     );
+  }
+
+  String _chatTitleFromFirstMessage(String message) {
+    final firstLine = message
+        .split(RegExp(r'[\r\n]'))
+        .first
+        .trim()
+        .replaceAll(RegExp(r'\s+'), ' ');
+    final runes = firstLine.runes.toList(growable: false);
+    if (runes.length <= 56) return firstLine;
+    return '${String.fromCharCodes(runes.take(53)).trimRight()}…';
   }
 
   /// Alias for sending message from chat panel input bar.
@@ -494,7 +530,8 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
       return;
     }
 
-    if (_assistantState == AssistantState.thinking) {
+    if (_assistantState == AssistantState.thinking ||
+        _assistantState == AssistantState.writing) {
       await interruptAssistant();
       return;
     }
@@ -564,7 +601,8 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
   /// Stops voice activity and keeps the microphone muted until resumed manually.
   Future<void> stopVoiceActivity() async {
     final wasSpeaking = _assistantState == AssistantState.speaking;
-    final wasThinking = _assistantState == AssistantState.thinking;
+    final wasThinking = _assistantState == AssistantState.thinking ||
+        _assistantState == AssistantState.writing;
 
     _recognitionToken++;
     _voicePlaybackToken++;
@@ -750,6 +788,7 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
       } else if (status == ConnectionStatus.connected &&
           _assistantState != AssistantState.speaking &&
           _assistantState != AssistantState.thinking &&
+          _assistantState != AssistantState.writing &&
           _assistantState != AssistantState.paused) {
         _setAssistantState(AssistantState.listening);
       }

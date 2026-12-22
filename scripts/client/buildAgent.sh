@@ -128,76 +128,21 @@ echo "              FLUTTER $PLATFORM RELEASE BUILD"
 echo "============================================================"
 echo
 
-BUILD_REQUIRED=1
 FLUTTER_APP=""
 
-# ------------------------------------------------------------
-# CHECK EXISTING RELEASE BUILD
-# ------------------------------------------------------------
-
-echo "[INFO] Checking existing $PLATFORM release build..."
+echo "[INFO] Building Flutter $PLATFORM application with incremental caching..."
+echo
+echo "[COMMAND] $FLUTTER_BUILD_COMMAND"
 echo
 
-if [[ -d "$RELEASE_BUILD" ]]; then
+cd "$FRONTEND"
 
-    if [[ "$PLATFORM" == "Linux" ]]; then
+$FLUTTER_BUILD_COMMAND \
+    || error_exit "Flutter $PLATFORM release build failed."
 
-        FLUTTER_APP="$(
-            find "$RELEASE_BUILD" \
-                -maxdepth 1 \
-                -type f \
-                -executable \
-                -print \
-                -quit
-        )"
-
-    elif [[ "$PLATFORM" == "macOS" ]]; then
-
-        FLUTTER_APP="$(
-            find "$RELEASE_BUILD" \
-                -maxdepth 1 \
-                -type d \
-                -name "*.app" \
-                -print \
-                -quit
-        )"
-
-    fi
-
-    if [[ -n "$FLUTTER_APP" ]]; then
-        BUILD_REQUIRED=0
-    fi
-
-fi
-
-# ------------------------------------------------------------
-# EXISTING BUILD FOUND
-# ------------------------------------------------------------
-
-if [[ "$BUILD_REQUIRED" -eq 0 ]]; then
-
-    echo "[OK] Existing $PLATFORM release build found."
-    echo "     $FLUTTER_APP"
-    echo
-
-else
-
-    echo "[INFO] No valid $PLATFORM release build found."
-    echo "[INFO] Building Flutter $PLATFORM application..."
-    echo
-    echo "[COMMAND] $FLUTTER_BUILD_COMMAND"
-    echo
-
-    cd "$FRONTEND"
-
-    $FLUTTER_BUILD_COMMAND \
-        || error_exit "Flutter $PLATFORM release build failed."
-
-    echo
-    echo "[OK] Flutter $PLATFORM release build completed."
-    echo
-
-fi
+echo
+echo "[OK] Flutter $PLATFORM release build completed."
+echo
 
 # ------------------------------------------------------------
 # FIND RELEASE BUILD
@@ -253,11 +198,7 @@ mkdir -p "$MOVE_BUILD"
 
 cp -r "$BUILD_SOURCE/." "$MOVE_BUILD/"
 
-echo [INFO] Cleaning Up Build Temporary Data...
-
-flutter clean
-
-echo [OK] Cleaned Build Temporary Data
+echo "[INFO] Flutter incremental build cache preserved for the next build."
 
 echo "============================================================"
 echo "                 BUILD SUCCESSFUL"

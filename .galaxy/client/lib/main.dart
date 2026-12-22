@@ -56,8 +56,14 @@ class _GalaxyAiAppState extends State<GalaxyAiApp> {
       builder: (context, _) => MaterialApp(
         title: 'Galaxy AI',
         debugShowCheckedModeBanner: false,
-        theme: galaxyThemeData(_themeController.palette),
-        darkTheme: galaxyThemeData(_themeController.palette),
+        theme: galaxyThemeData(
+          _themeController.palette,
+          fontFamily: _themeController.fontFamily,
+        ),
+        darkTheme: galaxyThemeData(
+          _themeController.palette,
+          fontFamily: _themeController.fontFamily,
+        ),
         themeMode: ThemeMode.dark,
         home: MainScreen(
           controller: _assistantController,

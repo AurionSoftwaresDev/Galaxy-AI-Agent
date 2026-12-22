@@ -2,11 +2,13 @@
 
 > **Galaxy AI Documentation Hub**: [🏠 Root README / Master Index](../README.md) • [📂 Docs Directory](./)
 
-This document provides a comprehensive technical overview of the software architecture of Galaxy AI Agent, including process models, communication boundaries, agent runtime loops, state management, and dedicated GUI subsystems.
+This document summarizes the current process model, communication boundaries, agent runtime, state ownership, and GUI subsystems. The registered native-tool list changes over time; use the live registry and [Tools Reference](tools.md) instead of treating a diagram count as authoritative.
 
 ---
 
 ## 1. System Topology
+
+Last reviewed: 2026-12-22.
 
 Galaxy AI Agent is designed as a hybrid client-server desktop system composed of four primary operational tiers:
 
@@ -16,7 +18,7 @@ graph TB
         CLI["Terminal CLI Interface<br/>(prompt_toolkit, Rich, Keyboard Hooks)"]
         FlutterApp["Flutter Desktop Client<br/>(Linux, macOS, Windows)"]
         GalaxyBrowser["Galaxy Custom Browser Window<br/>(PyQt6 / QtWebEngine)"]
-        MapWindow["Interactive 3D Map Window<br/>(MapLibre GL JS)"]
+        MapWindow["Interactive map window<br/>(on demand)"]
     end
 
     subgraph Service_Layer["FastAPI Service Layer (:8000)"]
@@ -30,16 +32,17 @@ graph TB
         AgentCore["Agent Executor (createNewAgent)"]
         SystemPrompt["System Prompt (prompts/systemPrompt.py)"]
         LLMProvider["Active LLM Model (Gemini / Ollama / Mistral / OpenAI / Groq / DeepSeek)"]
-        ModelSwitcher["Model Switcher & Quota Watcher (modelChangeDialog)"]
-        ToolRegistry["Tool Registry (46 Agent Tools)"]
+        ModelRecovery["Model-limit recovery UI<br/>(CLI and WebSocket paths)"]
+        ToolRegistry["Native tool registry + runtime MCP tools"]
         SecurityLayer["PermissionManager (Flutter WebSocket / Terminal approval)"]
         BrowserBridge["Browser Feature Controller (browser.py)"]
-        MapBridge["MapLibre GL JS Bridge (mapContextShared)"]
+        MapBridge["Map tool bridge (mapContextShared)"]
     end
 
     subgraph Storage_Layer["Local SQLite Storage"]
-        MemDB[("memory.db<br/>(Flat Continuous Message Log)")]
-        ChatDB[("chats.db<br/>(Relational Multi-Session Store)")]
+        MemDB[("memory.db<br/>(agent conversation memory)")]
+        ChatDB[("chats.db<br/>(multi-session chat store)")]
+        FeatureDBs[("feature SQLite stores<br/>(tasks, workflows, tool history)")]
     end
 
     CLI -->|In-Process Async Loop| AgentCore
@@ -51,7 +54,7 @@ graph TB
     FastAPIApp --> AgentCore
     AgentCore --> SystemPrompt
     AgentCore --> LLMProvider
-    LLMProvider --> ModelSwitcher
+    AgentCore -.->|provider limit error| ModelRecovery
     AgentCore --> ToolRegistry
     ToolRegistry --> SecurityLayer
     ToolRegistry --> BrowserBridge
@@ -59,6 +62,7 @@ graph TB
     BrowserBridge --> GalaxyBrowser
     MapBridge --> MapWindow
     AgentCore --> Storage_Layer
+    ToolRegistry --> FeatureDBs
 ```
 
 ---
@@ -166,6 +170,26 @@ sequenceDiagram
     Server->>ChatDB: Persist user & assistant messages
 ```
 
+### C. Desktop settings and model discovery
+
+The Flutter client owns presentation state in `AssistantController` and sends mutations to the local FastAPI backend. Chat generation and interrupt/state events use `/ws/assistant`; settings, environment status, provider discovery, TTS status/preferences, weather, image records, and dashboard data use HTTP routes. Provider discovery combines each provider's read-only account model endpoint with a bounded public metadata catalog. Public catalog metadata is display-only; provider switching is validated against configured or account-visible model IDs. TTS provider status and voice/model lists are independent from LLM provider state.
+
+Workspace overview UI is composed in `features/workspace/workspace_page.dart`; its dashboard metrics and system panels live in `presentation/sections/dashboard_panels.dart`, while environment credential controls and their reveal/edit/remove state live in `presentation/sections/environment_panel.dart`. Section-specific screens such as Weather, Voice & TTS, LLM Providers, and Tools stay in their own workspace page modules.
+
+Desktop dashboard endpoint implementations are grouped by responsibility under `source/controllers/serverControllers/`: `systemDashboard.py` owns system metrics, tool and connection catalogs, MCP discovery, and logs; `systemDashboardEnvironment.py` owns local environment status and credential changes; `systemDashboardWeather.py` owns weather snapshots and saved location preferences; and `systemDashboardSpeech.py` owns local speech recognition, speech playback, and TTS settings. `systemDashboard.py` re-exports the environment, weather, and speech handlers so the existing route module keeps its imports stable.
+
+```mermaid
+flowchart LR
+    UI[Flutter workspace pages] --> Controller[AssistantController]
+    Controller -->|HTTP settings and feature calls| API[FastAPI route groups]
+    Controller <-->|chat, agent state, permissions| WS[/ws/assistant/]
+    API --> Provider[LLM provider adapters]
+    API --> Speech[ASR and TTS services]
+    API --> RuntimeData[(Runtime databases and preference files)]
+    API --> PublicCatalog[Models.dev metadata]
+    Provider --> RuntimeData
+```
+
 ---
 
 ## Speech subsystem layout
@@ -180,9 +204,18 @@ Speech entry orchestration remains in `source/speech/speechSession.py`. Recognit
 
 Runtime paths resolve from `BACKEND_PATH`: the executable directory in packaged mode and `.galaxy/server/` in source mode. Persistent data (including weather location, databases, logs, cache, and `.env`) therefore lives beside packaged executables in the selected output folder (default: `build/server/`). The build publisher never copies source-mode `.env` or runtime data; the app creates its folders when needed. Weather location is persisted by the backend at `databases/weather-location.json`; `WEATHER_LOCATION_PATH` is the single path constant, while weather service endpoints and request limits live in `source/config/toolConfigurations/weatherTravelConfig.py`.
 
+### Provider and speech state boundaries
+
+- LLM model configuration and active selection are backend-owned. `GET /settings/discover-models` reads account-visible model IDs and public display metadata; only configured/account-visible IDs can be selected. Public model pricing metadata is not account billing or a guarantee of entitlement.
+- Speech recognition uses the local Faster-Whisper service. Its language preference and downloaded model cache are separate from chat history and LLM selection.
+- TTS preferences and monthly character/spend counters are JSON files (`databases/tts_preferences.json` and `databases/tts_usage.json`). TTS selection and fallback handling sit behind the speech routes; local providers, cloud ElevenLabs, and system voice are not LLM adapters.
+- Tool calls are dispatched from the registered native tools, with approved runtime MCP tools added to the agent tool set when available. Permission prompts are surfaced to the terminal or Flutter WebSocket client according to the active session.
+
 ## 4. SQLite Database Schemas
 
-Galaxy AI Agent utilizes dual local SQLite databases to balance unpartitioned CLI memory with structured multi-session chat history.
+Galaxy AI Agent uses local SQLite databases for continuous agent memory, multi-session chat history, personal facts, task lists, scheduled workflows, and bounded tool action history. Personal task records stay in the active runtime's `databases/personal_tasks.db` and are distinct from scheduled workflows.
+
+The principal persistent stores are `memory.db`, `chats.db`, `personal_tasks.db`, `scheduled_workflows.db`, and `tool_action_history.db`. Speech preferences/usage and weather location use JSON files rather than SQLite. `source/config/databasePaths.py` and the feature configuration modules define their current paths under the runtime root; avoid assuming they live beside source files in a packaged build.
 
 ### Database 1: `memory.db` (Flat Continuous Agent Memory)
 Located at: `databases/memory.db` under the active runtime root
@@ -234,6 +267,6 @@ CREATE INDEX IF NOT EXISTS idx_messages_chat_id ON messages(chat_id);
 ## 🔗 Cross-Document Reference
 - [Configuration Guide](configuration.md) — Database file paths and logging conventions
 - [API Reference](api.md) — REST endpoints and WebSocket protocol
-- [Tools Reference](tools.md) — All 46 native tools and security permissions
+- [Tools Reference](tools.md) — Current native tool catalog and security permissions
 - [Custom Browser Guide](browser.md) — Galaxy Browser architecture
 - [CLI Reference](cli.md) — Command-line interface and keyboard shortcuts

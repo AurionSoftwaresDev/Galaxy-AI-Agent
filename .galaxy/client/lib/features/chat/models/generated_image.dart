@@ -20,7 +20,7 @@ class GeneratedImage {
 
     factory GeneratedImage.fromJson(Map<String, dynamic> json) {
         final id = json['id'] as String? ?? '';
-        if (!RegExp(r'^[0-9a-f]{32}$').hasMatch(id)) {
+        if (!RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$').hasMatch(id)) {
             throw const FormatException('Generated image has an invalid ID');
         }
         return GeneratedImage(

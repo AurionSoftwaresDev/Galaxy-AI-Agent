@@ -10,6 +10,12 @@ from source.tools.commandsExecutorTool import commandsExecutorTool
 from source.tools.conversationHistoryTools import searchConversationHistoryTool
 from source.tools.datetimeFetchingTool import fetchCurrentDateTimeTool
 from source.tools.deepSearchTool import deepSearchTool
+from source.tools.desktopControlTools import (
+    desktopClickTool,
+    desktopHotkeyTool,
+    desktopScrollTool,
+)
+from source.tools.documentSearchTools import searchLocalDocumentsTool
 from source.tools.fileSystem.archive.archiveCompressorTool import archiveCompressorTool
 from source.tools.fileSystem.archive.archiveExtractorTool import archiveExtractorTool
 from source.tools.fileSystem.buildFileSystemTreeTool import buildFileSystemTreeTool
@@ -21,6 +27,14 @@ from source.tools.fileSystem.moveFileSystemItemTool import moveFileSystemItemToo
 from source.tools.fileSystem.readFileTool import readFileTool
 from source.tools.fileSystem.undoFileSystemMoveTool import undoFileSystemMoveTool
 from source.tools.googleCalendarTools import searchCalendarEventsTool
+from source.tools.googleTasksTools import (
+    createGoogleTaskTool,
+    deleteGoogleTaskTool,
+    listGoogleTaskListsTool,
+    listGoogleTasksTool,
+    setGoogleTaskStatusTool,
+    updateGoogleTaskTool,
+)
 from source.tools.imageGenerationTool import generateImageTool
 from source.tools.imapConnectorTools import listRecentEmailsTool
 from source.tools.inspectUserSystemTool import inspectUserSystemTool
@@ -41,6 +55,13 @@ from source.tools.personalMemoryTools import (
     listMemoryTool,
     rememberMemoryTool,
     searchMemoryTool,
+)
+from source.tools.personalTaskTools import (
+    createPersonalTaskTool,
+    deletePersonalTaskTool,
+    listPersonalTasksTool,
+    setPersonalTaskStatusTool,
+    updatePersonalTaskTool,
 )
 from source.tools.scheduledWorkflowTools import (
     cancelScheduledWorkflowTool,
@@ -63,9 +84,13 @@ AGENT_TOOLS : list[BaseTool | StructuredTool] = [
     fetchCurrentDateTimeTool,
     webSearchTool,
     deepSearchTool,
+    searchLocalDocumentsTool,
     generateImageTool,
     sendEmailTool,
     typingTool,
+    desktopClickTool,
+    desktopScrollTool,
+    desktopHotkeyTool,
     inspectUserSystemTool,
 
     createFolderTool,
@@ -106,6 +131,17 @@ AGENT_TOOLS : list[BaseTool | StructuredTool] = [
     listToolActionHistoryTool,
     listRecentEmailsTool,
     searchCalendarEventsTool,
+    listGoogleTaskListsTool,
+    listGoogleTasksTool,
+    createGoogleTaskTool,
+    updateGoogleTaskTool,
+    setGoogleTaskStatusTool,
+    deleteGoogleTaskTool,
+    createPersonalTaskTool,
+    listPersonalTasksTool,
+    updatePersonalTaskTool,
+    setPersonalTaskStatusTool,
+    deletePersonalTaskTool,
     searchConversationHistoryTool,
     getWeatherAndAirQualityTool,
     estimateRouteTool,

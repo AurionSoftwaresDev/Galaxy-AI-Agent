@@ -4,8 +4,8 @@ from source.terminal.cli.commands.changeModel import changeModel
 from source.terminal.cli.commands.cleanUpLogs import cleanUpLogs
 from source.terminal.cli.commands.clear import clear
 from source.terminal.cli.commands.downloadMapLibre import downloadMapLibre
-from source.terminal.cli.commands.exit import exit
 from source.terminal.cli.commands.environmentKeys import environmentKeys
+from source.terminal.cli.commands.exit import exit
 from source.terminal.cli.commands.help import help
 from source.terminal.cli.commands.provider import provider
 from source.terminal.cli.commands.startServer import startAgentServer

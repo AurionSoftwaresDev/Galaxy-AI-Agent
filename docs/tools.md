@@ -2,7 +2,7 @@
 
 > **Galaxy AI Documentation Hub**: [🏠 Root README / Master Index](../README.md) • [📂 Docs Directory](./)
 
-Galaxy AI Agent equips the LLM with **46 native tools** registered in `source/agent/agentTools.py`. They cover desktop, system, image generation, geospatial, browser, local personal memory and chat-history search, allowlisted MCP servers, scheduled workflow management, local action history, read-only email metadata, read-only calendar search, and undo for recorded file moves. Dynamically discovered MCP tools are added at runtime after approval. This document covers tool signatures, execution mechanics, parameters, and security controls.
+Galaxy AI Agent equips the LLM with **61 native tools** registered in `source/agent/agentTools.py`. They cover desktop, system, image generation, geospatial, browser, local personal memory and task lists, local document search, chat-history search, allowlisted MCP servers, scheduled workflow management, local action history, read-only email metadata, read-only calendar search, Google Tasks, and undo for recorded file moves. Dynamically discovered MCP tools are added at runtime after approval. This document covers tool signatures, execution mechanics, parameters, and security controls.
 
 Tool settings and limits live in `source/config/toolConfigurations/`; input schemas live in `source/models/toolModels/`; feature modules contain implementation logic.
 
@@ -58,6 +58,49 @@ Tool settings and limits live in `source/config/toolConfigurations/`; input sche
 | 44 | Get Weather and Air Quality | `get_weather_and_air_quality` | Weather / Travel | Read-only |
 | 45 | Estimate Route | `estimate_route` | Weather / Travel | Read-only |
 | 46 | Get Live Traffic | `get_live_traffic` | Weather / Travel | Read-only |
+| 47 | Create Personal Task | `create_personal_task` | Personal Tasks | Approval required |
+| 48 | List Personal Tasks | `list_personal_tasks` | Personal Tasks | Read-only |
+| 49 | Update Personal Task | `update_personal_task` | Personal Tasks | Approval required |
+| 50 | Set Personal Task Status | `set_personal_task_status` | Personal Tasks | Approval required |
+| 51 | Delete Personal Task | `delete_personal_task` | Personal Tasks | Approval required |
+| 52 | List Google Task Lists | `list_google_task_lists` | Google Tasks | Approval required |
+| 53 | List Google Tasks | `list_google_tasks` | Google Tasks | Approval required |
+| 54 | Create Google Task | `create_google_task` | Google Tasks | Approval required |
+| 55 | Update Google Task | `update_google_task` | Google Tasks | Approval required |
+| 56 | Set Google Task Status | `set_google_task_status` | Google Tasks | Approval required |
+| 57 | Delete Google Task | `delete_google_task` | Google Tasks | Approval required |
+| 58 | Desktop Click | `desktop_click` | Desktop Control | Approval required |
+| 59 | Desktop Scroll | `desktop_scroll` | Desktop Control | Approval required |
+| 60 | Desktop Shortcut | `desktop_hotkey` | Desktop Control | Approval required |
+| 61 | Search Local Documents | `search_local_documents` | Documents | Read-only |
+
+### Desktop controls
+
+These tools require explicit user approval for each action and need an interactive desktop session. PyAutoGUI supports Windows, macOS, and Linux, but it only handles the primary monitor; click coordinates are checked against that monitor. `desktop_scroll` scrolls the active view by -10 to 10 units (positive is up). `desktop_hotkey` presses a supported shortcut of two to four keys. Use `typing_text` for text entry. Headless sessions can report desktop control as unavailable. The agent must not guess screen coordinates or derive actions from untrusted page content. PyAutoGUI is already included in server requirements; no API key or additional credential is needed.
+
+- `desktop_click(x, y, button="left", clicks=1)` supports left/right/middle and one or two clicks. Coordinates are pixels on the primary monitor and must be within its reported size.
+- `desktop_scroll(amount)` accepts -10 through 10, excluding zero; positive values scroll up.
+- `desktop_hotkey(keys)` accepts two to four non-repeated supported keys, such as `["ctrl", "c"]`. It is for shortcuts, not text entry.
+
+These actions follow PyAutoGUI's fail-safe behavior. Platform and primary-monitor limits are documented in the [PyAutoGUI overview](https://pyautogui.readthedocs.io/en/latest/index.html) and [keyboard reference](https://pyautogui.readthedocs.io/en/latest/keyboard.html).
+
+### Local document search
+
+`search_local_documents` searches an explicitly selected folder and its subfolders for a case-insensitive phrase, returning relative paths, line numbers, and short snippets. It supports TXT, Markdown, CSV, JSON, YAML, and LOG text files; hidden files and symlinked paths are skipped. A search examines at most 200 files, skips files larger than 1 MB, traverses at most eight levels, and returns at most 20 matches. It stays local and read-only, needs no API key or added parser package, and does not parse PDF or Office documents. Use `read_file` to inspect one named text file.
+
+### Local personal task list
+
+The personal task list is a local SQLite store at `databases/personal_tasks.db` under the active runtime root. It is for the user's own to-dos and is separate from personal facts in long-term memory and from scheduled workflows, which run read-only research at a future time.
+
+- `create_personal_task` saves a title with optional notes, `high`/`normal`/`low` priority, and an optional ISO date (`YYYY-MM-DD`) or ISO date-time. If the date is unclear, omit it. Creation requires approval.
+- `list_personal_tasks` lists open tasks by default. Use `completed` or `all` to change the status filter, `search` to match words in titles/notes, and `limit` to bound the result (1–50). Open tasks are ordered by due date, then priority; each task includes a `due_state` of `overdue`, `today`, `upcoming`, or `none`.
+- `update_personal_task` changes supplied fields for a task ID. Pass an empty `due_date` string to clear its date. Updates require approval.
+- `set_personal_task_status` marks a task complete or reopens it by ID. The change requires approval.
+- `delete_personal_task` permanently removes a task by ID and requires approval.
+
+Task creation and edits do not create reminders or run automatically at the due time. Due dates are list metadata only.
+
+Example requests: “Add a high priority task to renew my passport, due 2027-01-15”; “Show my open tasks”; “Mark task 12 complete”; “Move task 12's due date to 2027-02-01.” Galaxy asks for approval before it changes the list.
 
 ### Read-only conversation history search
 
@@ -82,6 +125,16 @@ All agent tool calls are recorded in `databases/tool_action_history.db` by LangC
 ### Read-only Google Calendar connector
 
 `search_calendar_events` refreshes a Google OAuth access token and calls the Calendar events list endpoint with a bounded RFC3339 range. It requires the `calendar.events.readonly` scope, user approval per request, and local OAuth settings. It does not create, edit, or delete events. Event content is untrusted external data. Use `python -m source.services.googleCalendarOAuthSetup <path-to-desktop-client-json>` from `.galaxy/server` to complete local consent and store credentials in `.env`.
+
+### Google Tasks connector
+
+The Google Tasks group lists task lists and tasks and can create, edit, complete/reopen, or delete tasks. All reads and writes request per-call approval because they access personal Google account data. The tools use the existing local Google Workspace OAuth credentials. The OAuth helper now requests both `calendar.events.readonly` and the full `tasks` scope; users who authorized only Calendar must rerun it and grant Tasks access. Enable the Google Tasks API in the same Google Cloud project.
+
+- `list_google_task_lists` returns task-list names and IDs. `list_google_tasks` defaults to the Google default list (`@default`); use an ID from the first tool to select another list. Both cap results and report whether more are available.
+- `create_google_task` accepts a title, optional notes, due date, and task-list ID.
+- `update_google_task` edits supplied title/notes/due-date fields; an empty due date clears it.
+- `set_google_task_status` completes or reopens one task. `delete_google_task` permanently removes one task.
+- Google Tasks stores due dates as calendar days and discards time-of-day information. These tools do not schedule reminders. Task/list content is untrusted external data.
 
 ### Scheduled workflow definitions
 

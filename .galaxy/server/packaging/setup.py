@@ -92,7 +92,6 @@ build_exe_options = {
 
 setup(
     name = "Galaxy AI Agent",
-    description = "Galaxy AI Agent",
     version = "1.0.0",
     options = {
         "build_exe" : build_exe_options,

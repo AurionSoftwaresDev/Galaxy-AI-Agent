@@ -26,49 +26,56 @@ if not exist "%REQUIREMENTS%" (
     exit /b 1
 )
 
-if not exist "%PYTHON%" (
-    where py >nul 2>&1
-    if not errorlevel 1 (
-        py -3 -m venv "%VENV%"
-    ) else (
-        where python >nul 2>&1
-        if errorlevel 1 (
-            echo [ERROR] Python 3.10 or newer is required.
-            exit /b 1
-        )
-        python -m venv "%VENV%"
-    )
-    if errorlevel 1 (
-        echo [ERROR] Could not create the backend virtual environment.
-        exit /b 1
-    )
+if exist "%PYTHON%" goto :python_ready
+
+echo [INFO] Creating the backend Python environment...
+where py >nul 2>&1
+if "%ERRORLEVEL%"=="0" goto :create_with_launcher
+
+where python >nul 2>&1
+if not "%ERRORLEVEL%"=="0" (
+    echo [ERROR] Python 3.10 or newer is required.
+    exit /b 1
+)
+python -m venv "%VENV%"
+if not "%ERRORLEVEL%"=="0" (
+    echo [ERROR] Could not create the backend virtual environment.
+    exit /b 1
+)
+goto :python_ready
+
+:create_with_launcher
+py -3 -m venv "%VENV%"
+if not "%ERRORLEVEL%"=="0" (
+    echo [ERROR] Could not create the backend virtual environment.
+    exit /b 1
 )
 
+:python_ready
+
+echo [INFO] Checking the backend Python version...
 "%PYTHON%" -c "import sys; raise SystemExit(0 if sys.version_info >= (3,10) else 1)"
-if errorlevel 1 (
+if not "%ERRORLEVEL%"=="0" (
     echo [ERROR] Python 3.10 or newer is required.
     exit /b 1
 )
 
-"%PYTHON%" -m pip install --disable-pip-version-check -r "%REQUIREMENTS%"
-if errorlevel 1 (
-    echo [ERROR] Backend dependencies could not be installed.
+echo [INFO] Resolving and installing backend plus packaging requirements together...
+"%PYTHON%" -m pip install --disable-pip-version-check -r "%REQUIREMENTS%" -r "%BUILD_REQUIREMENTS%"
+if not "%ERRORLEVEL%"=="0" (
+    echo [ERROR] Backend and packaging dependencies could not be resolved together.
     exit /b 1
 )
 
-"%PYTHON%" -m pip install --disable-pip-version-check -r "%BUILD_REQUIREMENTS%"
-if errorlevel 1 (
-    echo [ERROR] cx_Freeze build dependencies could not be installed.
-    exit /b 1
-)
-
+echo [INFO] Checking installed dependency compatibility...
 "%PYTHON%" -m pip check
-if errorlevel 1 (
+if not "%ERRORLEVEL%"=="0" (
     echo [ERROR] Installed backend and packaging requirements conflict. Resolve the reported versions before building.
     exit /b 1
 )
 
 pushd "%BACKEND%"
+echo [INFO] Packaging standalone server, CLI, and runtime executables...
 set "GALAXY_SERVER_PACKAGE_OUTPUT=%STAGING_OUTPUT%"
 "%PYTHON%" "%PACKAGING%\setup.py" build_exe
 set "BUILD_RESULT=%ERRORLEVEL%"
@@ -79,7 +86,7 @@ if not "%BUILD_RESULT%"=="0" (
 )
 
 "%PYTHON%" "%PROJECT_ROOT%\scripts\server\publishServerBuild.py" "%STAGING_OUTPUT%" "%FINAL_OUTPUT%"
-if errorlevel 1 (
+if not "%ERRORLEVEL%"=="0" (
     echo [ERROR] Package was built, but could not be published to the requested output folder. Close Galaxy if it is running and retry.
     exit /b 1
 )
