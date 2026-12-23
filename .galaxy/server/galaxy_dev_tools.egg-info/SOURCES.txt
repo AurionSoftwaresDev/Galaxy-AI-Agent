@@ -1,9 +1,0 @@
-pyproject.toml
-galaxy_dev_tools.egg-info/PKG-INFO
-galaxy_dev_tools.egg-info/SOURCES.txt
-galaxy_dev_tools.egg-info/dependency_links.txt
-galaxy_dev_tools.egg-info/entry_points.txt
-galaxy_dev_tools.egg-info/top_level.txt
-tests/test_system_tts_platforms.py
-tests/test_tts_providers.py
-tests/test_weather_parallel_requests.py

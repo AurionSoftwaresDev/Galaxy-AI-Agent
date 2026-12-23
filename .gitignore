@@ -13,6 +13,9 @@
 /.idea
 /.vscode
 
+### Openssl Sha256 Public, Private Key
+*.key
+
 ### Packages/Modules & Dependencies & Caches & Logs & Internal Sources ###
 node_modules
 .next
@@ -41,10 +44,13 @@ logs
 logs/
 .ruff_cache
 *.exe
+galaxy_private.key
+galaxy_public.key
 *.cache
 .cache
 cache
 internal-sources
+*.obj
 
 ### AI Agent Memory ###
 memory.db

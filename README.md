@@ -19,6 +19,7 @@ This README is the short entry point to the project. The detailed guides live in
 | [Tools](docs/tools.md) | Native tool catalog, schemas and approval controls |
 | [CLI](docs/cli.md) | Terminal usage, slash commands and hotkeys |
 | [Build and packaging](docs/build.md) | Unified builder and platform release scripts |
+| [Installer guide](docs/installer.md) | Windows signed release flow and Linux/macOS support status |
 | [Troubleshooting](docs/troubleshooting.md) | Common setup and runtime issues |
 | [Browser](docs/browser.md) | Galaxy's desktop browser integration |
 | [Map tools](docs/map_tools.md) | Interactive map tools and coordinate operations |

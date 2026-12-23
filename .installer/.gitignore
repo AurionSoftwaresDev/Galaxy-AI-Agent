@@ -1,0 +1,11 @@
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+dist/
+.packages
+.DS_Store
+*.log
+.env
+.env.*
+!.env.example

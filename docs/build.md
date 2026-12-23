@@ -88,6 +88,64 @@ The supervisor starts sibling executables when frozen and keeps the existing Pyt
 
 The server package is first built in a sibling staging folder (`<destination>-staging`), then merged into the destination. The default destination is `build/server/`; pass `--server --output "D:\Galaxy Runtime"` to select a permanent custom folder. The publisher copies only staged application/runtime files; it never copies `.env`, databases, logs, or cache from `.galaxy/server/`. Existing files already in the selected destination are left in place. Runtime databases, logs, and cache are created by the application when needed. Create or copy `.env` into the selected runtime folder yourself, or enter keys through the desktop Environment page after starting it. cx_Freeze 8.6.4 supports Python 3.10–3.14, including the project's Python 3.13 runtime. The setup explicitly includes Rich's versioned Unicode tables, Pydantic's deprecated compatibility package, Uvicorn's dynamic runtime modules, the setuptools `distutils` shim used by GPUtil, and the `backports.zstd` package used by py7zr.
 
+## Installer release signing key generator
+
+`tools/installer/generate_sha256.cpp` follows the C++ builder's terminal style and uses OpenSSL 3 to generate an Ed25519 key pair. Despite the historical filename, it does **not** calculate a ZIP SHA-256 digest; GitHub supplies the Windows release asset digest separately.
+
+### Windows with MSYS2 UCRT64
+
+Install the UCRT64 C++ compiler and OpenSSL 3 development package, then open the **MSYS2 UCRT64** terminal at the project root:
+
+```bash
+pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-openssl
+g++ -std=c++17 -O2 -Wall -Wextra tools/installer/generate_sha256.cpp -o tools/installer/generate_sha256.exe -lcrypto
+```
+
+Run it with an output folder outside the repository:
+
+```bash
+tools/installer/generate_sha256.exe --output-dir "D:/GalaxySecure/release-keys"
+```
+
+It creates `galaxy_private.key` and `galaxy_public.key`. Existing files are never overwritten. Keep the private key out of the repository and put it in a protected secret store. The current installer does not yet verify signed release manifests; it currently verifies the ZIP against GitHub's published SHA-256 digest.
+
+### Linux or macOS
+
+With OpenSSL 3 development headers and `pkg-config` installed:
+
+```bash
+g++ -std=c++17 -O2 -Wall -Wextra tools/installer/generate_sha256.cpp -o tools/installer/generate_sha256 -lcrypto
+./tools/installer/generate_sha256 --output-dir "$HOME/galaxy-release-keys"
+```
+
+Use `--help` for the supported arguments. The generator fails if either key file already exists, so choose a new empty output directory for a new pair.
+
+## Installer builds and platform release flow
+
+The standalone Flutter installer’s platform status, signed-release format, local/GitHub Actions key flow, and source layout are documented in the [Galaxy Installer Guide](installer.md). Windows is currently the only platform with a complete install/repair and one-file packaging flow. Linux and macOS can build the shared Flutter UI, but their payload installation and one-file packaging are not implemented yet.
+
+## One-file Windows release bundle
+
+Flutter's Windows release is a folder bundle: the app executable, `flutter_windows.dll`, plugin DLLs, and `data/` assets must remain available next to one another. The separate packager in `tools/packaging/` wraps that exact tree in one self-contained Windows executable without changing the Flutter app or installer source.
+
+Build the current installer bundle into one downloadable executable:
+
+```bat
+tools\packaging\windows\Build-Galaxy-Installer.bat
+```
+
+This clean-build flow runs `flutter clean`, `flutter pub get`, `flutter build windows --release`, and then the PowerShell one-file packager. Run `Build-SingleFileBundle.ps1` directly only when the Flutter release folder is already built. Its C++ launcher source is compiled as part of packaging; do not run the `.cpp` by itself.
+
+The current launcher is configured for the Galaxy Installer executable. The default input is `.installer/build/windows/x64/runner/Release/`; the output is `build/installers/windows/Galaxy Installer Windows x64.exe`. Override the source and output paths for another build of that installer:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/packaging/windows/Build-SingleFileBundle.ps1 `
+  -PayloadDirectory "C:\path\to\installer-release" `
+  -OutputPath "C:\path\to\Galaxy-OneFile.exe"
+```
+
+The build requires Visual Studio C++ x64 Build Tools. The generated launcher has no .NET or 7-Zip runtime dependency on the receiving PC; Windows PowerShell extracts its embedded ZIP. On first launch it extracts the path-preserving payload to `%LOCALAPPDATA%\GalaxyInstallerBundle\<payload-sha256>` and starts the original Flutter executable from there. Later launches reuse that bundle. This keeps Flutter's normal DLL and asset loading intact while making distribution a single EXE; it does not claim that Flutter runs as a single in-memory executable with no extracted files.
+
 In packaged mode, the executable directory is the runtime root: `<destination>/.env`, `<destination>/databases/`, `<destination>/logs/`, and `<destination>/cache/`. These are created as the program needs them. The desktop Environment page writes to the active runtime `.env`; provider keys are not bundled or imported from the source tree. When running Python source directly, the runtime root remains `.galaxy/server/`. Move or copy the entire package folder together so its sibling DLL/PYD files stay beside the executables.
 
 The desktop's **Run server** control resolves the packaged runtime relative to the running desktop executable: it checks a `server/` child beside the executable, then ancestor runtime roots, without assuming a folder named `build` or `release`. The launcher also recognizes the previous `server_cli_launcher` and `galaxy_server_runtime` names so an existing package continues to launch while it is being rebuilt. A custom runtime folder can still use `GALAXY_SERVER_RUNTIME_DIR`; the standard sibling layout needs no manual path setting. In source development, the launcher falls back to the project's `.galaxy/server/.venv` and `startGalaxy.py`. The server starts detached, with no terminal window; the desktop waits for `/health` before reconnecting.

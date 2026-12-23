@@ -28,7 +28,7 @@ def create_workflow_with_approval(workflow : str, run_at : str, recurrence : str
             data = {
                 "tool_name" : "create_scheduled_workflow",
                 "title" : "Save a scheduled workflow definition",
-                "details" : f"Run at {run_at} ({recurrence}, timezone={timezone_name or 'offset from run_at'}); plan: {workflow[:500]}",
+                "details" : f"Run at {run_at} ({recurrence}, timezone={timezone_name or 'offset from run_at'}); exact plan:\n{workflow}",
             }
         ).askPermission()
         

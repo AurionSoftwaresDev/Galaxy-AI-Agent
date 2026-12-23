@@ -9,6 +9,7 @@ from rich.panel import Panel
 from rich.table import Table
 
 from source.config.configs import getServerURL
+from source.security.localApiAuth import local_api_headers
 from source.constants.animation.cli.commands.terminateServerAnimationData import (
     ANIMATION_STEPS_QUEUE,
 )
@@ -53,7 +54,7 @@ def terminateServer() -> Table:
 
     try:
 
-        requests.get(url = serverFullTargetURL, timeout = 3.0)
+        requests.get(url = serverFullTargetURL, headers = local_api_headers(), timeout = 3.0)
 
     except requests.ConnectionError:
 

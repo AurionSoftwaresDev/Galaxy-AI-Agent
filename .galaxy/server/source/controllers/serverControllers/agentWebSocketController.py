@@ -15,6 +15,8 @@ from source.memory.agentMemory import (
     saveMessagesInAgentMemory,
 )
 from source.memory.chatHistoryMemory import loadChat, saveMessage
+from source.security.localApiAuth import has_valid_local_api_token
+from source.security.requestLimiter import allow_request, principal_id
 from source.security.permissionBridge import (
     WebSocketPermissionBroker,
     set_active_permission_broker,
@@ -547,6 +549,29 @@ async def _process_turn(
 
     prompt, chat_id = validated
 
+    client_host = broker.websocket.client.host if broker.websocket.client else "unknown-local-client"
+    identity = principal_id(
+        broker.websocket.headers.get("authorization"),
+        client_host,
+    )
+    allowed, retry_after = allow_request(
+        identity,
+        "agent-turn",
+        12,
+    )
+    if not allowed:
+        await broker.send_json(
+            {
+                "type" : "error",
+                "payload" : {
+                    "message": "Galaxy request limit reached. Please wait and try again.",
+                    "code" : "RATE_LIMITED",
+                    "retry_after_seconds" : retry_after,
+                },
+            },
+        )
+        return
+
     async with _AGENT_TURN_LOCK:
 
         interrupt_event.clear()
@@ -737,6 +762,24 @@ async def _receive_messages(
 
             data = await websocket.receive_json()
 
+            client_host = websocket.client.host if websocket.client else "unknown-local-client"
+            identity = principal_id(
+                websocket.headers.get("authorization"),
+                client_host,
+            )
+            allowed, _retry_after = allow_request(
+                identity,
+                "websocket-message",
+                120,
+            )
+            if not allowed:
+                await queue.put(None)
+                await websocket.close(
+                    code = 1013,
+                    reason = "Galaxy request limit reached",
+                )
+                return
+
             if not isinstance(
                 data,
                 dict,
@@ -789,6 +832,17 @@ async def _receive_messages(
 async def agentWebSocketController(
     webSocket : WebSocket,
 ) -> None:
+
+    if not has_valid_local_api_token(
+        webSocket.headers.get("authorization"),
+    ):
+
+        await webSocket.close(
+            code = 1008,
+            reason = "Local API authentication required",
+        )
+
+        return
 
     if not _local_origin(
         webSocket.headers.get(

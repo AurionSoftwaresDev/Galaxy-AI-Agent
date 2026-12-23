@@ -9,6 +9,7 @@ from rich.panel import Panel
 from rich.table import Table
 
 from source.config.configs import getServerURL
+from source.security.localApiAuth import local_api_headers
 from source.constants.animation.cli.commands.startServerAnimationData import (
     ANIMATION_STEPS_QUEUE,
 )
@@ -39,7 +40,7 @@ def startAgentServer() -> Table:
 
     try:
 
-        healthResponse = requests.get(url = f"{ serverURL }/health", timeout = 1.5)
+        healthResponse = requests.get(url = f"{ serverURL }/health", headers = local_api_headers(), timeout = 1.5)
 
         if healthResponse.status_code == 200:
 

@@ -4,6 +4,10 @@
 
 The Galaxy AI Agent server exposes both HTTP REST endpoints and a real-time streaming WebSocket connection on port `8000` (or the port defined by `AGENT_SERVER_RUNNING_PORT`).
 
+All HTTP routes, including `/health`, and `/ws/assistant` require `Authorization: Bearer <local-token>`. The desktop client reads or creates the per-user token at `~/.galaxy/local-api-token`; the backend uses the same file. Filesystem tools block direct access to this token path. Keep it private and do not put its contents in logs, screenshots, or support reports. API scripts should read the token from that file and send the header. The server remains bound to loopback; do not expose it through a public reverse proxy.
+
+Requests are limited per authenticated local client using a 60-second sliding window: up to 120 ordinary HTTP requests, 12 agent turns shared across REST and WebSocket, 12 provider discovery/model-pull operations, and 120 WebSocket messages. Unauthenticated HTTP requests are capped at 20 per minute per local source. HTTP throttling returns `429` with `Retry-After`; a WebSocket that exceeds its message limit is closed with code `1013`, and excess turns receive a structured `RATE_LIMITED` event. Limits reset when the server process restarts.
+
 ---
 
 ## 1. Base URL & Network Routing
@@ -20,7 +24,7 @@ All route namespaces are aggregated in `source/routers/allRoutes.py` and served 
 ### `GET /health`
 Verifies that the FastAPI server daemon and agent runtime are active and healthy.
 
-- **Request Headers**: None
+- **Request Headers**: `Authorization: Bearer <local-token>`
 - **Response**: `200 OK`
 ```json
 {

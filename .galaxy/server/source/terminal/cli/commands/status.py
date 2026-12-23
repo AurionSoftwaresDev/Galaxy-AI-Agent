@@ -8,6 +8,7 @@ from rich.panel import Panel
 from rich.table import Table
 
 from source.config.configs import getAgentServerRunningPort, getServerURL
+from source.security.localApiAuth import local_api_headers
 
 
 def status() -> Table:
@@ -30,7 +31,7 @@ def status() -> Table:
     
     try:
 
-        networkResponse : requests.Response = requests.get(url = serverFullTargetURL, timeout = 3.0)
+        networkResponse : requests.Response = requests.get(url = serverFullTargetURL, headers = local_api_headers(), timeout = 3.0)
 
         if networkResponse.status_code == 200:
 

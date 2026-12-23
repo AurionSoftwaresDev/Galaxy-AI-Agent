@@ -1,6 +1,7 @@
 # include "buildConfigurations.h"
 # include "executeScript.h"
-# include "helper.h"
+
+# include "../helper.h"
 
 # include <iostream>
 # include <filesystem>

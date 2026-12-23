@@ -4,6 +4,8 @@
 
 This document details all configuration options, environment variables, browser constants, database locations, and logging conventions across Galaxy AI Agent.
 
+The desktop and local backend authenticate each HTTP route and the assistant WebSocket using a shared per-user bearer token stored at `~/.galaxy/local-api-token` (on Windows, under `%USERPROFILE%\.galaxy\local-api-token`). The desktop creates it on first launch; the backend and CLI read the same file. Filesystem tools explicitly deny this token path. Do not share or log its contents. This token protects local loopback access; it is not an account login and does not protect a machine from another process running as the same OS user.
+
 ## Backend endpoint constants
 
 Integration URLs used by backend features are collected in `.galaxy/server/source/config/serviceUrls.py` (Google OAuth and Calendar API, DuckDuckGo research search, and browser search/home links). Map library and tile endpoints remain in `.galaxy/server/source/config/Urls.py`. The local Qwen image API URL is configurable through `GALAXY_QWEN_IMAGE_API_URL`; its default is held in `.galaxy/server/source/config/toolConfigurations/imageGenerationConfig.py`.

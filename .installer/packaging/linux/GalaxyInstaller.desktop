@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Galaxy Installer
+GenericName=Galaxy AI Setup
+Comment=Install Galaxy AI Agent
+Exec=galaxy_installer
+Icon=galaxy_installer
+Terminal=false
+Categories=Utility;System;
+StartupWMClass=galaxy_installer

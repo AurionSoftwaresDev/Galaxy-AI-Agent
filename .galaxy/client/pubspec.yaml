@@ -1,10 +1,10 @@
 name: galaxy_ai_agent
 description: Frontend desktop application for the Galaxy AI voice assistant.
-publish_to: 'none'
+publish_to: "none"
 version: 1.0.0+1
 
 environment:
-    sdk: '>=3.13.0 <4.0.0'
+    sdk: ">=3.13.0 <4.0.0"
 
 dependencies:
     flutter:
@@ -27,21 +27,21 @@ flutter:
         - assets/images/providers/LLM/
         - assets/images/providers/TTS/
 
-flutter_launcher_icons :
-  image_path: "assets/images/app_logo.png"
-  
-  windows :
-    generate : true
-    image_path : "assets/images/app_logo.png"   
-    icon_size : 256
+flutter_launcher_icons:
+    image_path: "assets/images/app_logo.png"
 
-  macos :
-    generate : true
-    image_path : "assets/images/app_logo.png"
-    icon_size : 256
+    windows:
+        generate: true
+        image_path: "assets/images/app_logo.png"
+        icon_size: 256
 
-  linux :
-    generate :  true
-    image_path : "assets/images/app_logo.png"
-    file_name : "app_logo" 
-    icon_size : 256
+    macos:
+        generate: true
+        image_path: "assets/images/app_logo.png"
+        icon_size: 256
+
+    linux:
+        generate: true
+        image_path: "assets/images/app_logo.png"
+        file_name: "app_logo"
+        icon_size: 256

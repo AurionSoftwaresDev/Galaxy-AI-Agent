@@ -10,11 +10,13 @@ class BackendConfig {
   static const String defaultBaseUrl = 'http://127.0.0.1:8000';
 
   final String baseUrl;
+  final String localApiToken;
   final Duration connectionTimeout;
   final Duration requestTimeout;
 
   const BackendConfig({
     this.baseUrl = defaultBaseUrl,
+    this.localApiToken = '',
     this.connectionTimeout = const Duration(seconds: 6),
     this.requestTimeout = const Duration(seconds: 30),
   });
@@ -118,11 +120,13 @@ class BackendConfig {
 
   BackendConfig copyWith({
     String? baseUrl,
+    String? localApiToken,
     Duration? connectionTimeout,
     Duration? requestTimeout,
   }) {
     return BackendConfig(
       baseUrl: baseUrl ?? this.baseUrl,
+      localApiToken: localApiToken ?? this.localApiToken,
       connectionTimeout: connectionTimeout ?? this.connectionTimeout,
       requestTimeout: requestTimeout ?? this.requestTimeout,
     );

@@ -31,7 +31,7 @@ class CommandExecutor:
         self.currentDirectory = os.getcwd()
         
         self.timeoutSeconds = 45
-        
+
         self.maxOutputCharacters = 64_000
 
     def _createProcess(self):
@@ -358,6 +358,42 @@ class CommandExecutor:
 
 
 def commandsExecutor(commands : list[str], dry_run : bool = False):
+
+    if not isinstance(commands, list):
+
+        return json.dumps(
+            {
+                "success" : False,
+                "status" : "invalid_commands",
+                "error" : "Commands must be provided as a list of text values.",
+            },
+            indent = 2,
+        )
+
+    if len(commands) > 8:
+
+        return json.dumps(
+            {
+                "success" : False,
+                "status" : "command_limit_exceeded",
+                "error" : "A single request may contain at most 8 commands.",
+            },
+            indent = 2,
+        )
+
+    if any(
+        not isinstance(command, str) or len(command) > 4_000
+        for command in commands
+    ):
+
+        return json.dumps(
+            {
+                "success" : False,
+                "status" : "command_too_long",
+                "error" : "Each command must be text no longer than 4000 characters.",
+            },
+            indent = 2,
+        )
 
     if dry_run:
         return json.dumps(

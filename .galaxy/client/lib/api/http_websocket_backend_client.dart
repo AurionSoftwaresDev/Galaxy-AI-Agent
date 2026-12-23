@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../features/chat/models/generated_image.dart';
@@ -61,7 +62,10 @@ class HttpWebSocketBackendClient
     BackendConfig config = const BackendConfig(),
     http.Client? httpClient,
   }) : _config = config,
-       _httpClient = httpClient ?? http.Client();
+       _httpClient = _LocalTokenHttpClient(
+         httpClient ?? http.Client(),
+         config.localApiToken,
+       );
 
   @override
   BackendConfig get config => _config;
@@ -100,7 +104,10 @@ class HttpWebSocketBackendClient
       }
 
       // 2. Open real-time streaming WebSocket at `WS /ws/assistant`
-      _wsChannel = WebSocketChannel.connect(_config.assistantWebSocketUri);
+      _wsChannel = IOWebSocketChannel.connect(
+        _config.assistantWebSocketUri,
+        headers: {'Authorization': 'Bearer ${_config.localApiToken}'},
+      );
       await _wsChannel!.ready.timeout(_config.connectionTimeout);
       _isWebSocketReady = true;
 
@@ -822,5 +829,24 @@ class HttpWebSocketBackendClient
     _connectionController.close();
     _eventController.close();
     _errorController.close();
+  }
+}
+
+class _LocalTokenHttpClient extends http.BaseClient {
+  final http.Client _inner;
+  final String _token;
+
+  _LocalTokenHttpClient(this._inner, this._token);
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    request.headers['Authorization'] = 'Bearer $_token';
+    return _inner.send(request);
+  }
+
+  @override
+  void close() {
+    _inner.close();
+    super.close();
   }
 }

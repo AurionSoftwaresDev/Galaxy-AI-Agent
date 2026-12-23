@@ -66,7 +66,7 @@ def typingTool(
         data = {
             "tool_name" : "typing_text",
             "title" : "Galaxy AI wants to type into the active application",
-            "details" : text[:2_000],
+            "details" : f"Exact text ({len(text)} characters):\n{text}\n\nInitial wait: {wait_time} seconds.",
         },
     ).askPermission()
     

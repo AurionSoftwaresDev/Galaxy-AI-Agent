@@ -248,7 +248,7 @@ File and archive tools can only access the current user's home folder, the app/p
 - **Parameters**:
   - `filePath` (str): Parent directory path.
   - `fileName` (str): File name or nested relative path inside that directory.
-- **Safety and limits**: The resolved path must be inside an allowed filesystem root. Files larger than 1 MiB, directories, permission errors, missing files, and unsupported encodings return structured JSON instead of raising into the agent.
+- **Safety and limits**: The resolved path must be inside an allowed filesystem root. Galaxy blocks its local API token, `.env` files, common SSH/cloud credential folders and credential filenames from filesystem tools. Files larger than 1 MiB, directories, permission errors, missing files, and unsupported encodings return structured JSON instead of raising into the agent.
 
 #### 11. `delete_file`
 - **File**: `source/tools/fileSystem/deleteFileTool.py`
@@ -325,6 +325,7 @@ Extraction failures are returned as JSON. The tool refuses to overwrite an exist
   - `commands` (list[str]): Shell command lines to execute sequentially.
   - `dry_run` (bool, default: false): Preview the commands without approval or execution.
 - **Security Guard**: **Requires explicit user approval**. See [Section 3](#3-permission-manager--interactive-guard).
+- **Limits**: At most 8 commands per request and 4,000 characters per command. Each approval shows the submitted command list; execution remains subject to the per-command timeout and output cap.
 
 ---
 

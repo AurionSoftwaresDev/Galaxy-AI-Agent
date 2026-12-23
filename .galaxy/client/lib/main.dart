@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'api/backend_client.dart';
+import 'api/local_api_token.dart';
 import 'features/voice/services/voice_service.dart';
 import 'models/assistant_state.dart';
 import 'screens/main_screen.dart';
@@ -29,7 +30,10 @@ class _GalaxyAiAppState extends State<GalaxyAiApp> {
     super.initState();
     _themeController = GalaxyThemeController();
     final backendClient = HttpWebSocketBackendClient(
-      config: const BackendConfig(baseUrl: BackendConfig.defaultBaseUrl),
+      config: BackendConfig(
+        baseUrl: BackendConfig.defaultBaseUrl,
+        localApiToken: LocalApiToken.loadOrCreate(),
+      ),
     );
     final voiceService = VoiceService();
 

@@ -1,3 +1,0 @@
-[console_scripts]
-cleaner = dev.clean__pycache__:main
-formatter = dev.code_formatter:main

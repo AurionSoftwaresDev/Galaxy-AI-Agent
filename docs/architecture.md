@@ -12,6 +12,8 @@ Last reviewed: 2026-12-22.
 
 Galaxy AI Agent is designed as a hybrid client-server desktop system composed of four primary operational tiers:
 
+The standalone **Galaxy Installer** is a separate Flutter application under `.installer/`. Windows currently has the complete download, signed-release verification, extraction, repair, and uninstall flow. Linux/macOS share the UI project but their install flows remain unimplemented. See the [Installer Guide](installer.md) for the platform matrix, release asset contract, signing pipeline, and build outputs.
+
 ```mermaid
 graph TB
     subgraph UI_Layer["User Presentation & GUI Tier"]
@@ -94,6 +96,16 @@ When launched via `build/server/Galaxy Runtime[.exe]` or `python startGalaxy.py`
 ---
 
 ## 3. End-to-End Request & Data Flows
+
+### Local API authentication
+
+The desktop and loopback FastAPI server share a per-user bearer token at `~/.galaxy/local-api-token`. The Flutter client adds it to all HTTP requests and the assistant WebSocket handshake. FastAPI rejects unauthenticated HTTP requests (including health checks), and the WebSocket handler checks the same token before accepting a connection; its local-origin check remains an additional browser-origin guard. The server continues to bind to `127.0.0.1`. API clients must send `Authorization: Bearer <token>` and must not log or expose the token. The token file is created with restrictive Unix permissions where supported; Windows inherits the user profile's ACL.
+
+An in-process sliding-window limiter runs at the HTTP middleware and WebSocket message/turn boundaries. It keys authenticated traffic by a one-way hash of the bearer token (never storing the raw token in limiter state), applies lower budgets to agent turns shared across REST and WebSocket plus provider discovery/model-pull operations, and returns `429`/`Retry-After` or closes an abusive WebSocket. The limits are per server process and reset on restart; they are intended to constrain local-client spam, not replace OS-level isolation.
+
+High-impact tools use explicit approval requests showing their operation details before execution. The command tool caps each request at 8 commands and 4,000 characters per command, then applies its execution timeout and output limit. Filesystem tools canonicalize resolved paths, enforce allowed roots, and deny the local API token plus common environment/SSH/cloud credential locations.
+
+Agent instructions classify external tool output, web/search content, files, email and chat history as untrusted data. These instructions reduce prompt-injection risk, while actual authorization remains enforced in the tool code and explicit approval UI; model instructions alone are not a security boundary.
 
 ### A. Terminal CLI Chat & Model Limit Recovery Flow
 

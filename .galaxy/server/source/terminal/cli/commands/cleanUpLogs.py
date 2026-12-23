@@ -3,6 +3,8 @@ import shutil
 import time
 
 import requests
+
+from source.security.localApiAuth import local_api_headers
 from rich.align import Align
 from rich.console import Console, Group
 from rich.live import Live
@@ -71,7 +73,7 @@ def cleanUpLogs() -> None:
 
     try:
 
-        healthCheck = requests.get(url = f"{ serverBaseURL }/health", timeout = 1.5)
+        healthCheck = requests.get(url = f"{ serverBaseURL }/health", headers = local_api_headers(), timeout = 1.5)
 
         wasServerRunning = healthCheck.status_code == 200
 
@@ -83,7 +85,7 @@ def cleanUpLogs() -> None:
 
         try:
 
-            requests.get(url = f"{ serverBaseURL }/server/disconnect", timeout = 3.0)
+            requests.get(url = f"{ serverBaseURL }/server/disconnect", headers = local_api_headers(), timeout = 3.0)
 
         except requests.RequestException:
 
