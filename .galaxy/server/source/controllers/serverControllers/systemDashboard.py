@@ -25,27 +25,16 @@ from source.config.toolConfigurations.systemDashboardConfig import (
     SYSTEM_DASHBOARD_TOOL_CATEGORIES,
     SYSTEM_DASHBOARD_TOOL_DESCRIPTION_MAX_CHARS,
 )
-from source.models.serverModels.systemDashboardModels import (
-    MCPDiscoveryRequest,
-)
-from source.utils.logger import logger
-
 from source.controllers.serverControllers.systemDashboardEnvironment import (
     environment_status,
     remove_environment_value,
     reveal_environment_value,
     update_environment_value,
 )
-from source.controllers.serverControllers.systemDashboardWeather import (
-    update_weather_location_preference,
-    weather_location_preference,
-    weather_snapshot,
-)
-
 from source.controllers.serverControllers.systemDashboardSpeech import (
+    speak_speech_response,
     speech_language_preferences,
     speech_playback_activity,
-    speak_speech_response,
     stop_speech_response,
     transcribe_speech_audio,
     tts_status,
@@ -53,6 +42,15 @@ from source.controllers.serverControllers.systemDashboardSpeech import (
     update_tts_credential,
     update_tts_settings,
 )
+from source.controllers.serverControllers.systemDashboardWeather import (
+    update_weather_location_preference,
+    weather_location_preference,
+    weather_snapshot,
+)
+from source.models.serverModels.systemDashboardModels import (
+    MCPDiscoveryRequest,
+)
+from source.utils.logger import logger
 
 _NETWORK_SAMPLE_LOCK = threading.Lock()
 _PREVIOUS_NETWORK_SAMPLE : tuple[

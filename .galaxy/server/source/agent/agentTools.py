@@ -3,8 +3,11 @@ from langchain_core.tools import BaseTool, StructuredTool
 from source.tools.actionHistoryTools import listToolActionHistoryTool
 from source.tools.BrowserTool import (
     close_own_galaxy_custom_browser_tool,
+    listGalaxyBrowserTabsTool,
     open_own_galaxy_custom_browser_tool,
     openDefaultBrowserTool,
+    readGalaxyBrowserPageTool,
+    selectGalaxyBrowserTabTool,
 )
 from source.tools.commandsExecutorTool import commandsExecutorTool
 from source.tools.conversationHistoryTools import searchConversationHistoryTool
@@ -39,11 +42,33 @@ from source.tools.imageGenerationTool import generateImageTool
 from source.tools.imapConnectorTools import listRecentEmailsTool
 from source.tools.inspectUserSystemTool import inspectUserSystemTool
 from source.tools.launchDesktopApplicationTool import launchApplicationTool
+from source.tools.localProductivityTools import (
+    addToolWorkflowStepTool,
+    createRunbookTool,
+    deleteToolWorkflowTool,
+    getHealthSummaryTool,
+    getRunbookDryRunTool,
+    getWorkflowReplayPlanTool,
+    listRunbooksTool,
+    listToolWorkflowsTool,
+    logHealthReadingTool,
+    startToolWorkflowTool,
+    stopToolWorkflowRecordingTool,
+    verifyRecentActionsTool,
+    youtubeSearchTool,
+)
 from source.tools.mapTools import (
     addMarkerOnCoordinateTool,
     calculateCoordinateDistanceTool,
+    changeMapCameraTool,
+    changeMapModeTool,
+    changeMapThemeTool,
+    clearMapMarkersTool,
     flyToLocationTool,
+    getMapStateTool,
+    listMapMarkersTool,
     openMapTool,
+    removeMapMarkerTool,
 )
 from source.tools.mcpTools import (
     callMCPTool,
@@ -111,10 +136,20 @@ AGENT_TOOLS : list[BaseTool | StructuredTool] = [
     flyToLocationTool,
     addMarkerOnCoordinateTool,
     calculateCoordinateDistanceTool,
+    changeMapModeTool,
+    changeMapThemeTool,
+    changeMapCameraTool,
+    getMapStateTool,
+    listMapMarkersTool,
+    removeMapMarkerTool,
+    clearMapMarkersTool,
 
     open_own_galaxy_custom_browser_tool,
     close_own_galaxy_custom_browser_tool,
     openDefaultBrowserTool,
+    listGalaxyBrowserTabsTool,
+    selectGalaxyBrowserTabTool,
+    readGalaxyBrowserPageTool,
     listMCPServersTool,
     discoverMCPToolsTool,
     callMCPTool,
@@ -146,4 +181,17 @@ AGENT_TOOLS : list[BaseTool | StructuredTool] = [
     getWeatherAndAirQualityTool,
     estimateRouteTool,
     getLiveTrafficTool,
+    startToolWorkflowTool,
+    addToolWorkflowStepTool,
+    stopToolWorkflowRecordingTool,
+    listToolWorkflowsTool,
+    getWorkflowReplayPlanTool,
+    deleteToolWorkflowTool,
+    youtubeSearchTool,
+    verifyRecentActionsTool,
+    logHealthReadingTool,
+    getHealthSummaryTool,
+    createRunbookTool,
+    listRunbooksTool,
+    getRunbookDryRunTool,
 ]

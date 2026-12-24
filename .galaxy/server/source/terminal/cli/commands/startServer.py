@@ -9,10 +9,10 @@ from rich.panel import Panel
 from rich.table import Table
 
 from source.config.configs import getServerURL
-from source.security.localApiAuth import local_api_headers
 from source.constants.animation.cli.commands.startServerAnimationData import (
     ANIMATION_STEPS_QUEUE,
 )
+from source.security.localApiAuth import local_api_headers
 from source.utils.helper import startServer
 
 

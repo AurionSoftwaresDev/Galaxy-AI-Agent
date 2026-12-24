@@ -3,8 +3,6 @@ import shutil
 import time
 
 import requests
-
-from source.security.localApiAuth import local_api_headers
 from rich.align import Align
 from rich.console import Console, Group
 from rich.live import Live
@@ -17,6 +15,7 @@ from source.config.LogPaths import AGENT_LOGS_PATH, SERVER_LOGS_PATH
 from source.constants.animation.cli.commands.cleanupLogsAnimationData import (
     CLEAN_UP_ANIMATION_QUEUE,
 )
+from source.security.localApiAuth import local_api_headers
 from source.utils.helper import startServer
 from source.utils.logger import (
     LOG_LOCK,

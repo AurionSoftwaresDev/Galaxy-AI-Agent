@@ -2,7 +2,7 @@
 
 > **Galaxy AI Documentation Hub**: [🏠 Root README / Master Index](../README.md) • [📂 Docs Directory](./)
 
-Galaxy AI Agent equips the LLM with **61 native tools** registered in `source/agent/agentTools.py`. They cover desktop, system, image generation, geospatial, browser, local personal memory and task lists, local document search, chat-history search, allowlisted MCP servers, scheduled workflow management, local action history, read-only email metadata, read-only calendar search, Google Tasks, and undo for recorded file moves. Dynamically discovered MCP tools are added at runtime after approval. This document covers tool signatures, execution mechanics, parameters, and security controls.
+Galaxy AI Agent equips the LLM with **71 native tools** registered in `source/agent/agentTools.py`. They cover desktop, system, image generation, geospatial, browser, local personal memory and task lists, local document search, chat-history search, allowlisted MCP servers, scheduled workflow management, local action history, read-only email metadata, read-only calendar search, Google Tasks, and undo for recorded file moves. Dynamically discovered MCP tools are added at runtime after approval. This document covers tool signatures, execution mechanics, parameters, and security controls.
 
 Tool settings and limits live in `source/config/toolConfigurations/`; input schemas live in `source/models/toolModels/`; feature modules contain implementation logic.
 
@@ -73,6 +73,16 @@ Tool settings and limits live in `source/config/toolConfigurations/`; input sche
 | 59 | Desktop Scroll | `desktop_scroll` | Desktop Control | Approval required |
 | 60 | Desktop Shortcut | `desktop_hotkey` | Desktop Control | Approval required |
 | 61 | Search Local Documents | `search_local_documents` | Documents | Read-only |
+| 62 | Change Map Mode | `change_map_mode` | Geospatial | Autonomous |
+| 63 | Change Map Theme | `change_map_theme` | Geospatial | Autonomous |
+| 64 | Change Map Camera | `change_map_camera` | Geospatial | Autonomous |
+| 65 | Get Map State | `get_map_state` | Geospatial | Read-only |
+| 66 | List Map Markers | `list_map_markers` | Geospatial | Read-only |
+| 67 | Remove Map Marker | `remove_map_marker` | Geospatial | Autonomous |
+| 68 | Clear Map Overlays | `clear_map_markers` | Geospatial | Autonomous |
+| 69 | List Galaxy Browser Tabs | `list_galaxy_browser_tabs` | Dedicated Browser | Read-only |
+| 70 | Select Galaxy Browser Tab | `select_galaxy_browser_tab` | Dedicated Browser | Autonomous |
+| 71 | Read Galaxy Browser Page | `read_galaxy_browser_page` | Dedicated Browser | Read-only |
 
 ### Desktop controls
 
@@ -347,6 +357,8 @@ Complete architectural details are in [**Interactive Map Tools**](map_tools.md).
   - `latitude` (float): Latitude (-90.0 to 90.0).
   - `longitude` (float): Longitude (-180.0 to 180.0).
   - `zoom` (float): Camera zoom magnification level.
+  - `pitch` (float, optional): Camera tilt (0–85 degrees).
+  - `bearing` (float, optional): Camera rotation (-180–180 degrees).
 
 #### 19. `add_marker_on_coordinate_on_map`
 - **File**: `source/tools/mapTools.py`
@@ -354,6 +366,7 @@ Complete architectural details are in [**Interactive Map Tools**](map_tools.md).
 - **Parameters**:
   - `latitude` (float): Target latitude.
   - `longitude` (float): Target longitude.
+  - `label` (str, optional): Short marker popup label (maximum 100 characters).
 
 #### 20. `calculate_coordinate_distance_on_map`
 - **File**: `source/tools/mapTools.py`
@@ -362,6 +375,15 @@ Complete architectural details are in [**Interactive Map Tools**](map_tools.md).
   - `latitude_a` (float), `longitude_a` (float): Starting coordinate.
   - `latitude_b` (float), `longitude_b` (float): Destination coordinate.
 - **Output**: Distance in kilometers (km).
+
+#### 62–68. Map controls and marker management
+- `change_map_mode(mode)` selects `globe`, `street`, `satellite`, `hybrid`, `terrain`, or `buildings`.
+- `change_map_theme(theme)` selects `stark`, `dark`, `light`, or `voyager`.
+- `change_map_camera(mode)` selects `2d` or `3d`.
+- `get_map_state()` reports readiness, mode/theme/camera, center, zoom, pitch/bearing, marker count, and map status.
+- `list_map_markers()` reports marker IDs, labels, and coordinates; `remove_map_marker(marker_id)` removes one known ID.
+- `clear_map_markers()` clears markers and line/measurement overlays. The agent uses it only when requested.
+- GUI calls run on the process main thread and wait for the map JavaScript response. Invalid inputs, unavailable GUI, and response timeouts return failure details. Distance includes kilometers and miles and is labelled straight-line great-circle distance.
 
 ---
 
@@ -379,6 +401,13 @@ Complete architectural details are in [**Galaxy Custom Browser**](browser.md).
 - **File**: `source/tools/BrowserTool.py` -> `source/tools/features/browser/browser.py`
 - **Purpose**: Shuts down the Galaxy AI Browser application cleanly without touching any default system browsers.
 - **Parameters**: None.
+
+#### 69–71. Galaxy Browser controls
+- `open_own_galaxy_custom_browser(url, new_tab=false)` opens/searches in the active tab or a new tab and returns active-tab details plus the tab list.
+- `list_galaxy_browser_tabs()` returns index, title, URL, loading state, and active status.
+- `select_galaxy_browser_tab(index)` switches to an index returned by the list tool.
+- `read_galaxy_browser_page()` reads up to 16,000 characters from the active tab with title and URL. Page content is untrusted data.
+- Browser controls return GUI-unavailable and timeout errors. The system default browser remains launch-only.
 
 #### 23. `open_default_browser`
 - **File**: `source/tools/BrowserTool.py`

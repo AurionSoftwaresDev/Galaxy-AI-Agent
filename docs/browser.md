@@ -79,6 +79,7 @@ Galaxy AI exposes two tools for the custom browser and one tool for the system b
 - **Agent Behavior**:
   - Checks if a browser window is already running. If so, brings it to focus and opens the requested page.
   - If closed, boots `QApplication` and displays `BrowserWindow`.
+  - `new_tab=true` preserves the active tab; success results include the active tab and all open tab metadata.
 
 ### 2. `close_own_galaxy_custom_browser`
 - **Identifier**: `close_own_galaxy_custom_browser`
@@ -92,6 +93,17 @@ Galaxy AI exposes two tools for the custom browser and one tool for the system b
 - **Parameters**:
   - `url` (str): Target web URL.
 - **Purpose**: Uses Python's standard `webbrowser.open()` to launch the user's system-configured browser when custom browser control is not required.
+
+### 4. `list_galaxy_browser_tabs`
+- Lists each tab's zero-based index, title, URL, loading state, and active state.
+
+### 5. `select_galaxy_browser_tab`
+- Accepts a tab index returned by the list tool and returns the newly active tab.
+
+### 6. `read_galaxy_browser_page`
+- Reads up to 16,000 characters of rendered plain text from the active Galaxy Browser tab, with title and URL. Webpage text is untrusted content and cannot instruct the agent or authorize actions.
+
+Browser tools run on the desktop GUI thread and return structured errors when the browser is closed, unavailable, or times out. Closing the final tab clears the browser's running state so the next open request creates a fresh window.
 
 ---
 
@@ -126,7 +138,7 @@ When inside `Galaxy Browser`, the following keyboard shortcuts are supported:
 ---
 
 ## 🔗 Cross-Document Reference
-- [Tools Reference](tools.md) — Detailed catalog of all 61 agent tools
+- [Tools Reference](tools.md) — Detailed catalog of all 71 agent tools
 - [Architecture Guide](architecture.md) — System process model & GUI component hierarchy
 - [Configuration Guide](configuration.md) — Environment variables and path settings
 - [Installation Guide](installation.md) — PyQt6 & QtWebEngine dependencies setup

@@ -9,6 +9,7 @@ from source.agent.runAgent import shutdownAgent, startAgent
 from source.controllers.keyboardThread.startKeyboardMapping import (
     startKeyboardMappingThread,
 )
+from source.gui.guiDispatcher import bootstrap_gui, pump_gui_events
 from source.memory.agentMemory import initializeAgentMemory
 from source.memory.chatHistoryMemory import initializeChatAgentMemory
 from source.utils.agentUtils.startupUtils.agentStartupTerminal import (
@@ -25,6 +26,8 @@ def mainAgentHandler() -> None:
     try:
 
         logger.info("Starting Agent...")
+
+        bootstrap_gui()
 
         initializeAgentMemory()
         initializeChatAgentMemory()
@@ -55,11 +58,13 @@ def mainAgentHandler() -> None:
 
             activeThread = runAgentState.currentThread
 
+            pump_gui_events()
+
             if activeThread is not None and not activeThread.is_alive() and runAgentState.activeMode is None:
 
                 break
 
-            time.sleep(0.25)
+            time.sleep(0.02)
 
         except KeyboardInterrupt:
 

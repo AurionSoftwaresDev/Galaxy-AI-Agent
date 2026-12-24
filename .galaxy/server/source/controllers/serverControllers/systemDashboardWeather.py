@@ -6,8 +6,12 @@ import os
 from fastapi import HTTPException, Request
 
 from source.config.databasePaths import DATABASES_ROOT_PATH, WEATHER_LOCATION_PATH
-from source.config.toolConfigurations.systemDashboardConfig import SYSTEM_DASHBOARD_ALLOWED_CLIENTS
-from source.models.serverModels.systemDashboardModels import WeatherLocationPreferenceUpdate
+from source.config.toolConfigurations.systemDashboardConfig import (
+    SYSTEM_DASHBOARD_ALLOWED_CLIENTS,
+)
+from source.models.serverModels.systemDashboardModels import (
+    WeatherLocationPreferenceUpdate,
+)
 from source.tools.features.weatherTravel import get_weather_and_air_quality
 from source.utils.logger import logger
 

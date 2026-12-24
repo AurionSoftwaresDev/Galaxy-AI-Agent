@@ -66,7 +66,7 @@ The agent parses slash commands entered at the `User : ` prompt via `source/term
 |---|---|---|
 | `/help` | `commands.help` | Lists the current slash command reference, syntax, categories, and keyboard shortcuts. |
 | `/status` | `commands.status` | Displays the current runtime health and operational status. |
-| `/tools` | `commands.tools` | Renders an animated live table of all 61 active agent tools. |
+| `/tools` | `commands.tools` | Renders an animated live table of all 71 active agent tools. |
 | `/version` | `commands.version` | Displays the current release version, maintainer (**Aurion-Dev**), active provider, active model, tool count, Python version, platform, and server endpoint. |
 | `/exit` | `commands.exit` | Gracefully closes the interactive agent session. |
 | `/clear` | `commands.clear` | Clears the terminal screen buffer. |

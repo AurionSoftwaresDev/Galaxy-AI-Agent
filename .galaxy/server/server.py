@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 
+from source.gui.guiDispatcher import bootstrap_gui, pump_gui_events
 from source.routers.allRoutes import rootRouter
 from source.security.localApiAuth import has_valid_local_api_token
 from source.security.requestLimiter import allow_request, principal_id
@@ -18,6 +19,14 @@ async def application_lifespan(
     
     from source.tools.features.scheduledWorkflowRunner import run_scheduled_workflows
 
+    bootstrap_gui()
+
+    async def pump_desktop_events() -> None:
+        while True:
+            pump_gui_events()
+            await asyncio.sleep(0.02)
+
+    gui_pump_task = asyncio.create_task(pump_desktop_events())
     scheduled_workflow_task = asyncio.create_task(
         run_scheduled_workflows(),
     )
@@ -29,9 +38,11 @@ async def application_lifespan(
     finally:
         
         scheduled_workflow_task.cancel()
+        gui_pump_task.cancel()
         
         await asyncio.gather(
             scheduled_workflow_task,
+            gui_pump_task,
             return_exceptions = True,
         )
 

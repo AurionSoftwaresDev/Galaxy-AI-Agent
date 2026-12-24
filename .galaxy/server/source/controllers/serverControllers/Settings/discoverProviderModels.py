@@ -449,7 +449,6 @@ def discoverProviderModels(
     public_catalog = _public_model_catalog() if include_public_catalog else {}
 
     from source.agent.agent import getCurrentProviderAndModel
-    
     from source.provider.models import models
 
     active_provider, _, active_model = getCurrentProviderAndModel()

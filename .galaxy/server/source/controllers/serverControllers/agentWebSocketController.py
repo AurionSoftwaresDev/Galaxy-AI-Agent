@@ -16,11 +16,11 @@ from source.memory.agentMemory import (
 )
 from source.memory.chatHistoryMemory import loadChat, saveMessage
 from source.security.localApiAuth import has_valid_local_api_token
-from source.security.requestLimiter import allow_request, principal_id
 from source.security.permissionBridge import (
     WebSocketPermissionBroker,
     set_active_permission_broker,
 )
+from source.security.requestLimiter import allow_request, principal_id
 from source.terminal.ui.modelChangeDialog import isModelLimitError
 from source.tools.features.imageGeneration import extract_image_ids
 from source.utils.logger import logger

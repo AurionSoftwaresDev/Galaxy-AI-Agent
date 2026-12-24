@@ -1,5 +1,8 @@
+import json
+
 from langchain_core.tools import StructuredTool
 
+from source.gui.guiDispatcher import call_on_gui
 from source.models.toolModels.map.addCoordinateMarkerModel import (
     AddCoordinateMarkerModel,
 )
@@ -7,30 +10,298 @@ from source.models.toolModels.map.calculateCoordinateDistanceModel import (
     CalculateCoordinateDistanceModel,
 )
 from source.models.toolModels.map.flyToLocationModel import FlyToLocationModel
+from source.models.toolModels.map.mapControlModels import (
+    MapCameraModel,
+    MapMarkerIdModel,
+    MapModeModel,
+    MapThemeModel,
+)
 
 
 def _openMapFromAgent() -> str:
+    
     from source.tools.features.openMap import openMap
 
-    return openMap()
+    try:
+        
+        return json.dumps(
+            call_on_gui(
+                openMap,
+            ),
+            ensure_ascii = False,
+        )
+    
+    except Exception as error:
+        
+        return json.dumps(
+            {
+                "success" : False,
+                "error" : str(
+                    error,
+                ),
+            },
+        )
 
 
 def _getMapFunctions():
+    
     from source.gui.map.mapContextShared import mapFunctions
 
     return mapFunctions
 
 
-def _flyToLocation(meta_data: FlyToLocationModel) -> str:
-    return _getMapFunctions().fly_to_coordinate_location(meta_data)
+def _runMapFunction(
+    function_name : str,
+    meta_data,
+) -> dict:
+    
+    functions = _getMapFunctions()
+    
+    functions.map_instance.show()
+    
+    functions.map_instance.raise_()
+    
+    functions.map_instance.activateWindow()
+    
+    return getattr(
+        functions,
+        function_name,
+    )(
+        meta_data,
+    )
 
 
-def _addCoordinateMarker(meta_data: AddCoordinateMarkerModel) -> str:
-    return _getMapFunctions().add_coordinate_markers(meta_data)
+def _flyToLocation(
+    meta_data : FlyToLocationModel,
+) -> str:
+    
+    try:
+        
+        return call_on_gui(
+            lambda: _runMapFunction(
+                "fly_to_coordinate_location",
+                meta_data,
+            ),
+        )
+    
+    except Exception as error:
+        
+        return json.dumps(
+            {
+                "success" : False,
+                "error" : str(
+                    error,
+                ),
+            },
+        )
 
 
-def _calculateCoordinateDistance(meta_data: CalculateCoordinateDistanceModel) -> str:
-    return _getMapFunctions().calculate_coordinate_distance(meta_data)
+def _addCoordinateMarker(
+    meta_data : AddCoordinateMarkerModel,
+) -> str:
+    
+    try:
+        
+        return call_on_gui(
+            lambda: _runMapFunction(
+                "add_coordinate_markers",
+                meta_data,
+            ),
+        )
+    
+    except Exception as error:
+        
+        return json.dumps(
+            {
+                "success" : False,
+                "error" : str(
+                    error,
+                ),
+            },
+        )
+
+
+def _calculateCoordinateDistance(
+    meta_data : CalculateCoordinateDistanceModel,
+) -> str:
+    
+    try:
+        
+        return call_on_gui(
+            lambda: _runMapFunction(
+                "calculate_coordinate_distance",
+                meta_data,
+            ),
+        )
+    
+    except Exception as error:
+        
+        return json.dumps(
+            {
+                "success" : False,
+                "error" : str(
+                    error,
+                ),
+            },
+        )
+
+
+def _mapAction(
+    function : str,
+    value : str | None = None,
+) -> str:
+    
+    try:
+        
+        from source.gui.map.mapContextShared import map_window_instance
+        
+        call_on_gui(
+            lambda: (map_window_instance.show(), map_window_instance.raise_(),
+                             map_window_instance.activateWindow()),
+        )
+        
+        callback = lambda: getattr(
+            map_window_instance,
+            function,
+        )(
+            value,
+        ) if value is not None else getattr(
+            map_window_instance,
+            function,
+        )()
+        
+        result = call_on_gui(
+            callback,
+        )
+        
+        if isinstance(
+            result,
+            dict,
+        ) and result.get(
+            "success",
+        ) is False:
+            
+            return json.dumps(
+                result,
+                ensure_ascii = False,
+            )
+        
+        state = call_on_gui(
+            map_window_instance.map_status,
+        )
+        
+        return json.dumps(
+            {
+                "success" : True,
+                "result" : result,
+                "map" : state,
+            },
+            ensure_ascii = False,
+        )
+    
+    except Exception as error:
+        
+        return json.dumps(
+            {
+                "success" : False,
+                "error" : str(
+                    error,
+                ),
+            },
+        )
+
+
+def _getMapState() -> str:
+    
+    try:
+        
+        from source.gui.map.mapContextShared import map_window_instance
+        
+        return json.dumps(
+            call_on_gui(
+                map_window_instance.map_status,
+            ),
+            ensure_ascii = False,
+        )
+    
+    except Exception as error:
+        
+        return json.dumps(
+            {
+                "success" : False,
+                "error" : str(
+                    error,
+                ),
+            },
+        )
+
+
+def _listMapMarkers() -> str:
+    
+    try:
+        
+        from source.gui.map.mapContextShared import map_window_instance
+        
+        call_on_gui(
+            lambda: (map_window_instance.show(), map_window_instance.raise_(),
+                             map_window_instance.activateWindow()),
+        )
+        
+        return json.dumps(
+            call_on_gui(
+                lambda: map_window_instance.run_map_javascript(
+                    "listMarkers",
+                ),
+            ),
+            ensure_ascii = False,
+        )
+    
+    except Exception as error:
+        
+        return json.dumps(
+            {
+                "success" : False,
+                "error" : str(
+                    error,
+                ),
+            },
+        )
+
+
+def _removeMapMarker(
+    marker_id : int,
+) -> str:
+    
+    try:
+        
+        from source.gui.map.mapContextShared import map_window_instance
+        
+        call_on_gui(
+            lambda: (map_window_instance.show(), map_window_instance.raise_(),
+                             map_window_instance.activateWindow()),
+        )
+        
+        return json.dumps(
+            call_on_gui(
+                lambda: map_window_instance.run_map_javascript(
+                    "removeMarker",
+                    marker_id,
+                ),
+            ),
+            ensure_ascii = False,
+        )
+    
+    except Exception as error:
+        
+        return json.dumps(
+            {
+                "success" : False,
+                "error" : str(
+                    error,
+                ),
+            },
+        )
+
 
 openMapTool : StructuredTool = StructuredTool.from_function(
     name = "open_map",
@@ -63,7 +334,7 @@ openMapTool : StructuredTool = StructuredTool.from_function(
         
         Do not call this tool if the map is already open and the user only
         wants to perform an operation on the existing map.
-    """
+    """,
 )
 
 flyToLocationTool : StructuredTool = StructuredTool.from_function(
@@ -93,7 +364,7 @@ flyToLocationTool : StructuredTool = StructuredTool.from_function(
         
         Do not call this tool when the user only wants to add a marker
         or calculate the distance between two locations.
-    """
+    """,
 )
 
 addMarkerOnCoordinateTool : StructuredTool = StructuredTool.from_function(
@@ -123,7 +394,7 @@ addMarkerOnCoordinateTool : StructuredTool = StructuredTool.from_function(
         
         Do not call this tool when the user only wants to navigate
         the map without adding a marker.
-    """
+    """,
 )
 
 calculateCoordinateDistanceTool : StructuredTool = StructuredTool.from_function(
@@ -156,5 +427,64 @@ calculateCoordinateDistanceTool : StructuredTool = StructuredTool.from_function(
         
         Use this tool when both geographical coordinate pairs are available.
         Do not assume coordinates if they have not been provided or resolved.
-    """
+    """,
+)
+
+changeMapModeTool : StructuredTool = StructuredTool.from_function(
+    name = "change_map_mode",
+    func = lambda meta_data: _mapAction(
+        "change_mode",
+        meta_data.mode,
+    ),
+    args_schema = MapModeModel,
+    description = "Change the open Galaxy map layer. Supported values: globe, street, satellite, hybrid, terrain, buildings. Returns the resulting map state or an actionable error.",
+)
+
+changeMapThemeTool : StructuredTool = StructuredTool.from_function(
+    name = "change_map_theme",
+    func = lambda meta_data: _mapAction(
+        "change_theme",
+        meta_data.theme,
+    ),
+    args_schema = MapThemeModel,
+    description = "Change the open map appearance to stark, dark, light, or voyager and return the map state.",
+)
+
+changeMapCameraTool : StructuredTool = StructuredTool.from_function(
+    name = "change_map_camera",
+    func = lambda meta_data: _mapAction(
+        "set_camera",
+        meta_data.mode,
+    ),
+    args_schema = MapCameraModel,
+    description = "Set the open map camera to 2D or 3D and return the updated state.",
+)
+
+getMapStateTool : StructuredTool = StructuredTool.from_function(
+    name = "get_map_state",
+    func = _getMapState,
+    description = "Return the current map mode, style, camera, center, zoom, pitch, bearing, readiness, and marker count.",
+)
+
+listMapMarkersTool : StructuredTool = StructuredTool.from_function(
+    name = "list_map_markers",
+    func = _listMapMarkers,
+    description = "List current map marker IDs, labels, and coordinates. Use these IDs to remove an individual marker.",
+)
+
+removeMapMarkerTool : StructuredTool = StructuredTool.from_function(
+    name = "remove_map_marker",
+    func = lambda meta_data: _removeMapMarker(
+        meta_data.marker_id,
+    ),
+    args_schema = MapMarkerIdModel,
+    description = "Remove one marker by marker_id returned from add_marker_on_coordinate_on_map or list_map_markers.",
+)
+
+clearMapMarkersTool : StructuredTool = StructuredTool.from_function(
+    name = "clear_map_markers",
+    func = lambda: _mapAction(
+        "clear_markers",
+    ),
+    description = "Clear every map marker and current measurement/line overlay. Only call when the user asks to clear the map overlays.",
 )

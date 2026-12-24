@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from typing import Literal
 
-from PyQt6.QtCore import Qt, QTimer, QUrl
+from PyQt6.QtCore import QEventLoop, Qt, QTimer, QUrl
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWidgets import (
     QFrame,
@@ -44,6 +44,9 @@ class DesktopGlobeWindow(QMainWindow):
         self.setStyleSheet(GLOBE_STYLE_SHEET)
 
         self.mode_buttons = {}
+        self.active_mode = "globe"
+        self.active_theme = "stark"
+        self.camera_mode = "3d"
 
         # FEATURES PARTs
         self.browser : QWebEngineView = QWebEngineView()
@@ -330,26 +333,45 @@ class DesktopGlobeWindow(QMainWindow):
 
         args = ",".join(json.dumps(value) for value in arguments)
         code = (
-            "if(window.starkGlobe && typeof window.starkGlobe."
+            "(()=>{if(window.starkGlobe && typeof window.starkGlobe."
             + function_name
-            + "==='function'){window.starkGlobe."
+            + "==='function'){return window.starkGlobe."
             + function_name
             + "("
             + args
-            + ");}else{console.warn('Map application is not ready yet.');}"
+            + ");}return {success:false,error:'Map application is not ready yet.'};})()"
         )
-
-        return self.browser.page().runJavaScript(code)
+        result = {"ready": False, "value": None}
+        loop = QEventLoop(self)
+        timer = QTimer(self)
+        timer.setSingleShot(True)
+        def complete(value):
+            result["ready"] = True
+            result["value"] = value
+            loop.quit()
+        self.browser.page().runJavaScript(code, complete)
+        timer.timeout.connect(loop.quit)
+        timer.start(8000)
+        loop.exec()
+        timer.stop()
+        if not result["ready"]:
+            return {"success": False, "error": "The map did not respond before the operation timed out."}
+        return result["value"]
 
     def change_mode(self, mode):
-
-        self.select_mode_button(selected = mode)
-
-        self.run_map_javascript("changeMode", mode)
+        result = self.run_map_javascript("setMode", mode)
+        if isinstance(result, dict) and result.get("success") is False:
+            return result
+        self.select_mode_button(selected=mode)
+        self.active_mode = mode
+        return result
 
     def change_theme(self, theme):
-
-        self.run_map_javascript("changeTheme", theme)
+        result = self.run_map_javascript("setTheme", theme)
+        if isinstance(result, dict) and result.get("success") is False:
+            return result
+        self.active_theme = theme
+        return result
 
     def set_camera_button_state(self, mode):
 
@@ -364,10 +386,15 @@ class DesktopGlobeWindow(QMainWindow):
             button.update()
 
     def set_camera(self, mode):
-        
+        result = self.run_map_javascript("setCamera", mode)
+        if isinstance(result, dict) and result.get("success") is False:
+            return result
         self.set_camera_button_state(mode)
+        self.camera_mode = mode
+        return result
 
-        self.run_map_javascript("setCamera", mode)
+    def map_status(self):
+        return self.run_map_javascript("getState")
 
     def fly_to_location(
         self,
@@ -382,12 +409,16 @@ class DesktopGlobeWindow(QMainWindow):
                 longitude = float(self.lng_input.text().strip())
                 latitude = float(self.lat_input.text().strip())
                 zoom = float(self.zoom_input.text().strip())
+                pitch = 0.0
+                bearing = 0.0
 
             else:
 
                 longitude = meta_data["longitude"]
                 latitude = meta_data["latitude"]
                 zoom = meta_data["zoom"]
+                pitch = meta_data.get("pitch", 0.0)
+                bearing = meta_data.get("bearing", 0.0)
 
             if not -180 <= longitude <= 180:
 
@@ -401,17 +432,25 @@ class DesktopGlobeWindow(QMainWindow):
                 
                 raise ValueError("Zoom must be between 0 and 20.")
 
+            if not 0 <= pitch <= 85 or not -180 <= bearing <= 180:
+                raise ValueError("Pitch must be between 0 and 85; bearing between -180 and 180.")
+
         except ValueError as error:
 
-            QMessageBox.warning(
-                self, 
-                title = "Invalid Location", 
-                text = str(object = error)
-            )
+            if mode == "normal":
+                QMessageBox.warning(
+                    self,
+                    title="Invalid Location",
+                    text=str(object=error),
+                )
 
             return None
 
-        return self.run_map_javascript("flyToLocation", longitude, latitude, zoom)
+        result = self.run_map_javascript("flyToLocation", longitude, latitude, zoom, pitch, bearing)
+        if isinstance(result, dict) and result.get("success") is False:
+            return result
+        return {"success": True, "latitude": latitude, "longitude": longitude, "zoom": zoom,
+                "pitch": pitch, "bearing": bearing, "camera": self.camera_mode, "mode": self.active_mode}
 
     def add_coordinate_marker(
         self,
@@ -439,23 +478,26 @@ class DesktopGlobeWindow(QMainWindow):
 
         except ValueError as error:
 
-            QMessageBox.warning(
-                parent = self, 
-                title = "Invalid Coordinates", 
-                text = str(object = error)
-            )
+            if mode == "normal":
+                QMessageBox.warning(
+                    parent = self,
+                    title = "Invalid Coordinates",
+                    text = str(object = error),
+                )
             
             return None
 
-        self.run_map_javascript("flyToLocation", longitude, latitude, 8)
-
-        return self.run_map_javascript("addMarker", longitude, latitude)
+        label = str(meta_data.get("label", "")).strip()[:100] if mode == "agent" else ""
+        result = self.run_map_javascript("addMarker", longitude, latitude, label)
+        if isinstance(result, dict) and result.get("success") is False:
+            return result
+        return result
 
     def calculate_coordinate_distance(
         self,
         mode : Literal["agent", "normal"] = "normal",
         meta_data : dict[str, str] | None = None
-    ) -> None | str:
+    ):
 
         try:
 
@@ -482,11 +524,12 @@ class DesktopGlobeWindow(QMainWindow):
 
         except ValueError as error:
 
-            QMessageBox.warning(
-                parent = self, 
-                title = "Invalid Coordinates", 
-                text = str(object = error)
-            )
+            if mode == "normal":
+                QMessageBox.warning(
+                    parent = self,
+                    title = "Invalid Coordinates",
+                    text = str(object = error),
+                )
 
             return None
 
@@ -504,13 +547,22 @@ class DesktopGlobeWindow(QMainWindow):
             f"Distance: {km:,.3f} km  ({km * 0.621371:,.3f} miles)\nStraight-line / great-circle distance"
         )
 
-        return f"Distance: {km:,.3f} km  ({km * 0.621371:,.3f} miles)\nStraight-line / great-circle distance"
+        return {
+            "success": True,
+            "distance_km": round(km, 3),
+            "distance_miles": round(km * 0.621371, 3),
+            "distance_type": "straight-line great-circle",
+            "from": {"latitude": lat_a, "longitude": lng_a},
+            "to": {"latitude": lat_b, "longitude": lng_b},
+        }
 
     def clear_markers(self):
 
-        self.run_map_javascript("clearMarkers")
+        result = self.run_map_javascript("clearMarkers")
 
         self.distance_result.setText("Distance: —")
+
+        return result
         
 def map_ready() -> list[bool]:
 

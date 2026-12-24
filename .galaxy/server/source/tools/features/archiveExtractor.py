@@ -3,10 +3,12 @@ import shutil
 from pathlib import Path, PurePath, PureWindowsPath
 
 from source.config.toolConfigurations.archiveExtractionConfig import (
-    MAX_ARCHIVE_COMPRESSED_BYTES, )
+    MAX_ARCHIVE_COMPRESSED_BYTES,
+)
 from source.security.permissionManager import PermissionManager
 from source.tools.features.fileSystemFeatures.archive.extraction.extractor import (
-    ArchiveExtractor, )
+    ArchiveExtractor,
+)
 from source.tools.filesystemSafety import ensure_allowed_path
 from source.utils.logger import logger
 

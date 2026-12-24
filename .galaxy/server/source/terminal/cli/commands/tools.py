@@ -1,51 +1,38 @@
-import random
-import time
+"""Readable CLI catalog for the registered agent tools."""
 
-from rich.align import Align
+import re
+import textwrap
+
 from rich.console import Console
-from rich.live import Live
 from rich.table import Table
 
 from source.agent.agentTools import AGENT_TOOLS
-from source.constants.styles.richFontColors import RICH_COLORS
+from source.tools.features.mcpIntegration import get_registered_mcp_agent_tools
+
+
+def _short_description(description: str, width: int = 84) -> str:
+    text = re.sub(r"\s+", " ", description or "No description provided.").strip()
+    if len(text) > width:
+        text = text[: width - 1].rsplit(" ", 1)[0] + "…"
+    return textwrap.fill(text, width=width)
 
 
 def tools() -> Table:
-
-    printingOnConsole : Console = Console()
-
-    styleBrightColors = RICH_COLORS["bright"]
-
-    brightRed = styleBrightColors[1]
-    brightYellow = styleBrightColors[3]
-
-    toolsTable : Table = Table(
-        title = "[bold cyan]AI Agent Avaliable Tools List[/bold cyan]", 
-        padding = (0, 2, 0, 2), 
-        collapse_padding = True,
-        show_lines = True 
+    console = Console()
+    catalog = [*AGENT_TOOLS, *get_registered_mcp_agent_tools()]
+    table = Table(
+        title=f"[bold cyan]Galaxy Agent Tools[/bold cyan] [dim]({len(catalog)} available)[/dim]",
+        caption="Descriptions are shortened for quick scanning. Use the tool catalog in Desktop for full schemas.",
+        header_style="bold bright_magenta",
+        border_style="bright_blue",
+        show_lines=True,
+        padding=(0, 1),
+        expand=True,
     )
-
-    toolsTable.add_column("[bold magenta]Tools Name[/bold magenta]", justify = "center")
-
-    with Live(
-        renderable = Align.center(toolsTable), 
-        console = printingOnConsole, 
-        refresh_per_second = 5
-    ) as live:
-        
-        for tool in AGENT_TOOLS:
-
-            time.sleep(0.2)
-        
-            toolName = tool.name
-
-            chosen_color = random.choice([brightRed, brightYellow])
-            
-            formattedRow = f"[bold green]●[/bold green] [{chosen_color}]{toolName}[/{chosen_color}]"
-            
-            toolsTable.add_row(formattedRow)
-            
-            live.update(renderable = Align.center(renderable = toolsTable))
-            
-    return toolsTable
+    table.add_column("#", justify="right", style="dim", width=4, no_wrap=True)
+    table.add_column("Tool", style="bold green", min_width=26, no_wrap=True)
+    table.add_column("What it does", style="white", ratio=1)
+    for index, item in enumerate(catalog, start=1):
+        table.add_row(str(index), item.name, _short_description(item.description))
+    console.print(table)
+    return table

@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import json
 import os
-import sys
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -23,6 +21,7 @@ os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = (
 from PyQt6.QtCore import (
         QCoreApplication,
         QEasingCurve,
+        QEventLoop,
         QPropertyAnimation,
         QSize,
         QStandardPaths,
@@ -810,7 +809,53 @@ class BrowserWindow(QMainWindow):
 
         return self.current().grab().save(str(filePath))
 
-def start_browser() -> None:
+    def agentTabSnapshot(self) -> dict[str, Any]:
+        return {
+            "index": self.tabBar.currentIndex(),
+            "title": self.current().title() or "New Tab",
+            "url": self.current().url().toString(),
+            "loading": self.current().isLoading,
+        }
+
+    def agentTabs(self) -> list[dict[str, Any]]:
+        rows = []
+        for index in range(self.tabBar.count()):
+            view = cast(WebView, self.webViewStack.widget(index))
+            rows.append({"index": index, "title": view.title() or "New Tab",
+                         "url": view.url().toString(), "loading": view.isLoading,
+                         "active": index == self.tabBar.currentIndex()})
+        return rows
+
+    def agentPageText(self, timeout_ms: int = 8000) -> dict[str, Any]:
+        loop = QEventLoop(self)
+        timer = QTimer(self)
+        timer.setSingleShot(True)
+        result: dict[str, Any] = {"success": False, "error": "Page text timed out."}
+
+        def finish(text: str) -> None:
+            result.update({"success": True, "title": self.current().title(),
+                           "url": self.current().url().toString(), "text": text[:16000]})
+            loop.quit()
+
+        self.current().page().toPlainText(finish)
+        timer.timeout.connect(loop.quit)
+        timer.start(timeout_ms)
+        loop.exec()
+        timer.stop()
+        return result
+
+    def closeEvent(self, event: Any) -> None:
+        global _browser_window
+        if _browser_window is self:
+            _browser_window = None
+        super().closeEvent(event)
+
+
+_browser_window: BrowserWindow | None = None
+
+
+def start_browser(url: str | None = None, new_tab: bool = False) -> dict[str, Any]:
+    global _browser_window
 
     QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
 
@@ -822,43 +867,28 @@ def start_browser() -> None:
 
         application_main_instance.setWindowIcon(QIcon(str(LOGO)))
 
-    startUrls : list[str] = [
-        argument
-        for argument in sys.argv[1:]
-        if not argument.startswith("-")
-    ]
-    browserWindow : BrowserWindow = BrowserWindow(startUrls)
+    created = _browser_window is None
+    if created:
+        _browser_window = BrowserWindow()
+    _browser_window.show()
+    _browser_window.raise_()
+    _browser_window.activateWindow()
+    if url:
+        _browser_window.openUrl(url, newTab=new_tab)
+    return {"success": True, "created": created, "active_tab": _browser_window.agentTabSnapshot(),
+            "tabs": _browser_window.agentTabs()}
 
-    browserWindow.show()
-    
-    exitCode : int = application_main_instance.exec()
 
-    del browserWindow
+def get_browser_window() -> BrowserWindow | None:
+    return _browser_window
 
-    sys.exit(exitCode)
 
-    return json.dumps(
-        obj = [
-            {
-                "Success": True,
-                "Status": 0,
-                "Message": "Browser Opened! But User Closed!"
-            }
-        ], 
-        indent = 4
-    )
+def stop_browser() -> dict[str, Any]:
+    global _browser_window
 
-def stop_browser() -> str:
-
-    application_main_instance.quit()
-
-    return json.dump(
-        obj = [
-            {
-                "Success": True,
-                "Status": 0,
-                "Message": "Browser Successfully Closed!"
-            }
-        ],
-        indent = 4
-    )
+    if _browser_window is None:
+        return {"success": True, "closed": False, "message": "Galaxy Browser was already closed."}
+    _browser_window.close()
+    _browser_window.deleteLater()
+    _browser_window = None
+    return {"success": True, "closed": True}

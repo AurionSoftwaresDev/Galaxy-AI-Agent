@@ -101,7 +101,18 @@ The map interface supports six real-time rendering modes and four appearance sty
 - **Mathematical Model**: Great-circle spherical distance using the Haversine formulation:
   $$d = 2r \arcsin\left(\sqrt{\sin^2\left(\frac{\Delta \phi}{2}\right) + \cos(\phi_1)\cos(\phi_2)\sin^2\left(\frac{\Delta \lambda}{2}\right)}\right)$$
   Where $r = 6371\text{ km}$.
-- **Return Value**: Distance string formatted in kilometers (`km`).
+- **Return Value**: Structured result with distance in kilometers and miles, both input coordinates, and the explicit `straight-line great-circle` distance type. It does not represent a road route.
+
+### 5. Map controls and marker management
+
+- `change_map_mode`: `globe`, `street`, `satellite`, `hybrid`, `terrain`, or `buildings`.
+- `change_map_theme`: `stark`, `dark`, `light`, or `voyager`.
+- `change_map_camera`: `2d` or `3d`.
+- `get_map_state`: Reports ready/loading state, selected mode/theme/camera, center, zoom, pitch, bearing, marker count, and current map status.
+- `add_marker_on_coordinate_on_map` accepts an optional label and returns the marker ID and current count.
+- `list_map_markers` returns marker IDs, labels, and coordinates. `remove_map_marker` uses one of those IDs. `clear_map_markers` clears all markers and line/measurement overlays.
+
+Agent map operations run on the GUI thread, wait for the MapLibre JavaScript callback, and return success or a clear timeout/readiness/validation error. The camera tool validates zoom (0–20), pitch (0–85), and bearing (-180–180).
 
 ---
 
@@ -113,7 +124,7 @@ The map interface supports six real-time rendering modes and four appearance sty
 ---
 
 ## 🔗 Cross-Document Reference
-- [Tools Reference](tools.md) — Comprehensive catalog of all 61 agent tools
+- [Tools Reference](tools.md) — Comprehensive catalog of all 71 agent tools
 - [Custom Browser Guide](browser.md) — Dedicated Galaxy Browser guide
 - [Architecture Guide](architecture.md) — Map subsystem shared context design
 - [API Reference](api.md) — Invoking geospatial tools via HTTP and WebSockets

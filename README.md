@@ -30,7 +30,7 @@ Every guide links back to this README. The guides are the source of detail; this
 
 - **Desktop client:** Flutter workspace for chat, voice, generated images, weather, tools, LLM providers and settings.
 - **Backend:** Local FastAPI server connected to the desktop over HTTP and WebSocket.
-- **Agent:** LangChain runtime with provider/model selection and **61 native tools**. Dynamically discovered MCP tools can also be made available.
+- **Agent:** LangChain runtime with provider/model selection and **71 native tools**. Dynamically discovered MCP tools can also be made available.
 - **Speech:** Local Faster-Whisper recognition and independently configured TTS providers with fallback behavior.
 - **Storage:** Local SQLite stores and backend-owned JSON preferences under the active runtime `databases/` directory (beside the packaged executable; default `build/server/databases/`).
 - **Additional desktop features:** Galaxy browser, interactive maps, MCP connections and local system dashboard.

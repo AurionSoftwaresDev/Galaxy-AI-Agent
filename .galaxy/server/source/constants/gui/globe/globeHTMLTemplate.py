@@ -49,6 +49,7 @@ html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%;
   let clickMode = "none";
   let markerCount = 0;
   const markers = [];
+  let nextMarkerId = 0;
   let measurePoints = [];
   let connectedLinePoints = [];
 
@@ -106,17 +107,25 @@ html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%;
   }
 
   function addMarker(lng, lat, label) {
+    if (!Number.isFinite(Number(lng)) || !Number.isFinite(Number(lat)) ||
+        Number(lng) < -180 || Number(lng) > 180 || Number(lat) < -90 || Number(lat) > 90)
+      return { success: false, error: "Coordinates must be longitude −180…180 and latitude −90…90." };
+    lng = Number(lng); lat = Number(lat);
+    const id = ++nextMarkerId;
     const element = document.createElement("div");
     element.style.cssText = "width:28px;height:28px;border-radius:50%;background:#43B8FF;"
       + "border:2px solid #07111F;color:#07111F;font:bold 13px Arial;display:flex;"
       + "align-items:center;justify-content:center;box-shadow:0 2px 8px #0008;";
-    element.textContent = String(++markerCount);
+    markerCount++;
+    element.textContent = String(id);
     const marker = new maplibregl.Marker({ element, color: "#43B8FF" })
       .setLngLat([lng, lat]).setPopup(new maplibregl.Popup({ offset: 18 })
       .setText(label || `Marker ${markerCount} (${lat.toFixed(5)}, ${lng.toFixed(5)})`))
       .addTo(map);
-    markers.push(marker);
+    markers.push({ id, marker, label: label || `Marker ${id}`, longitude: lng, latitude: lat });
     setStatus(`Marker ${markerCount} added: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+    return { success: true, marker_id: id, marker_count: markers.length,
+      latitude: lat, longitude: lng, label: label || `Marker ${id}` };
   }
 
   const map = new maplibregl.Map({
@@ -326,6 +335,28 @@ html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%;
     changeMode,
     changeTheme,
     setCamera,
+    getState() {
+      return { success: true, ready: map.loaded(), mode: activeMode, theme: activeTheme,
+        camera: cameraMode, center: map.getCenter().toArray(), zoom: map.getZoom(),
+        pitch: map.getPitch(), bearing: map.getBearing(), markerCount: markers.length,
+        status: statusElement.textContent };
+    },
+    setMode(mode) { changeMode(mode); return { success: true, requested_mode: mode }; },
+    setTheme(theme) { changeTheme(theme); return { success: true, requested_theme: theme }; },
+    setCamera(mode) { setCamera(mode); return { success: true, camera: cameraMode }; },
+    listMarkers() {
+      return { success: true, markers: markers.map(({id, label, longitude, latitude}) =>
+        ({id, label, longitude, latitude})) };
+    },
+    removeMarker(id) {
+      const index = markers.findIndex(item => item.id === Number(id));
+      if (index < 0) return { success: false, error: "Marker ID was not found." };
+      markers[index].marker.remove();
+      markers.splice(index, 1);
+      markerCount = markers.length;
+      setStatus(`Marker ${id} removed.`);
+      return { success: true, removed_marker_id: Number(id), marker_count: markers.length };
+    },
     resize: () => map.resize(),
     setClickMode(mode) {
       clickMode = ["mark", "measure", "line"].includes(mode) ? mode : "none";
@@ -355,7 +386,7 @@ html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%;
     },
     addMarker,
     clearMarkers() {
-      markers.forEach(marker => marker.remove());
+      markers.forEach(item => item.marker.remove());
       markers.length = 0;
       markerCount = 0;
       measurePoints = [];
@@ -365,15 +396,18 @@ html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%;
       if (map.getLayer("stark-connected-line-layer")) map.removeLayer("stark-connected-line-layer");
       if (map.getSource("stark-connected-line")) map.removeSource("stark-connected-line");
       setStatus("All markers and connected lines cleared.");
+      return { success: true, cleared: true, marker_count: 0 };
     },
-    flyToLocation(longitude, latitude, zoom) {
+    flyToLocation(longitude, latitude, zoom, pitch = 0, bearing = 0) {
       const lng = Number(longitude), lat = Number(latitude), level = Number(zoom);
-      if (![lng, lat, level].every(Number.isFinite) ||
-          lng < -180 || lng > 180 || lat < -90 || lat > 90 || level < 0 || level > 20) {
-        setStatus("Invalid longitude, latitude or zoom (zoom range: 0–20).");
-        return;
+      pitch = Number(pitch); bearing = Number(bearing);
+      if (![lng, lat, level, pitch, bearing].every(Number.isFinite) ||
+          lng < -180 || lng > 180 || lat < -90 || lat > 90 || level < 0 || level > 20 ||
+          pitch < 0 || pitch > 85 || bearing < -180 || bearing > 180) {
+        return { success: false, error: "Invalid coordinate, zoom, pitch or bearing." };
       }
-      map.flyTo({ center: [lng, lat], zoom: level, duration: 1800, essential: true });
+      map.flyTo({ center: [lng, lat], zoom: level, pitch, bearing, duration: 1800, essential: true });
+      return { success: true, center: [lng, lat], zoom: level, pitch, bearing };
     }
   };
 })();
