@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import os
 import secrets
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -10,17 +9,16 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
-from source.config.RootPaths import BACKEND_PATH
 from source.config.serviceUrls import (
     GOOGLE_OAUTH_AUTHORIZATION_URL,
     GOOGLE_OAUTH_TOKEN_URL,
 )
+from source.security.credentialStore import set_credential
 
 GOOGLE_WORKSPACE_SCOPES = (
     "https://www.googleapis.com/auth/calendar.events.readonly",
     "https://www.googleapis.com/auth/tasks",
 )
-BACKEND_ENV_PATH = BACKEND_PATH / ".env"
 
 
 class _OAuthCallbackHandler(BaseHTTPRequestHandler):
@@ -81,49 +79,14 @@ class _OAuthCallbackHandler(BaseHTTPRequestHandler):
 
 
 def _store_credentials(client_id : str, client_secret : str, refresh_token : str) -> None:
-    
-    BACKEND_ENV_PATH.parent.mkdir(parents = True, exist_ok = True)
-    
-    try:
-        
-        original = BACKEND_ENV_PATH.read_text(encoding = "utf-8")
-    
-    except FileNotFoundError:
-        
-        original = ""
-
     updates = {
         "GOOGLE_CALENDAR_CLIENT_ID" : client_id,
         "GOOGLE_CALENDAR_CLIENT_SECRET" : client_secret,
         "GOOGLE_CALENDAR_REFRESH_TOKEN" : refresh_token,
     }
     
-    remaining = set(updates)
-    
-    output_lines = []
-    
-    for line in original.splitlines():
-        
-        key = line.split("=",
-                         1)[0].strip() if "=" in line and not line.lstrip().startswith("#") else ""
-        
-        if key in updates:
-            
-            output_lines.append(f"{key}={json.dumps(updates[key])}")
-            
-            remaining.discard(key)
-        
-        else:
-            
-            output_lines.append(line)
-    
-    output_lines.extend(f"{key}={json.dumps(updates[key])}" for key in sorted(remaining))
-
-    temp_path = BACKEND_ENV_PATH.with_suffix(".env.tmp")
-    
-    temp_path.write_text("\n".join(output_lines) + "\n", encoding = "utf-8")
-    
-    os.replace(temp_path, BACKEND_ENV_PATH)
+    for name, value in updates.items():
+        set_credential(name, value)
 
 
 def setup_google_calendar_oauth(credentials_path : Path) -> None:
@@ -227,7 +190,7 @@ def setup_google_calendar_oauth(credentials_path : Path) -> None:
 
     _store_credentials(client_id, client_secret, refresh_token)
     
-    print(f"Calendar OAuth credentials saved to {BACKEND_ENV_PATH}")
+    print("Calendar OAuth credentials saved to the encrypted databases/credentials.db store.")
     
     print("Restart the Galaxy backend to load them. The refresh token was not printed.")
 
@@ -235,7 +198,7 @@ def setup_google_calendar_oauth(credentials_path : Path) -> None:
 def main() -> None:
     
     parser = argparse.ArgumentParser(
-        description = "Authorize read-only Google Calendar and Google Tasks access, then store credentials in the backend .env."
+        description = "Authorize read-only Google Calendar and Google Tasks access, then store credentials in the encrypted local database."
     )
     
     parser.add_argument(

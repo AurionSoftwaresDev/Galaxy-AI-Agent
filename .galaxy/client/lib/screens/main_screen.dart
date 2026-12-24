@@ -550,6 +550,8 @@ class _MainScreenState extends State<MainScreen> {
                               widget.controller.removeEnvironmentValue,
                           onRefreshEnvironment:
                               widget.controller.refreshEnvironmentStatus,
+                          onMigrateLegacyCredentials:
+                              widget.controller.migrateLegacyCredentials,
                           themeController: widget.themeController,
                           assistantController: widget.controller,
                         ),

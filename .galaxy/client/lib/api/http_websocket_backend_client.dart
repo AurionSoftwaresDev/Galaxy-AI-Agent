@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+import 'credential_transport.dart';
 import '../features/chat/models/generated_image.dart';
 import '../models/assistant_state.dart';
 import 'local_server_launcher.dart';
@@ -534,11 +535,15 @@ class HttpWebSocketBackendClient
   Future<bool> updateEnvironmentValue(String name, String value) async {
     if (_isDisposed) return false;
     try {
+      final encrypted = await CredentialTransport.encrypt(
+        _config.localApiToken,
+        {'name': name, 'value': value},
+      );
       final response = await _httpClient
           .put(
             _config.systemEnvironmentUri,
             headers: const {'Content-Type': 'application/json'},
-            body: jsonEncode({'name': name, 'value': value}),
+            body: jsonEncode({'name': name, ...encrypted}),
           )
           .timeout(_config.requestTimeout);
       return response.statusCode == 200;
@@ -559,10 +564,12 @@ class HttpWebSocketBackendClient
           )
           .timeout(_config.requestTimeout);
       if (response.statusCode != 200) return null;
-      final decoded = jsonDecode(response.body);
-      return decoded is Map<String, dynamic>
-          ? decoded['value'] as String?
-          : null;
+      final envelope = jsonDecode(response.body) as Map<String, dynamic>;
+      final decoded = await CredentialTransport.decryptResponse(
+        _config.localApiToken,
+        envelope,
+      );
+      return decoded['value'] as String?;
     } catch (_) {
       return null;
     }
@@ -577,6 +584,23 @@ class HttpWebSocketBackendClient
             _config.systemEnvironmentRemoveUri,
             headers: const {'Content-Type': 'application/json'},
             body: jsonEncode({'name': name}),
+          )
+          .timeout(_config.requestTimeout);
+      return response.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> migrateLegacyCredentials() async {
+    if (_isDisposed) return false;
+    try {
+      final response = await _httpClient
+          .post(
+            _config.systemEnvironmentMigrateUri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({'confirmed': true}),
           )
           .timeout(_config.requestTimeout);
       return response.statusCode == 200;
@@ -730,27 +754,8 @@ class HttpWebSocketBackendClient
 
   @override
   Future<bool> updateTtsCredential(String apiKey) async {
-    if (_isDisposed || apiKey.trim().isEmpty) return false;
-    try {
-      final response = await _httpClient
-          .put(
-            _config.systemTtsCredentialUri,
-            headers: const {'Content-Type': 'application/json'},
-            body: jsonEncode({'elevenlabs_api_key': apiKey}),
-          )
-          .timeout(_config.requestTimeout);
-      final decoded = jsonDecode(response.body);
-      if (response.statusCode == 200 && decoded is Map<String, dynamic>) {
-        return decoded['success'] == true;
-      }
-      final detail = decoded is Map<String, dynamic>
-          ? decoded['detail']?.toString()
-          : null;
-      _emitSpeechRequestError(detail ?? 'Could not save the ElevenLabs key.');
-    } catch (_) {
-      _emitSpeechRequestError('Could not save the ElevenLabs key.');
-    }
-    return false;
+    return apiKey.trim().isNotEmpty &&
+        await updateEnvironmentValue('ELEVENLABS_API_KEY', apiKey.trim());
   }
 
   void _emitSpeechRequestError(String message) {

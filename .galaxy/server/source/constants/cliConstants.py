@@ -36,7 +36,7 @@ COMMANDS_LIST : list[
         "/env-keys",
         "Configuration",
         "Review or manage allowlisted environment settings; alias: /env-key, /keys",
-        "/env-keys [status|--show|set KEY VALUE|remove KEY]",
+        "/env-keys [status|--show|set KEY VALUE|remove KEY|migrate]",
     ),
     (
         "/change-model",

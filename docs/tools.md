@@ -124,7 +124,7 @@ All agent tool calls are recorded in `databases/tool_action_history.db` by LangC
 
 ### Read-only Google Calendar connector
 
-`search_calendar_events` refreshes a Google OAuth access token and calls the Calendar events list endpoint with a bounded RFC3339 range. It requires the `calendar.events.readonly` scope, user approval per request, and local OAuth settings. It does not create, edit, or delete events. Event content is untrusted external data. Use `python -m source.services.googleCalendarOAuthSetup <path-to-desktop-client-json>` from `.galaxy/server` to complete local consent and store credentials in `.env`.
+`search_calendar_events` refreshes a Google OAuth access token and calls the Calendar events list endpoint with a bounded RFC3339 range. It requires the `calendar.events.readonly` scope, user approval per request, and local OAuth settings. It does not create, edit, or delete events. Event content is untrusted external data. Use `python -m source.services.googleCalendarOAuthSetup <path-to-desktop-client-json>` from `.galaxy/server` to complete local consent; credentials are stored in the encrypted local database.
 
 ### Google Tasks connector
 

@@ -10,8 +10,12 @@ tools/packaging/
     single-file-launcher/
       GalaxySingleFileLauncher.cpp
     README.md
-  linux/       # reserved for the Linux one-file packager
-  macos/       # reserved for the macOS one-file packager
+  linux/
+    Build-Galaxy-Installer.sh
+    Build-SingleFileBundle.sh
+  macos/
+    Build-Galaxy-Installer.sh
+    Build-SingleFileBundle.sh
 
 build/installers/
   windows/
@@ -19,4 +23,4 @@ build/installers/
   macos/
 ```
 
-Build details and prerequisites for Windows are in [windows/README.md](windows/README.md). Linux and macOS scripts can be added in their platform folders without changing the Windows launcher.
+Windows details are in [windows/README.md](windows/README.md). Linux and macOS full-build scripts compile the Flutter app and then package that platform's release bundle as one shell launcher with an appended, path-preserving archive. Each script must run on its matching OS. Outputs go to `build/installers/linux/` and `build/installers/macos/`.

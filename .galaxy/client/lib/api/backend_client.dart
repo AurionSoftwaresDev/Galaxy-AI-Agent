@@ -64,6 +64,7 @@ abstract class BackendClient {
   Future<bool> updateEnvironmentValue(String name, String value);
   Future<String?> revealEnvironmentValue(String name);
   Future<bool> removeEnvironmentValue(String name);
+  Future<bool> migrateLegacyCredentials();
   Future<Map<String, dynamic>?> fetchWeather(String location);
   Future<Map<String, dynamic>?> fetchWeatherLocation();
   Future<bool> saveWeatherLocation(Map<String, dynamic> location);

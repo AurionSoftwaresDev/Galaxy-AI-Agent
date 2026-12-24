@@ -147,7 +147,7 @@ class _VoiceTtsPageState extends State<VoiceTtsPage> {
           decoration: const InputDecoration(
             labelText: 'ElevenLabs API key',
             helperText:
-                'Stored in the backend .env file; it is never shown back.',
+                'Encrypted in Galaxy storage; reveal remains available from Environment.',
           ),
         ),
         actions: [

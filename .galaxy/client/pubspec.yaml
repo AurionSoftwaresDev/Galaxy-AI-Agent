@@ -13,6 +13,7 @@ dependencies:
     web_socket_channel: ^3.0.0
     record: ^6.2.1
     geolocator: ^14.2.0 # Device location and OS permission prompt, including Windows.
+    cryptography: ^2.9.0
 
 dev_dependencies:
     flutter_test:

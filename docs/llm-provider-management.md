@@ -21,7 +21,7 @@ General desktop settings remain in the Settings workspace. **Appearance** contai
 
 Existing defaults and selection order are preserved: Gemini, Mistral, OpenAI, then local Ollama. Groq and DeepSeek are optional OpenAI-compatible hosted providers; they use the existing `langchain-openai` dependency and do not add another provider package. Their model IDs are fetched from each provider's authenticated model-list endpoint and are not hard-coded as a changing catalog.
 
-Add optional credentials in the private server `.env`:
+Add optional credentials in the desktop Environment page or `/env-keys set`; managed values are encrypted in the local credentials database. `.env` remains supported for legacy/manual setups:
 
 ```dotenv
 GROQ_API_KEY=

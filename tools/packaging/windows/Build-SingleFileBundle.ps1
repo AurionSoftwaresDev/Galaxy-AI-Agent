@@ -11,7 +11,7 @@ if ([string]::IsNullOrWhiteSpace($PayloadDirectory)) {
     $PayloadDirectory = Join-Path $repoRoot '.installer\build\windows\x64\runner\Release'
 }
 if ([string]::IsNullOrWhiteSpace($OutputPath)) {
-    $OutputPath = Join-Path $repoRoot 'build\installers\windows\Galaxy Installer Windows x64.exe'
+    $OutputPath = Join-Path $repoRoot 'releases\installers\windows\Galaxy Installer Windows x64.exe'
 }
 if ([string]::IsNullOrWhiteSpace($IconPath)) {
     $IconPath = Join-Path $repoRoot '.installer\windows\runner\resources\app_icon.ico'

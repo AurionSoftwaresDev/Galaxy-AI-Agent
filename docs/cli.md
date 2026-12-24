@@ -71,7 +71,7 @@ The agent parses slash commands entered at the `User : ` prompt via `source/term
 | `/exit` | `commands.exit` | Gracefully closes the interactive agent session. |
 | `/clear` | `commands.clear` | Clears the terminal screen buffer. |
 | `/providers` | `commands.provider` | Displays configured and account-discovered providers/models, plus the active provider and model. |
-| `/env-keys` | `commands.environmentKeys` | Shows configured status for allowlisted environment settings. Use `--show` to reveal values in the terminal, `set KEY VALUE` to save one, or `remove KEY` to delete one. Aliases: `/env-key`, `/keys`. |
+| `/env-keys` | `commands.environmentKeys` | Shows configured status for allowlisted settings. Use `--show` to reveal values, `set KEY VALUE` to save into encrypted storage, `remove KEY` to remove from encrypted storage, or `migrate` to copy legacy `.env` values into encrypted storage while preserving `.env`. Aliases: `/env-key`, `/keys`. |
 | `/change-model` | `commands.changeModel` | Opens an interactive dialog to select and hot-swap active LLM provider and model. |
 | `/model` | `commands.changeModel` | Alias for `/change-model`. |
 | `/start-server` | `commands.startServer` | Spawns or restarts the background FastAPI Uvicorn server. |

@@ -4,7 +4,6 @@ from pathlib import Path
 from source.config.RootPaths import BACKEND_PATH
 from source.security.localApiAuth import LOCAL_API_TOKEN_PATH
 
-
 _SENSITIVE_DIRECTORY_NAMES = {
     ".ssh",
     ".aws",
@@ -23,6 +22,8 @@ _SENSITIVE_FILE_NAMES = {
     "credentials.json",
     "token.json",
     "secrets.json",
+    "credentials.db",
+    "credential-store.key",
 }
 
 

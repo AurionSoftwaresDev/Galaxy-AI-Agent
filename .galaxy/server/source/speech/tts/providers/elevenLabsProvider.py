@@ -39,7 +39,7 @@ def playElevenLabs(
     if not apiKey:
 
         raise RuntimeError(
-            "ElevenLabs API key is missing. Set ELEVENLABS_API_KEY in the backend .env file.",
+            "ElevenLabs API key is missing. Set ELEVENLABS_API_KEY in Galaxy Environment settings.",
         )
 
     if not voiceId:

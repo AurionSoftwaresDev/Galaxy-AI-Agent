@@ -2,22 +2,22 @@
 
 import asyncio
 import io
-import os
 import wave
 
-from dotenv import set_key
 from fastapi import HTTPException, Request
 
 from source.config.toolConfigurations.systemDashboardConfig import (
     SYSTEM_DASHBOARD_ALLOWED_CLIENTS,
-    SYSTEM_DASHBOARD_ENV_FILE,
     SYSTEM_DASHBOARD_SPEECH_MAX_BYTES,
     SYSTEM_DASHBOARD_SPEECH_MAX_SECONDS,
 )
+from source.controllers.serverControllers.systemDashboardEnvironment import (
+    update_environment_value,
+)
 from source.models.serverModels.systemDashboardModels import (
+    EnvironmentValueUpdate,
     SpeechLanguageUpdate,
     SpeechSynthesisRequest,
-    TTSCredentialUpdate,
     TTSSettingsUpdate,
 )
 from source.utils.logger import logger
@@ -84,9 +84,7 @@ async def transcribe_speech_audio(
             getSpeechLanguagePreference,
             isSupportedSpeechLanguage,
         )
-        
         from source.speech.asr.transcriber import transcribe
-        
         from source.speech.core.speechConfig import loadSpeechConfig
 
         config = loadSpeechConfig()
@@ -279,7 +277,6 @@ async def speak_speech_response(
     )
 
     from source.speech.core.speechConfig import loadSpeechConfig
-    
     from source.speech.tts.ttsProviders import speak
 
     config = loadSpeechConfig()
@@ -341,7 +338,6 @@ def tts_status(
     )
 
     from source.speech.core.speechConfig import loadSpeechConfig
-    
     from source.speech.tts.ttsProviders import getStatus
 
     return getStatus(
@@ -383,7 +379,7 @@ def update_tts_settings(
 
 def update_tts_credential(
     request : Request,
-    payload : TTSCredentialUpdate,
+    payload : EnvironmentValueUpdate,
 ) -> dict:
     
     """Store an ElevenLabs key without returning or logging its value."""
@@ -392,30 +388,13 @@ def update_tts_credential(
         request,
     )
 
-    value = payload.elevenlabs_api_key.strip()
-
-    if not value or "\n" in value or "\r" in value:
-
+    if payload.name != "ELEVENLABS_API_KEY":
         raise HTTPException(
-            status_code = 422,
-            detail = "Enter a valid ElevenLabs API key.",
+            status_code = 400,
+            detail = "This credential endpoint only accepts the ElevenLabs setting.",
         )
 
-    SYSTEM_DASHBOARD_ENV_FILE.parent.mkdir(
-        parents = True,
-        exist_ok = True,
-    )
-
-    set_key(
-        str(
-            SYSTEM_DASHBOARD_ENV_FILE,
-        ),
-        "ELEVENLABS_API_KEY",
-        value,
-        quote_mode = "always",
-    )
-
-    os.environ["ELEVENLABS_API_KEY"] = value
+    result = update_environment_value(payload, request)
 
     from source.speech.tts.ttsProviders import invalidateProviderStatusCache
 
@@ -423,7 +402,7 @@ def update_tts_credential(
 
     return {
         "success" : True,
-        "configured" : True,
+        "configured" : result["configured"],
         "name" : "ELEVENLABS_API_KEY",
     }
 

@@ -9,7 +9,14 @@ class EnvironmentValueUpdate(BaseModel):
 
     name : str = Field(min_length = 1, max_length = 80, pattern = r"^[A-Z][A-Z0-9_]*$")
 
-    value : str = Field(max_length = 4096)
+    nonce : str = Field(min_length = 1, max_length = 64)
+
+    ciphertext : str = Field(min_length = 1, max_length = 16384)
+
+
+class CredentialMigrationRequest(BaseModel):
+
+    confirmed : bool
 
 
 class EnvironmentValueRequest(BaseModel):

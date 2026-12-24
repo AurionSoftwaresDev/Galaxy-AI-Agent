@@ -9,10 +9,10 @@ This guide describes the standalone Flutter installer, its Windows release flow,
 | Platform | Installer UI | Install/repair flow | One-file package |
 |---|---|---|---|
 | Windows x64 | Available | Available | Available as an EXE |
-| Linux | Flutter project can build/run | Not implemented; install action reports that support is coming | Not implemented |
-| macOS | Flutter project can build/run | Not implemented; install action reports that support is coming | Not implemented |
+| Linux | Flutter project can build/run | Not implemented; install action reports that support is coming | Packaging script added; must be built/tested on Linux |
+| macOS | Flutter project can build/run | Not implemented; install action reports that support is coming | Packaging script added; must be built/tested on macOS |
 
-The installer detects the host platform when opened. The Windows flow runs only on Windows. Linux and macOS do not download or modify files yet; they receive a clear unsupported-flow message. Building the shared Flutter UI for those platforms does not mean their install behavior is ready.
+The installer detects the host platform when opened. The Windows flow runs only on Windows. Linux and macOS do not download or modify files yet; they receive a clear unsupported-flow message. One-file packaging scripts now exist for Linux and macOS, but have not yet been exercised on matching hosts. Building the shared Flutter UI or packaging a launcher does not complete those install flows.
 
 ## Windows user flow
 
@@ -72,6 +72,17 @@ build/installers/windows/Galaxy Installer Windows x64.exe
 The Flutter installer app is named **Galaxy Installer**. The `.bat` is the full clean-build entry point, the `.ps1` packages an existing Flutter release folder, and the `.cpp` is the native launcher source compiled by the PowerShell packager. Details: [Windows one-file packaging](../tools/packaging/windows/README.md).
 
 The one-file EXE extracts its bundled Flutter release files under `%LOCALAPPDATA%\GalaxyInstallerBundle\<payload-sha256>` and launches the unchanged Flutter app there. It is a single downloadable file, not an in-memory Flutter executable.
+
+### Linux and macOS packaging commands
+
+Run these on the matching operating system with its native Flutter SDK on `PATH` (Linux must not use a Windows SDK mounted under `/mnt/c`):
+
+```bash
+bash tools/packaging/linux/Build-Galaxy-Installer.sh
+bash tools/packaging/macos/Build-Galaxy-Installer.sh
+```
+
+Linux outputs `build/installers/linux/Galaxy-Installer-Linux-x64.run`; macOS outputs `build/installers/macos/Galaxy-Installer-macOS-universal.command`. Each launcher unpacks the Flutter runtime into a per-user cache and starts the original app bundle. These are unsigned shell launchers and are not notarized macOS applications; verify and test them on their target OS before publishing. Their payload install flows inside Flutter remain unsupported for now.
 
 ## Installer source map
 

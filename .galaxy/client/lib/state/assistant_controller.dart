@@ -244,6 +244,12 @@ class AssistantController extends ChangeNotifier with ShortcutsControllerMixin {
     return success;
   }
 
+  Future<bool> migrateLegacyCredentials() async {
+    final success = await _backendClient.migrateLegacyCredentials();
+    if (success) await refreshEnvironmentStatus();
+    return success;
+  }
+
   /// Opens a local draft, or persists a named chat when a title is supplied.
   Future<void> createNewChat([String? title]) =>
       _chatController.createNewChat(title);

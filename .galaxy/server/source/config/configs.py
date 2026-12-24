@@ -4,9 +4,12 @@ from dotenv import load_dotenv
 
 from source.config.RootPaths import ROOT_PATH
 from source.config.serviceUrls import LOCAL_SERVER_URL_TEMPLATE
+from source.security.credentialStore import load_credential_environment
 
 ### Load Variables From The .env File In The System Variable ###
 load_dotenv(dotenv_path = ROOT_PATH / ".env")
+
+load_credential_environment()
 
 def getGeminiAPIKey() -> (str | None):
     

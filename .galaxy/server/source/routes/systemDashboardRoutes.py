@@ -4,6 +4,7 @@ from source.controllers.serverControllers.systemDashboard import (
     connection_status,
     discover_mcp_server,
     environment_status,
+    migrate_legacy_credentials,
     read_recent_logs,
     remove_environment_value,
     reveal_environment_value,
@@ -95,6 +96,10 @@ systemDashboardRouter.post("/environment/reveal") (
 )
 systemDashboardRouter.post("/environment/remove") (
     remove_environment_value
+)
+
+systemDashboardRouter.post("/environment/migrate") (
+    migrate_legacy_credentials
 )
 
 systemDashboardRouter.get("/weather") (

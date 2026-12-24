@@ -10,6 +10,7 @@ class WorkspaceEnvironmentPanel extends StatefulWidget {
   final Future<String?> Function(String name) onRevealEnvironment;
   final Future<bool> Function(String name) onRemoveEnvironment;
   final Future<void> Function() onRefreshEnvironment;
+  final Future<bool> Function() onMigrateLegacyCredentials;
 
   const WorkspaceEnvironmentPanel({
     super.key,
@@ -19,6 +20,7 @@ class WorkspaceEnvironmentPanel extends StatefulWidget {
     required this.onRevealEnvironment,
     required this.onRemoveEnvironment,
     required this.onRefreshEnvironment,
+    required this.onMigrateLegacyCredentials,
   });
 
   @override
@@ -30,6 +32,7 @@ class _WorkspaceEnvironmentPanelState extends State<WorkspaceEnvironmentPanel> {
   final Map<String, String> _revealedEnvironmentValues = {};
   final Set<String> _environmentBusy = {};
   final Set<String> _hoveredEnvironmentActions = {};
+  bool _migrationBusy = false;
   @override
   Widget build(BuildContext context) {
     final palette = Theme.of(context).extension<GalaxyPalette>()!;
@@ -63,6 +66,36 @@ class _WorkspaceEnvironmentPanelState extends State<WorkspaceEnvironmentPanel> {
             ),
           ],
         ),
+        if (widget.environmentStatus?['legacy_plaintext_present'] == true)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              color: const Color(0xFF3A2B13),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFF9A6B21)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Older credentials are still in .env', style: TextStyle(color: Color(0xFFFFD58A), fontWeight: FontWeight.w700)),
+                const SizedBox(height: 5),
+                const Text('Encrypt a copy into Galaxy’s local database. This keeps .env unchanged; remove it separately after reviewing the migrated values.', style: TextStyle(color: Color(0xFFE5D8BC), fontSize: 11)),
+                const SizedBox(height: 7),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.icon(
+                    onPressed: _migrationBusy ? null : _migrateLegacyCredentials,
+                    icon: _migrationBusy
+                        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.lock_rounded, size: 15),
+                    label: const Text('Encrypt legacy credentials'),
+                  ),
+                ),
+              ],
+            ),
+          ),
         const SizedBox(height: 10),
         Container(
           width: double.infinity,
@@ -359,6 +392,43 @@ class _WorkspaceEnvironmentPanelState extends State<WorkspaceEnvironmentPanel> {
           ),
       ],
     );
+  }
+
+  Future<void> _migrateLegacyCredentials() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Encrypt credentials from .env?'),
+        content: const Text(
+          'Galaxy will copy allowlisted values into the encrypted credentials database. Your .env file will remain untouched. Continue?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Encrypt copy'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _migrationBusy = true);
+    final success = await widget.onMigrateLegacyCredentials();
+    if (mounted) {
+      setState(() => _migrationBusy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            success
+                ? '.env credentials copied into encrypted storage.'
+                : 'Could not migrate credentials.',
+          ),
+        ),
+      );
+    }
   }
 
   Widget _environmentAction({

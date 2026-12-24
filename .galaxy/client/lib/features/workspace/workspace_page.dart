@@ -43,6 +43,7 @@ class WorkspacePage extends StatefulWidget {
   final Future<String?> Function(String name) onRevealEnvironment;
   final Future<bool> Function(String name) onRemoveEnvironment;
   final Future<void> Function() onRefreshEnvironment;
+  final Future<bool> Function() onMigrateLegacyCredentials;
   final GalaxyThemeController themeController;
   final AssistantController assistantController;
 
@@ -77,6 +78,7 @@ class WorkspacePage extends StatefulWidget {
     required this.onRevealEnvironment,
     required this.onRemoveEnvironment,
     required this.onRefreshEnvironment,
+    required this.onMigrateLegacyCredentials,
     required this.themeController,
     required this.assistantController,
   });
@@ -387,6 +389,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
     onRevealEnvironment: widget.onRevealEnvironment,
     onRemoveEnvironment: widget.onRemoveEnvironment,
     onRefreshEnvironment: widget.onRefreshEnvironment,
+    onMigrateLegacyCredentials: widget.onMigrateLegacyCredentials,
   );
   Widget _logsPanel() {
     final logs = widget.systemLogs?['lines'] as List? ?? const [];

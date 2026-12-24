@@ -98,6 +98,8 @@ class BackendConfig {
       Uri.parse('$_normalizedBase/system/environment/reveal');
   Uri get systemEnvironmentRemoveUri =>
       Uri.parse('$_normalizedBase/system/environment/remove');
+  Uri get systemEnvironmentMigrateUri =>
+      Uri.parse('$_normalizedBase/system/environment/migrate');
   Uri get systemToolsUri => Uri.parse('$_normalizedBase/system/tools');
   Uri get systemSpeechTranscribeUri =>
       Uri.parse('$_normalizedBase/system/speech/transcribe');

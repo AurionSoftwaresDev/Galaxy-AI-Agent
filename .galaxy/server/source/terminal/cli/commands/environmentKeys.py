@@ -1,6 +1,6 @@
 import os
 
-from dotenv import dotenv_values, set_key
+from dotenv import dotenv_values
 from rich import box
 from rich.console import Console
 from rich.panel import Panel
@@ -10,7 +10,13 @@ from source.config.RootPaths import ROOT_PATH
 from source.config.toolConfigurations.systemDashboardConfig import (
     SYSTEM_DASHBOARD_EDITABLE_ENV_KEYS,
     SYSTEM_DASHBOARD_ENV_SECTIONS,
-    SYSTEM_DASHBOARD_SECRET_ENV_KEYS,
+)
+from source.security.credentialStore import (
+    encrypted_names,
+    get_credential,
+    legacy_env_values,
+    remove_credential,
+    set_credential,
 )
 
 
@@ -28,11 +34,22 @@ def environmentKeys(
 
     args = [arg for arg in args if arg != "--show"]
 
-    values = dotenv_values(
+    legacy_values = dotenv_values(
         str(
             ROOT_PATH / ".env",
         ),
     )
+    
+    values = {
+        key: get_credential(
+        key,
+    ) or os.getenv(
+        key,
+    ) or legacy_values.get(
+        key,
+    ) or ""
+        for key in SYSTEM_DASHBOARD_EDITABLE_ENV_KEYS
+    }
 
     action = args[0] if args else "status"
 
@@ -52,15 +69,11 @@ def environmentKeys(
             args[2:],
         )
 
-        set_key(
-            str(
-                ROOT_PATH / ".env",
-            ),
+        set_credential(
             key,
             value,
-            quote_mode = "always",
         )
-
+        
         os.environ[key] = value
 
         return _notice(
@@ -83,25 +96,63 @@ def environmentKeys(
 
         key = args[1]
 
-        values.pop(
+        remove_credential(
             key,
-            None,
         )
-
-        (ROOT_PATH / ".env").write_text(
-            "".join(f'{name}="{value}"\n' for name, value in values.items() if value is not None),
-            encoding = "utf-8",
-        )
-
-        os.environ.pop(
+        
+        legacy = legacy_values.get(
             key,
-            None,
         )
+        
+        if legacy is None:
+            
+            os.environ.pop(
+                key,
+                None,
+            )
+        
+        else:
+            
+            os.environ[key] = str(
+                legacy,
+            )
 
         return _notice(
             "Environment setting removed",
-            f"[bold white]{key}[/bold white] was removed from Galaxy configuration.",
+            f"[bold white]{key}[/bold white] was removed from the encrypted store." +
+            (
+                " Its legacy .env value was preserved."
+                if legacy is not None else ""
+            ),
             "bright_cyan",
+        )
+
+    if action == "migrate":
+        
+        legacy = legacy_env_values(
+            ROOT_PATH / ".env",
+            set(
+                SYSTEM_DASHBOARD_EDITABLE_ENV_KEYS,
+            ),
+        )
+        
+        already_stored = encrypted_names()
+        
+        pending = {name: value for name, value in legacy.items() if name not in already_stored}
+        
+        for name, value in pending.items():
+            
+            set_credential(
+                name,
+                value,
+            )
+            
+            os.environ[name] = value
+        
+        return _notice(
+            "Credentials encrypted",
+            f"{len(pending)} legacy value(s) copied into the encrypted database. .env was preserved; delete it yourself only after reviewing it.",
+            "green",
         )
 
     if action not in {
@@ -111,7 +162,7 @@ def environmentKeys(
 
         return _notice(
             "Environment command guide",
-            "[bold cyan]/env-keys[/bold cyan] [status|--show|set KEY VALUE|remove KEY]\n[dim]Aliases: /env-key, /keys[/dim]",
+            "[bold cyan]/env-keys[/bold cyan] [status|--show|set KEY VALUE|remove KEY|migrate]\n[dim]Aliases: /env-key, /keys[/dim]",
             "bright_cyan",
         )
 
@@ -158,9 +209,7 @@ def environmentKeys(
                 continue
 
             value = str(
-                os.getenv(
-                    key,
-                ) or values.get(
+                values.get(
                     key,
                 ) or "",
             )
@@ -189,7 +238,7 @@ def environmentKeys(
     if not show_values:
 
         Console().print(
-            "[dim]Manage with /env-keys set KEY VALUE · /env-keys remove KEY · /env-keys --show[/dim]",
+            "[dim]Manage with /env-keys set KEY VALUE · /env-keys remove KEY · /env-keys migrate · /env-keys --show[/dim]",
         )
 
     return table
@@ -200,7 +249,7 @@ def _notice(
     message : str,
     color : str,
 ) -> str:
-    
+
     Console().print(
         Panel(
             message,
@@ -213,5 +262,5 @@ def _notice(
             ),
         ),
     )
-    
+
     return ""

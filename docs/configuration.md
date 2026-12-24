@@ -14,13 +14,14 @@ Integration URLs used by backend features are collected in `.galaxy/server/sourc
 
 ## 1. Environment Variables (`.env`)
 
-Configuration is managed by the desktop **Environment** page or the terminal `/env-keys` command. Both save supported values beside the active runtime: packaged mode uses the selected server output folder (default: `build/server/.env`), while direct Python source mode uses `.galaxy/server/.env`. The file does not need to be created or edited manually. `.galaxy/server/.env.example` remains a reference template for advanced setups. The desktop page groups entries by service and offers **Set**, **Replace**, explicit reveal/hide, and remove actions. Status is shown without exposing values; reveal is an intentional user action. See the [Desktop UI guide](desktop-ui.md#environment) for the screen workflow and the [CLI guide](cli.md#3-built-in-slash-commands-16-commands) for terminal syntax.
+Configuration is managed by the desktop **Environment** page or the terminal /env-keys command. New and replaced allowlisted credentials are encrypted in the active runtime's databases/credentials.db; the database uses a separate random key protected with Windows DPAPI (and a per-user private file on macOS/Linux). Desktop credential values use authenticated AES-GCM encryption in both HTTP directions. Existing .env values remain supported; Galaxy never deletes or rewrites .env during credential migration, edits, or removal. The desktop offers **Set**, **Replace**, explicit reveal/hide, remove, and a confirmed action to copy .env values into encrypted storage. After reviewing a successful migration, remove the old file yourself if desired. See the [Desktop UI guide](desktop-ui.md#environment) and the [CLI guide](cli.md#3-built-in-slash-commands-16-commands).
 
-The terminal command `/env-keys` (aliases `/env-key` and `/keys`) lists allowlisted settings and their configured status. `/env-keys --show` reveals values in the terminal; use that only when the terminal is private. To save or remove a setting, use `/env-keys set KEY VALUE` and `/env-keys remove KEY`. Changes are written to the active runtime `.env`; restart Galaxy if a connected integration still uses its previous startup configuration.
+The backend must decrypt credentials in process memory when a provider uses them; authenticated encryption cannot make a value both usable and mathematically unrecoverable. On Windows, DPAPI protects the separate storage key for the current OS user. On macOS/Linux, the key file is restricted to the current user. These measures protect stored files from casual or cross-user access; they do not protect credentials from malware or another process running as the same user.
+The terminal command /env-keys (aliases /env-key and /keys) lists allowlisted settings and their configured status. /env-keys --show reveals values in the terminal; use that only when the terminal is private. Use /env-keys set KEY VALUE to encrypt a value, /env-keys remove KEY to remove it from encrypted storage, and /env-keys migrate to copy allowlisted legacy .env values into the encrypted store. Migration preserves .env. Restart Galaxy after changes so integrations reload credentials.
 
 ### Quick Direct Links — Generate & Copy API Keys
 
-Click a direct link below to create or manage a provider credential, then enter it in the desktop **Environment** page or with `/env-keys set KEY VALUE`. Galaxy stores it locally in the active runtime's `.env`; saved values stay hidden unless you explicitly reveal them in the desktop page or use `/env-keys --show` in the terminal:
+Click a direct link below to create or manage a provider credential, then enter it in the desktop **Environment** page or with /env-keys set KEY VALUE. Galaxy stores managed values in its encrypted local database; saved values stay hidden unless you explicitly reveal them in the desktop page or use /env-keys --show in the terminal:
 
 | `.env` Variable | Direct Key Generator / Copy Page | Secondary Console, Quotas & Docs |
 |---|---|---|
@@ -123,7 +124,7 @@ Google Tasks does **not** need a separate API key. It uses the same Google OAuth
 python -m source.services.googleCalendarOAuthSetup C:\path\to\client_secret.json
 ```
 
-It opens Google's consent page for read-only Calendar and Tasks access, receives the callback on a temporary loopback port, and stores the client ID, client secret, and refresh token in the active runtime `.env` without printing the token. Restart Galaxy afterward. The helper uses Google's [OAuth offline-access flow](https://developers.google.com/identity/protocols/oauth2/web-server); its browser consent and refresh-token setup are local to Galaxy.
+It opens Google's consent page for read-only Calendar and Tasks access, receives the callback on a temporary loopback port, and stores the client ID, client secret, and refresh token in the encrypted local database without printing the token. Restart Galaxy afterward. The helper uses Google's [OAuth offline-access flow](https://developers.google.com/identity/protocols/oauth2/web-server); its browser consent and refresh-token setup are local to Galaxy.
 
 | Variable Name | Type | Description / Where to get it |
 |---|---|---|
