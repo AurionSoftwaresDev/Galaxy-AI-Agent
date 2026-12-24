@@ -2,7 +2,7 @@ from pathlib import Path
 
 from source.config.RootPaths import BACKEND_PATH
 
-APP_TITLE : str = "MAP"
+APP_TITLE : str = "Galaxy Map"
 MAPLIBRE_VERSION : str = "5.12.0"
 CURRENT_DIR : Path = BACKEND_PATH
 STATIC_DIR : Path = CURRENT_DIR / "static"

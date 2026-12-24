@@ -59,7 +59,12 @@ def mainHandler(arguments : dict[str, bool]):
 
         console.print("[bold cyan]•[/bold cyan] Starting background FastAPI server...")
 
-        startServer()
+        try:
+            startServer()
+        except (FileNotFoundError, RuntimeError, OSError) as error:
+            console.print(f"[bold red]Server startup failed:[/bold red] {error}")
+            logger.exception("Galaxy Runtime could not start the server")
+            raise SystemExit(1) from error
 
     if arguments["agent"]:
 

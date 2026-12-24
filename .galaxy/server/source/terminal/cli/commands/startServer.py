@@ -74,7 +74,21 @@ def startAgentServer() -> Table:
         width = 55
     )
 
-    startServer()
+    try:
+        startServer()
+    except (FileNotFoundError, RuntimeError, OSError) as error:
+        terminalConsole.print(
+            Align.center(
+                Panel(
+                    f"[bold red]Could not start Galaxy Server[/bold red]\n[white]{error}[/white]",
+                    title="[bold red]Server Startup Failed[/bold red]",
+                    border_style="red",
+                    box=box.ROUNDED,
+                    padding=(1, 2),
+                )
+            )
+        )
+        return serverActivationGridTable
 
     terminalConsole.print("")
 

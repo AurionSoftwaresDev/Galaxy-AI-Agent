@@ -3,6 +3,8 @@ import random
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
 from dataclasses import fields
 from pathlib import Path
 from typing import Any
@@ -15,6 +17,7 @@ from source.config.LogPaths import (
 )
 from source.config.RootPaths import BACKEND_PATH
 from source.constants.agentHelpingMenu import HELPING_MENU
+from source.security.localApiAuth import local_api_headers
 from source.utils.logger import logger
 
 
@@ -134,19 +137,26 @@ def startServer():
     popenKwargs : dict[str, Any] = {
         "cwd": BACKEND_PATH,
         "stdin": subprocess.DEVNULL,
-        "stdout": subprocess.DEVNULL,
-        "stderr": subprocess.DEVNULL,
     }
 
     if sys.platform == "win32" and hasattr(subprocess, "CREATE_NO_WINDOW"):
 
         popenKwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
 
-    serverCommand = (
-        [str(getExecutableExtension("Galaxy Server"))]
-        if getattr(sys, "frozen", False)
-        else [
-            sys.executable,
+    if getattr(sys, "frozen", False):
+        server_executable = getExecutableExtension("Galaxy Server")
+        if not server_executable.is_file():
+            raise FileNotFoundError(
+                f"Galaxy Server executable was not found at {server_executable}. "
+                "Keep Galaxy Server beside Galaxy Runtime/CLI or rebuild with scripts/server/buildServer.bat."
+            )
+        serverCommand = [str(server_executable)]
+    else:
+        python_executable = Path(sys.executable).resolve()
+        if not python_executable.is_file():
+            raise FileNotFoundError(f"Python executable was not found: {python_executable}")
+        serverCommand = [
+            str(python_executable),
             "-m",
             "uvicorn",
             "server:agentServer",
@@ -157,12 +167,50 @@ def startServer():
             "--log-level",
             "info",
         ]
-    )
 
-    agentServerProcess = subprocess.Popen(
-        args = serverCommand,
-        **popenKwargs
-    )
+    launch_log_path = SERVER_LOGS_PATH / "server-launch.log"
+    try:
+        with launch_log_path.open("a", encoding="utf-8", buffering=1) as launch_log:
+            agentServerProcess = subprocess.Popen(
+                args=serverCommand,
+                stdout=launch_log,
+                stderr=subprocess.STDOUT,
+                **popenKwargs,
+            )
+    except OSError as error:
+        raise RuntimeError(
+            f"Could not launch Galaxy Server using {serverCommand[0]}: {error}"
+        ) from error
+
+    deadline = time.monotonic() + 90
+    health_url = f"http://127.0.0.1:{getAgentServerRunningPort()}/health"
+    while time.monotonic() < deadline:
+        exit_code = agentServerProcess.poll()
+        if exit_code is not None:
+            raise RuntimeError(
+                f"Galaxy Server exited during startup (code {exit_code}). Check {launch_log_path}."
+            )
+        try:
+            health_request = urllib.request.Request(
+                health_url,
+                headers=local_api_headers(),
+            )
+            with urllib.request.urlopen(health_request, timeout=0.8) as response:
+                if response.status == 200:
+                    break
+        except (urllib.error.URLError, TimeoutError, OSError):
+            time.sleep(0.2)
+    else:
+        agentServerProcess.terminate()
+        try:
+            agentServerProcess.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            agentServerProcess.kill()
+            agentServerProcess.wait(timeout=3)
+        raise RuntimeError(
+            f"Galaxy Server did not become healthy within 90 seconds at {health_url}. "
+            f"Check {launch_log_path}."
+        )
 
     serverPID = agentServerProcess.pid
 

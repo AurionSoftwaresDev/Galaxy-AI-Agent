@@ -27,6 +27,7 @@ from source.config.toolConfigurations.systemDashboardConfig import (
 )
 from source.controllers.serverControllers.systemDashboardEnvironment import (
     environment_status,
+    migrate_legacy_credentials,
     remove_environment_value,
     reveal_environment_value,
     update_environment_value,

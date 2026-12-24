@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import ctypes
 import os
 from typing import Literal
 
 from PyQt6.QtCore import QEventLoop, Qt, QTimer, QUrl
+from PyQt6.QtGui import QIcon
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWidgets import (
     QFrame,
@@ -26,6 +28,7 @@ from source.config.globeConfigurations import (
     MAP_APPEARANCE,
     MODES,
 )
+from source.config.RootPaths import BACKEND_PATH, ICON_PATH
 from source.constants.gui.globe.globeColors import COLORS
 from source.constants.gui.globe.globeStyleSheet import GLOBE_STYLE_SHEET
 from source.terminal.cli.commands.downloadMapLibre import ensureMapLibreAssets
@@ -38,7 +41,16 @@ class DesktopGlobeWindow(QMainWindow):
 
         super().__init__()
 
+        self._set_platform_window_identity()
+        self.setWindowFlag(Qt.WindowType.Window, True)
         self.setWindowTitle(APP_TITLE)
+        icon_candidates = (
+            str(ICON_PATH),
+            str(BACKEND_PATH / "source" / "assets" / "app_icon.png"),
+        )
+        icon_path = next((path for path in icon_candidates if os.path.isfile(path)), None)
+        if icon_path is not None:
+            self.setWindowIcon(QIcon(icon_path))
         self.resize(1400, 850)
         self.setMinimumSize(760, 520)
         self.setStyleSheet(GLOBE_STYLE_SHEET)
@@ -297,6 +309,18 @@ class DesktopGlobeWindow(QMainWindow):
             0,
             lambda : self.run_map_javascript("resize")
         )
+
+    @staticmethod
+    def _set_platform_window_identity() -> None:
+        """Give Windows a stable taskbar identity; Qt handles other platforms."""
+        if os.name != "nt":
+            return
+        try:
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+                "AurionDev.GalaxyMap"
+            )
+        except (AttributeError, OSError):
+            pass
 
     @staticmethod
     def separator():

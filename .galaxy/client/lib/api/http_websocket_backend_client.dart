@@ -433,7 +433,10 @@ class HttpWebSocketBackendClient
     if (await isHealthy()) return true;
     if (!await LocalServerLauncher.start(_config.baseUrl)) return false;
 
-    for (var attempt = 0; attempt < 40; attempt++) {
+    // The source server imports the full FastAPI/LangChain tool registry on
+    // startup; first launch can take substantially longer than a normal health
+    // request, especially on Windows or a cold disk cache.
+    for (var attempt = 0; attempt < 360; attempt++) {
       if (await isHealthy()) return true;
       await Future<void>.delayed(const Duration(milliseconds: 250));
     }

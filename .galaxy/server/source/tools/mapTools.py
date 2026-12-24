@@ -72,8 +72,20 @@ def _runMapFunction(
 
 
 def _flyToLocation(
-    meta_data : FlyToLocationModel,
+    latitude : float,
+    longitude : float,
+    zoom : float = 10,
+    pitch : float = 0,
+    bearing : float = 0,
 ) -> str:
+
+    meta_data = FlyToLocationModel(
+        latitude = latitude,
+        longitude = longitude,
+        zoom = zoom,
+        pitch = pitch,
+        bearing = bearing,
+    )
     
     try:
         
@@ -97,8 +109,16 @@ def _flyToLocation(
 
 
 def _addCoordinateMarker(
-    meta_data : AddCoordinateMarkerModel,
+    latitude : float,
+    longitude : float,
+    label : str = "",
 ) -> str:
+
+    meta_data = AddCoordinateMarkerModel(
+        latitude = latitude,
+        longitude = longitude,
+        label = label,
+    )
     
     try:
         
@@ -122,8 +142,18 @@ def _addCoordinateMarker(
 
 
 def _calculateCoordinateDistance(
-    meta_data : CalculateCoordinateDistanceModel,
+    latitude_a : float,
+    latitude_b : float,
+    longitude_a : float,
+    longitude_b : float,
 ) -> str:
+
+    meta_data = CalculateCoordinateDistanceModel(
+        latitude_a = latitude_a,
+        latitude_b = latitude_b,
+        longitude_a = longitude_a,
+        longitude_b = longitude_b,
+    )
     
     try:
         
@@ -209,6 +239,18 @@ def _mapAction(
                 ),
             },
         )
+
+
+def _changeMapMode(mode: str) -> str:
+    return _mapAction("change_mode", mode)
+
+
+def _changeMapTheme(theme: str) -> str:
+    return _mapAction("change_theme", theme)
+
+
+def _changeMapCamera(mode: str) -> str:
+    return _mapAction("set_camera", mode)
 
 
 def _getMapState() -> str:
@@ -432,30 +474,21 @@ calculateCoordinateDistanceTool : StructuredTool = StructuredTool.from_function(
 
 changeMapModeTool : StructuredTool = StructuredTool.from_function(
     name = "change_map_mode",
-    func = lambda meta_data: _mapAction(
-        "change_mode",
-        meta_data.mode,
-    ),
+    func = _changeMapMode,
     args_schema = MapModeModel,
     description = "Change the open Galaxy map layer. Supported values: globe, street, satellite, hybrid, terrain, buildings. Returns the resulting map state or an actionable error.",
 )
 
 changeMapThemeTool : StructuredTool = StructuredTool.from_function(
     name = "change_map_theme",
-    func = lambda meta_data: _mapAction(
-        "change_theme",
-        meta_data.theme,
-    ),
+    func = _changeMapTheme,
     args_schema = MapThemeModel,
     description = "Change the open map appearance to stark, dark, light, or voyager and return the map state.",
 )
 
 changeMapCameraTool : StructuredTool = StructuredTool.from_function(
     name = "change_map_camera",
-    func = lambda meta_data: _mapAction(
-        "set_camera",
-        meta_data.mode,
-    ),
+    func = _changeMapCamera,
     args_schema = MapCameraModel,
     description = "Set the open map camera to 2D or 3D and return the updated state.",
 )
@@ -474,9 +507,7 @@ listMapMarkersTool : StructuredTool = StructuredTool.from_function(
 
 removeMapMarkerTool : StructuredTool = StructuredTool.from_function(
     name = "remove_map_marker",
-    func = lambda meta_data: _removeMapMarker(
-        meta_data.marker_id,
-    ),
+    func = _removeMapMarker,
     args_schema = MapMarkerIdModel,
     description = "Remove one marker by marker_id returned from add_marker_on_coordinate_on_map or list_map_markers.",
 )

@@ -51,6 +51,10 @@ def bootstrap_gui() -> bool:
         
         return False
     
+    # Qt WebEngine requires its widget module before the first QApplication.
+    # Maps can be opened later by an agent worker after bootstrap has run.
+    from PyQt6.QtWebEngineWidgets import QWebEngineView  # noqa: F401
+
     from source.applicationInstance import application_main_instance
 
     application_main_instance.setQuitOnLastWindowClosed(

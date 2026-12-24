@@ -7,6 +7,67 @@ class LocalServerLauncher {
   /// True only when a bundled runtime or the source-mode Python entry point exists.
   static bool get isAvailable => _resolveLaunch() != null;
 
+  /// Starts the packaged CLI or source-mode CLI in a visible terminal.
+  static Future<String?> openCli() async {
+    final suffix = Platform.isWindows ? '.exe' : '';
+    final roots = <String>{};
+    var workingDirectory = Directory.current.absolute;
+    for (var depth = 0; depth < 12; depth++) {
+      roots.add(workingDirectory.path);
+      final parent = workingDirectory.parent;
+      if (parent.path == workingDirectory.path) break;
+      workingDirectory = parent;
+    }
+    var directory = File(Platform.resolvedExecutable).absolute.parent;
+    for (var depth = 0; depth < 12; depth++) {
+      roots.add(directory.path);
+      final parent = directory.parent;
+      if (parent.path == directory.path) break;
+      directory = parent;
+    }
+    for (final root in roots) {
+      for (final candidate in [
+        _join(root, _join('build', _join('server', 'Galaxy CLI$suffix'))),
+        _join(root, _join('server', 'Galaxy CLI$suffix')),
+        _join(root, 'Galaxy CLI$suffix'),
+      ]) {
+        if (!File(candidate).existsSync()) continue;
+        try {
+          await Process.start(
+            candidate,
+            const [],
+            workingDirectory: File(candidate).parent.path,
+            mode: ProcessStartMode.inheritStdio,
+          );
+          return null;
+        } on ProcessException catch (error) {
+          return 'Could not start Galaxy CLI: ${error.message}';
+        } on FileSystemException catch (error) {
+          return 'Could not access Galaxy CLI: ${error.message}';
+        }
+      }
+      final source = _join(root, _join('.galaxy', 'server'));
+      final python = Platform.isWindows
+          ? _join(source, _join('.venv', _join('Scripts', 'python.exe')))
+          : _join(source, _join('.venv', _join('bin', 'python')));
+      final entry = File(_join(source, 'main.py'));
+      if (File(python).existsSync() && entry.existsSync()) {
+        try {
+          await Process.start(
+            python,
+            [entry.path],
+            workingDirectory: source,
+            mode: ProcessStartMode.inheritStdio,
+          );
+          return null;
+        } on ProcessException catch (error) {
+          return 'Could not start source CLI: ${error.message}';
+        }
+      }
+    }
+    return 'Galaxy CLI was not found. Build it with scripts/server/buildServer.bat or place Galaxy CLI$suffix beside the server runtime.';
+  }
+
   static Future<bool> start(String baseUrl) async {
     final uri = Uri.tryParse(baseUrl);
     if (uri == null || !_isLoopbackHost(uri.host)) return false;
@@ -66,6 +127,13 @@ class LocalServerLauncher {
         .absolute
         .parent;
     final roots = <String>{};
+    var workingDirectory = Directory.current.absolute;
+    for (var depth = 0; depth < 12; depth++) {
+      roots.add(workingDirectory.path);
+      final parent = workingDirectory.parent;
+      if (parent.path == workingDirectory.path) break;
+      workingDirectory = parent;
+    }
     var directory = executableDirectory;
     for (var depth = 0; depth < 12; depth++) {
       roots.add(directory.path);
@@ -75,7 +143,11 @@ class LocalServerLauncher {
     }
 
     for (final root in roots) {
-      for (final candidate in [_join(root, 'server'), root]) {
+      for (final candidate in [
+        _join(root, _join('build', 'server')),
+        _join(root, 'server'),
+        root,
+      ]) {
         final launch = _launchFromDirectory(
           candidate,
           launcherNames,

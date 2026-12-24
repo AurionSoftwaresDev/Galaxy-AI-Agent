@@ -140,6 +140,12 @@ class _SettingsDialogState extends State<SettingsDialog> {
     }
   }
 
+  Future<void> _handleOpenCli() async {
+    final error = await LocalServerLauncher.openCli();
+    if (!mounted || error == null) return;
+    setState(() => _serverActionFeedback = error);
+  }
+
   Widget _responsivePair(
     BuildContext context, {
     required Widget first,
@@ -170,68 +176,67 @@ class _SettingsDialogState extends State<SettingsDialog> {
     required String title,
     required String subtitle,
     required String badge,
-  }) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: const Color(0xFF22D3EE).withValues(alpha: .1),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: const Color(0xFF22D3EE).withValues(alpha: .18),
-                ),
-              ),
-              child: Icon(icon, color: const Color(0xFF22D3EE), size: 17),
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Row(
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: const Color(0xFF22D3EE).withValues(alpha: .1),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: const Color(0xFF22D3EE).withValues(alpha: .18),
             ),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: Color(0xFFF1F5F9),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      color: Color(0xFF8492A8),
-                      fontSize: 10.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-              decoration: BoxDecoration(
-                color: const Color(0xFF111827),
-                borderRadius: BorderRadius.circular(99),
-                border: Border.all(color: const Color(0xFF26364C)),
-              ),
-              child: Text(
-                badge,
-                style: const TextStyle(
-                  color: Color(0xFF94A3B8),
-                  fontSize: 8.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: .6,
-                ),
-              ),
-            ),
-          ],
+          ),
+          child: Icon(icon, color: const Color(0xFF22D3EE), size: 17),
         ),
-      );
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  color: Color(0xFFF1F5F9),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  color: Color(0xFF8492A8),
+                  fontSize: 10.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          decoration: BoxDecoration(
+            color: const Color(0xFF111827),
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(color: const Color(0xFF26364C)),
+          ),
+          child: Text(
+            badge,
+            style: const TextStyle(
+              color: Color(0xFF94A3B8),
+              fontSize: 8.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: .6,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _settingsPanel({required Widget child}) => Container(
     padding: const EdgeInsets.all(16),
@@ -262,7 +267,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
             width: MediaQuery.sizeOf(context).width * .98,
             height: MediaQuery.sizeOf(context).height * .96,
             child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 1120),
@@ -284,8 +289,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
                               const Text(
                                 'Settings',
                                 style: TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w700,
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w700,
                                   color: Color(0xFFF8FAFC),
                                 ),
                               ),
@@ -309,7 +314,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
                           _sectionHeading(
                             icon: Icons.dns_rounded,
                             title: 'Connection',
-                            subtitle: 'Backend address and local server controls',
+                            subtitle:
+                                'Backend address and local server controls',
                             badge: 'SERVER',
                           ),
                           ServerEndpointCard(
@@ -327,13 +333,15 @@ class _SettingsDialogState extends State<SettingsDialog> {
                             },
                             onStart: _handleStartServer,
                             onTerminate: _handleTerminateServer,
+                            onOpenCli: _handleOpenCli,
                           ),
                           const SizedBox(height: 20),
 
                           _sectionHeading(
                             icon: Icons.tune_rounded,
                             title: 'Model & language',
-                            subtitle: 'Tune responses and microphone recognition',
+                            subtitle:
+                                'Tune responses and microphone recognition',
                             badge: 'AGENT',
                           ),
                           _responsivePair(
@@ -367,102 +375,102 @@ class _SettingsDialogState extends State<SettingsDialog> {
                               ),
                             ),
                             second: Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF080B12),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: const Color(0xFF1E293B),
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF080B12),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: const Color(0xFF1E293B),
+                                ),
                               ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    const Row(
-                                      children: [
-                                        Icon(
-                                          Icons.keyboard_command_key_rounded,
-                                          size: 14,
-                                          color: Color(0xFF22D3EE),
-                                        ),
-                                        SizedBox(width: 6),
-                                        Text(
-                                          'Keyboard Shortcuts (Frontend)',
-                                          style: TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: Color(0xFFF1F5F9),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    InkWell(
-                                      canRequestFocus: false,
-                                      onTap: () {
-                                        widget.controller
-                                            .resetShortcutsToDefault();
-                                        setState(() {});
-                                      },
-                                      borderRadius: BorderRadius.circular(6),
-                                      child: const Padding(
-                                        padding: EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 4,
-                                        ),
-                                        child: Text(
-                                          'Reset Defaults',
-                                          style: TextStyle(
-                                            fontSize: 11,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      const Row(
+                                        children: [
+                                          Icon(
+                                            Icons.keyboard_command_key_rounded,
+                                            size: 14,
                                             color: Color(0xFF22D3EE),
+                                          ),
+                                          SizedBox(width: 6),
+                                          Text(
+                                            'Keyboard Shortcuts (Frontend)',
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFFF1F5F9),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      InkWell(
+                                        canRequestFocus: false,
+                                        onTap: () {
+                                          widget.controller
+                                              .resetShortcutsToDefault();
+                                          setState(() {});
+                                        },
+                                        borderRadius: BorderRadius.circular(6),
+                                        child: const Padding(
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 4,
+                                          ),
+                                          child: Text(
+                                            'Reset Defaults',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: Color(0xFF22D3EE),
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 12),
-                                for (final action
-                                    in FrontendShortcutAction.values)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 8),
-                                    child: ShortcutRowItem(
-                                      action: action,
-                                      shortcuts: shortcuts,
-                                      isRecording: recordingAction == action,
-                                      onTap: () {
-                                        final nextAction =
-                                            recordingAction == action
-                                            ? null
-                                            : action;
-                                        widget.controller
-                                            .setRecordingShortcutAction(
-                                              nextAction,
-                                            );
-                                        if (nextAction != null) {
-                                          _shortcutFocusNode.requestFocus();
-                                        }
-                                        setState(() {});
-                                      },
-                                      onKeySelected: (key) {
-                                        widget.controller.updateShortcut(
-                                          action,
-                                          key,
-                                        );
-                                        setState(() {});
-                                      },
-                                      onCancel: () {
-                                        widget.controller
-                                            .setRecordingShortcutAction(null);
-                                        setState(() {});
-                                      },
-                                    ),
+                                    ],
                                   ),
-                              ],
-                            ),
+                                  const SizedBox(height: 12),
+                                  for (final action
+                                      in FrontendShortcutAction.values)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 8),
+                                      child: ShortcutRowItem(
+                                        action: action,
+                                        shortcuts: shortcuts,
+                                        isRecording: recordingAction == action,
+                                        onTap: () {
+                                          final nextAction =
+                                              recordingAction == action
+                                              ? null
+                                              : action;
+                                          widget.controller
+                                              .setRecordingShortcutAction(
+                                                nextAction,
+                                              );
+                                          if (nextAction != null) {
+                                            _shortcutFocusNode.requestFocus();
+                                          }
+                                          setState(() {});
+                                        },
+                                        onKeySelected: (key) {
+                                          widget.controller.updateShortcut(
+                                            action,
+                                            key,
+                                          );
+                                          setState(() {});
+                                        },
+                                        onCancel: () {
+                                          widget.controller
+                                              .setRecordingShortcutAction(null);
+                                          setState(() {});
+                                        },
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ),
                           ),
                           const SizedBox(height: 18),

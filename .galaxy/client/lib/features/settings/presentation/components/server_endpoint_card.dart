@@ -13,6 +13,7 @@ class ServerEndpointCard extends StatelessWidget {
   final VoidCallback onConnect;
   final VoidCallback onStart;
   final VoidCallback onTerminate;
+  final VoidCallback onOpenCli;
 
   const ServerEndpointCard({
     super.key,
@@ -25,6 +26,7 @@ class ServerEndpointCard extends StatelessWidget {
     required this.onConnect,
     required this.onStart,
     required this.onTerminate,
+    required this.onOpenCli,
   });
 
   @override
@@ -48,16 +50,18 @@ class ServerEndpointCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
               decoration: BoxDecoration(
-                color: (connected
-                        ? const Color(0xFF10B981)
-                        : const Color(0xFF94A3B8))
-                    .withValues(alpha: .1),
+                color:
+                    (connected
+                            ? const Color(0xFF10B981)
+                            : const Color(0xFF94A3B8))
+                        .withValues(alpha: .1),
                 borderRadius: BorderRadius.circular(99),
                 border: Border.all(
-                  color: (connected
-                          ? const Color(0xFF10B981)
-                          : const Color(0xFF64748B))
-                      .withValues(alpha: .38),
+                  color:
+                      (connected
+                              ? const Color(0xFF10B981)
+                              : const Color(0xFF64748B))
+                          .withValues(alpha: .38),
                 ),
               ),
               child: Row(
@@ -95,25 +99,22 @@ class ServerEndpointCard extends StatelessWidget {
           builder: (context, constraints) {
             final compact = constraints.maxWidth < 540;
             final address = TextField(
-                controller: baseUrlController,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  color: Color(0xFFF1F5F9),
+              controller: baseUrlController,
+              style: const TextStyle(fontSize: 12.5, color: Color(0xFFF1F5F9)),
+              decoration: InputDecoration(
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
                 ),
-                decoration: InputDecoration(
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  filled: true,
-                  fillColor: const Color(0xFF111827),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFF1E293B)),
-                  ),
+                filled: true,
+                fillColor: const Color(0xFF111827),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: const BorderSide(color: Color(0xFF1E293B)),
                 ),
-              );
+              ),
+            );
             final connect = TextButton(
               onPressed: busy ? null : onConnect,
               style: TextButton.styleFrom(
@@ -126,7 +127,10 @@ class ServerEndpointCard extends StatelessWidget {
             if (compact) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [address, Align(alignment: Alignment.centerRight, child: connect)],
+                children: [
+                  address,
+                  Align(alignment: Alignment.centerRight, child: connect),
+                ],
               );
             }
             return Row(
@@ -159,11 +163,11 @@ class ServerEndpointCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 9),
-              if (runtimeAvailable)
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (runtimeAvailable)
                     OutlinedButton.icon(
                       onPressed: busy ? null : onStart,
                       style: OutlinedButton.styleFrom(
@@ -187,6 +191,7 @@ class ServerEndpointCard extends StatelessWidget {
                           : const Icon(Icons.play_arrow_rounded, size: 16),
                       label: Text(isStarting ? 'Starting…' : 'Run server'),
                     ),
+                  if (runtimeAvailable)
                     OutlinedButton.icon(
                       onPressed: busy ? null : onTerminate,
                       style: OutlinedButton.styleFrom(
@@ -215,13 +220,22 @@ class ServerEndpointCard extends StatelessWidget {
                         isTerminating ? 'Terminating…' : 'Terminate server',
                       ),
                     ),
-                  ],
-                )
-              else
-                const Text(
-                  'Local server runtime is not installed with this UI build.',
-                  style: TextStyle(fontSize: 11, color: Color(0xFF8492A8)),
-                ),
+                  OutlinedButton.icon(
+                    onPressed: busy ? null : onOpenCli,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF93C5FD),
+                      side: const BorderSide(color: Color(0xFF3B82F6)),
+                      minimumSize: const Size(136, 44),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                    ),
+                    icon: const Icon(Icons.terminal_rounded, size: 16),
+                    label: const Text('Open CLI'),
+                  ),
+                ],
+              ),
               if (serverActionFeedback != null) ...[
                 const SizedBox(height: 7),
                 Text(
